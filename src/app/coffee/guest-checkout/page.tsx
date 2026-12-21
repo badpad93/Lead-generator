@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import Link from "next/link";
 import { Loader2, ShoppingCart, ArrowLeft, AlertCircle, CreditCard } from "lucide-react";
+import CoffeeDeliveryNotice from "@/app/components/CoffeeDeliveryNotice";
 import {
   readGuestCart,
   writeGuestCart,
@@ -231,6 +232,8 @@ function GuestCheckoutContent() {
         <p className="text-gray-400 mb-6">
           No account required — we&apos;ll email you a link to claim your account after checkout so you can track this order and reorder easily.
         </p>
+
+        <CoffeeDeliveryNotice tone="dark" className="mb-6" />
 
         {canceled && (
           <div className="rounded-lg bg-yellow-900/40 border border-yellow-500/40 p-4 mb-6 flex items-start gap-3">

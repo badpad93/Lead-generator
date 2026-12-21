@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createBrowserClient } from "@/lib/supabase";
+import CoffeeDeliveryNotice from "@/app/components/CoffeeDeliveryNotice";
 
 /**
  * Tenant storefront shop — mounted on the branded storefront page
@@ -731,6 +732,8 @@ function CheckoutModal({
             onChange={(e) => set("notes", e.target.value)}
           />
         </div>
+
+        <CoffeeDeliveryNotice className="mt-4 text-xs" />
 
         {error ? <div className="mt-3 text-red-700 text-sm">{error}</div> : null}
         <div className="mt-4 flex items-center justify-end gap-2">

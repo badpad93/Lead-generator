@@ -5,6 +5,7 @@ import { useRouter, useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Loader2, ArrowLeft, RotateCcw, Package, CheckCircle2, CreditCard } from "lucide-react";
 import { createBrowserClient } from "@/lib/supabase";
+import { DELIVERY_WINDOW } from "@/lib/coffeeDelivery";
 
 interface OrderItem {
   id: string;
@@ -238,7 +239,7 @@ function OrderDetailContent() {
             <p className="mt-1 text-sm text-gray-600">
               Tracking #: <span className="font-semibold text-gray-900">{order.tracking_number}</span>
               <span className="ml-2 text-xs text-gray-400">
-                Questions? Call (888) 851-1462 and provide this number. Delivery in 3–5 business days.
+                Questions? Call (888) 851-1462 and provide this number. Standard delivery is {DELIVERY_WINDOW}.
               </span>
             </p>
           ) : null}

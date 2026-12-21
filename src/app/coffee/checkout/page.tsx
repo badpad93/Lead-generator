@@ -7,6 +7,7 @@ import Link from "next/link";
 import { Loader2, ShoppingCart, ArrowLeft, AlertCircle, CreditCard, FileSignature } from "lucide-react";
 import { createBrowserClient } from "@/lib/supabase";
 import type { Profile } from "@/lib/types";
+import CoffeeDeliveryNotice from "@/app/components/CoffeeDeliveryNotice";
 
 interface CartProduct {
   id: string;
@@ -259,6 +260,8 @@ function CheckoutContent() {
       </Link>
 
       <h1 className="text-2xl font-bold text-gray-900 sm:text-3xl">Checkout</h1>
+
+      <CoffeeDeliveryNotice className="mt-4" />
 
       {searchParams.get("canceled") && (
         <div className="mt-4 flex items-center gap-2 rounded-xl border border-yellow-200 bg-yellow-50 px-4 py-3 text-sm text-yellow-700">

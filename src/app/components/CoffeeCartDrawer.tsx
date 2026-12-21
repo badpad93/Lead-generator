@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { X, Minus, Plus, Trash2, ShoppingCart, Loader2 } from "lucide-react";
+import CoffeeDeliveryNotice from "@/app/components/CoffeeDeliveryNotice";
 
 interface CartProduct {
   id: string;
@@ -222,6 +223,7 @@ export default function CoffeeCartDrawer({ open, onClose, token }: CoffeeCartDra
               <span className="text-sm font-medium text-gray-600">Subtotal</span>
               <span className="text-lg font-bold text-gray-900">${subtotal.toFixed(2)}</span>
             </div>
+            <CoffeeDeliveryNotice className="text-xs" />
             <Link
               href="/coffee/checkout"
               onClick={onClose}

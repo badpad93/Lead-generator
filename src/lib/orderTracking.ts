@@ -1,4 +1,5 @@
 import { randomBytes } from "crypto";
+import { DELIVERY_WINDOW } from "@/lib/coffeeDelivery";
 
 /**
  * Customer-facing order tracking numbers.
@@ -29,7 +30,7 @@ export const SUPPORT_PHONE_DISPLAY = "(888) 851-1462";
 export const SUPPORT_PHONE_TEL = "+18888511462";
 
 /** Standard delivery expectation set in order-confirmation emails. */
-export const DELIVERY_WINDOW = "3–5 business days";
+export { DELIVERY_WINDOW };
 
 /**
  * Shared email block: tracking number + delivery window + support
@@ -43,7 +44,8 @@ export function trackingEmailBlockHtml(trackingNumber: string): string {
         <p style="margin: 0 0 4px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: #1d4ed8; font-weight: 600;">Your Tracking Number</p>
         <p style="margin: 0 0 12px; font-size: 22px; font-weight: 700; color: #1e3a8a; letter-spacing: 0.05em;">${trackingNumber}</p>
         <p style="margin: 0 0 8px; font-size: 13px; color: #1e40af; line-height: 1.6;">
-          Your delivery should arrive within <strong>${DELIVERY_WINDOW}</strong>.
+          Standard delivery is <strong>${DELIVERY_WINDOW}</strong> from the date your order was placed.
+          Please plan your next order ahead so you don't run low.
         </p>
         <p style="margin: 0; font-size: 13px; color: #1e40af; line-height: 1.6;">
           Questions about your order? Call support at

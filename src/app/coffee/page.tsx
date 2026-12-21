@@ -6,6 +6,7 @@ import { Search, ShoppingCart, Coffee, Lock, Loader2, X, AlertCircle, BookOpen, 
 import { createBrowserClient } from "@/lib/supabase";
 import type { Profile } from "@/lib/types";
 import CoffeeCartDrawer from "@/app/components/CoffeeCartDrawer";
+import CoffeeDeliveryNotice from "@/app/components/CoffeeDeliveryNotice";
 import { addToGuestCart, guestCartCount } from "@/lib/guestCart";
 
 interface Category {
@@ -375,6 +376,8 @@ export default function CoffeeMarketplacePage() {
               ) : null}
             </div>
           )}
+
+          <CoffeeDeliveryNotice tone="dark" className="mt-6" />
 
           <form onSubmit={handleSearch} className="mt-6 flex gap-2">
             <div className="relative flex-1">
