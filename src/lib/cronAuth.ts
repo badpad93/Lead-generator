@@ -1,5 +1,7 @@
-import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { safeEqual } from "@/lib/safeCompare";
+
+export { safeEqual };
 
 /**
  * Shared authentication for scheduled-job (cron) endpoints (SEC-18).
@@ -13,18 +15,6 @@ import { NextRequest, NextResponse } from "next/server";
  */
 
 export type CronAuthStatus = "ok" | "unauthorized" | "misconfigured";
-
-/** Constant-time string equality (length leak only). */
-export function safeEqual(a: string, b: string): boolean {
-  const ab = Buffer.from(a, "utf8");
-  const bb = Buffer.from(b, "utf8");
-  if (ab.length !== bb.length) {
-    // Still spend comparable time so the mismatch path is not trivially faster.
-    timingSafeEqual(ab, ab);
-    return false;
-  }
-  return timingSafeEqual(ab, bb);
-}
 
 export function checkCronAuth(req: NextRequest | Request): CronAuthStatus {
   const secret = process.env.CRON_SECRET;

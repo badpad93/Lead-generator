@@ -51,6 +51,9 @@ export const HARDENED_AFTER_BASELINE: Record<string, string> = {
   "src/app/api/smart-coolers/machines/[id]/checkout/route.ts": "ab486c81c0b76d3464ae229ca99864c4a48a85c1",
   // New post-baseline payment lib: location-services weekly billing (QuickBooks invoices).
   "src/lib/locationServicesBilling.ts": "4eaa3ce230f14130056f259e9157b5bb9d46a498",
+  // Phase 0A SEC-13: QuickBooks webhook HMAC compared in constant time
+  // (safeEqual from @/lib/safeCompare); no other change to the module.
+  "src/lib/quickbooks.ts": "ea0a46bfdae207e209bf99bbee24f7b661384cf5",
   // Stripe removal — customer payment routes collapsed to QuickBooks-only
   // (Stripe branches and the stripe dependency removed). Pinned to the
   // reviewed post-removal content so any further drift still fails here.

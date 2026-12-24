@@ -4,19 +4,28 @@ import {
   createDocumentFromTemplate,
   downloadSignedPdf,
   sendDocument,
-  verifyWebhookSignature,
+  checkWebhookSignature,
 } from "@/lib/pandadoc";
 import { checkStepGating } from "@/lib/stepGating";
 
 export async function POST(req: NextRequest) {
   const rawBody = await req.text();
+  // SEC-13: fail closed. PandaDoc sends the HMAC in the `signature` query
+  // parameter; the legacy header is still read for compatibility.
   const signature =
-    req.headers.get("x-pandadoc-signature") || "";
+    req.nextUrl.searchParams.get("signature") ||
+    req.headers.get("x-pandadoc-signature") ||
+    "";
 
-  if (
-    process.env.PANDADOC_WEBHOOK_SECRET &&
-    !verifyWebhookSignature(rawBody, signature)
-  ) {
+  const verdict = checkWebhookSignature(rawBody, signature);
+  if (verdict === "misconfigured") {
+    console.error("[esign-webhook] PANDADOC_WEBHOOK_SECRET is not configured; refusing to process webhook");
+    return NextResponse.json(
+      { error: "Webhook verification is not configured" },
+      { status: 500 }
+    );
+  }
+  if (verdict !== "valid") {
     return NextResponse.json(
       { error: "Invalid signature" },
       { status: 401 }
