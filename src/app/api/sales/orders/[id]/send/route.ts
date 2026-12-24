@@ -82,17 +82,17 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   let fileUrl = "";
 
   try {
+    // SEC-15: order/quote documents go to the PRIVATE sales-documents
+    // bucket (was the public "documents" bucket). The path is persisted and
+    // signed on read; nothing is emailed from here.
     const { error: uploadErr } = await supabaseAdmin.storage
-      .from("documents")
+      .from("sales-documents")
       .upload(filePath, new Blob([docHtml], { type: "text/html" }), {
         contentType: "text/html",
         upsert: true,
       });
 
-    if (!uploadErr) {
-      const { data: urlData } = supabaseAdmin.storage.from("documents").getPublicUrl(filePath);
-      fileUrl = urlData.publicUrl;
-    }
+    if (!uploadErr) fileUrl = filePath;
   } catch {
     // Storage upload is non-critical
   }

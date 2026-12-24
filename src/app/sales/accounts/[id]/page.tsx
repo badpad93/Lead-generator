@@ -126,8 +126,10 @@ export default function AccountDetailPage() {
       const supabase = (await import("@/lib/supabase")).createBrowserClient();
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
       const filePath = `accounts/${id}/${Date.now()}-${safeName}`;
+      // SEC-15: contracts go to the PRIVATE sales-documents bucket; the
+      // account API signs the stored path when the page loads.
       const { error: uploadErr } = await supabase.storage
-        .from("documents")
+        .from("sales-documents")
         .upload(filePath, file, { upsert: false, contentType: file.type || undefined });
 
       if (uploadErr) {
@@ -135,13 +137,12 @@ export default function AccountDetailPage() {
         return;
       }
 
-      const { data: urlData } = supabase.storage.from("documents").getPublicUrl(filePath);
       const res = await fetch("/api/sales/documents", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({
           account_id: id,
-          file_url: urlData.publicUrl,
+          file_url: filePath,
           file_name: file.name,
           type: "contract",
         }),

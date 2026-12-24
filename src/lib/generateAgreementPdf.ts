@@ -708,7 +708,7 @@ export async function handleFullySignedAgreement(agreementId: string): Promise<v
   const storagePath = `agreements/${agreementId}/${fileName}`;
 
   // Upload to Supabase storage (only if the PDF rendered)
-  let publicUrl = "";
+  let storedPdfPath = "";
   try {
     const { error: uploadErr } = pdfBuffer
       ? await supabaseAdmin.storage
@@ -716,21 +716,17 @@ export async function handleFullySignedAgreement(agreementId: string): Promise<v
           .upload(storagePath, pdfBuffer, { contentType: "application/pdf", upsert: true })
       : { error: new Error("pdf_unavailable") };
 
-    if (!uploadErr) {
-      const { data: urlData } = supabaseAdmin.storage
-        .from("sales-documents")
-        .getPublicUrl(storagePath);
-      publicUrl = urlData?.publicUrl || "";
-    }
+    // SEC-15: private bucket — persist the storage path; readers sign it.
+    if (!uploadErr) storedPdfPath = storagePath;
   } catch {
     // Storage upload is best-effort
   }
 
   // Update signed_pdf_url on agreement
-  if (publicUrl) {
+  if (storedPdfPath) {
     await supabaseAdmin
       .from("purchase_agreements")
-      .update({ signed_pdf_url: publicUrl, updated_at: new Date().toISOString() })
+      .update({ signed_pdf_url: storedPdfPath, updated_at: new Date().toISOString() })
       .eq("id", agreementId);
   }
 
@@ -740,7 +736,7 @@ export async function handleFullySignedAgreement(agreementId: string): Promise<v
       await supabaseAdmin.from("sales_documents").insert({
         account_id: ag.account_id,
         order_id: ag.order_id || null,
-        file_url: publicUrl || null,
+        file_url: storedPdfPath || null,
         file_name: isLocationPlacement
           ? `Location Placement Agreement — ${ag.location_business_name || "Signed"}`
           : `Purchase Agreement — ${ag.operator_company_name || "Signed"}`,

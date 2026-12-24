@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getSalesUser, isElevatedRole } from "@/lib/salesAuth";
+import { signNestedDocumentField } from "@/lib/storage/privateDocuments";
 
 export async function GET(req: NextRequest) {
   const user = await getSalesUser(req);
@@ -28,7 +29,8 @@ export async function GET(req: NextRequest) {
   const { data, error } = await query;
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-  return NextResponse.json(data || []);
+  // SEC-15: candidate documents are private — sign on read.
+  return NextResponse.json(await signNestedDocumentField(data, "candidate_documents", "file_url"));
 }
 
 export async function POST(req: NextRequest) {

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getSalesUser } from "@/lib/salesAuth";
+import { signNestedDocumentField } from "@/lib/storage/privateDocuments";
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await getSalesUser(req);
@@ -14,6 +15,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     .single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 404 });
+  // SEC-15: uploaded step documents are private — sign on read.
+  data.pipeline_item_documents = (
+    await signNestedDocumentField([data], "pipeline_item_documents", "file_url")
+  )[0].pipeline_item_documents;
 
   // Also fetch all steps for this pipeline with their required documents
   const { data: allSteps } = await supabaseAdmin

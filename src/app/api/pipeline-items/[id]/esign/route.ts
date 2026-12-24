@@ -6,6 +6,7 @@ import {
   sendDocument,
   getDocumentStatus,
 } from "@/lib/pandadoc";
+import { signDocumentField } from "@/lib/storage/privateDocuments";
 
 export async function GET(
   req: NextRequest,
@@ -29,7 +30,8 @@ export async function GET(
   const { data, error } = await query;
   if (error)
     return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json(data || []);
+  // SEC-15: signed PDFs are stored privately — sign on read.
+  return NextResponse.json(await signDocumentField(data, "signed_pdf_url"));
 }
 
 export async function POST(

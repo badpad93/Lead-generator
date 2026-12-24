@@ -7,6 +7,7 @@ import {
   type SnapshotLine,
 } from "@/lib/pricing/lineItems";
 import { assertCanAccess } from "@/lib/sales/assertCanAccess";
+import { signStoredDocument } from "@/lib/storage/privateDocuments";
 
 /* ------------------------------------------------------------------ */
 /*  GET — Single agreement with all related data                      */
@@ -56,6 +57,8 @@ export async function GET(
 
   return NextResponse.json({
     ...agreement,
+    // SEC-15: the executed PDF is private — short-lived link.
+    signed_pdf_url: await signStoredDocument(agreement.signed_pdf_url),
     signatures: signatures || [],
     initials: initials || [],
     activity: activity || [],

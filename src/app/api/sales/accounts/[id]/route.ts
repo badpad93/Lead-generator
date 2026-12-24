@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getSalesUser, isElevatedRole } from "@/lib/salesAuth";
 import { assertCanAccess, gateSalesRecord } from "@/lib/sales/assertCanAccess";
+import { signDocumentField } from "@/lib/storage/privateDocuments";
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -34,7 +35,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     leads: leadsRes.data || [],
     deals: dealsRes.data || [],
     orders: ordersRes.data || [],
-    documents: docsRes.data || [],
+    // SEC-15: stored document refs → short-lived signed URLs.
+    documents: await signDocumentField(docsRes.data, "file_url"),
     equipment: equipmentRes.data || [],
   });
 }

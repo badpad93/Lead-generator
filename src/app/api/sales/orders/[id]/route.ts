@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getSalesUser, isElevatedRole } from "@/lib/salesAuth";
 import { assessOrderDeletable, deleteBlockMessage } from "@/lib/orders/deleteGuard";
 import { assertCanAccess } from "@/lib/sales/assertCanAccess";
+import { signDocumentField } from "@/lib/storage/privateDocuments";
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await getSalesUser(req);
@@ -88,6 +89,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   } else {
     documents = (docFull.data as Array<Record<string, unknown>>) || [];
   }
+
+  // SEC-15: stored document refs → short-lived signed URLs.
+  documents = await signDocumentField(documents, "file_url");
 
   return NextResponse.json({ ...data, activities, documents });
 }
