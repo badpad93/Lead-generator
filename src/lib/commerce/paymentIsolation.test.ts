@@ -57,6 +57,9 @@ export const HARDENED_AFTER_BASELINE: Record<string, string> = {
   // Phase 0A SEC-13: QuickBooks webhook HMAC compared in constant time
   // (safeEqual from @/lib/safeCompare); no other change to the module.
   "src/lib/quickbooks.ts": "ea0a46bfdae207e209bf99bbee24f7b661384cf5",
+  // Phase 0A TXN-02: smart-cooler purchases marked paid from the verified
+  // QuickBooks payment webhook (settled invoice only, conditional write).
+  "src/app/api/webhooks/quickbooks/route.ts": "416e9952ebf5b4f32ebef12e43bf2a4e6bf53e48",
   // Stripe removal — customer payment routes collapsed to QuickBooks-only
   // (Stripe branches and the stripe dependency removed). Pinned to the
   // reviewed post-removal content so any further drift still fails here.
