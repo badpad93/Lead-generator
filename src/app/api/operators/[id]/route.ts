@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { PUBLIC_PROFILE_SELECT, publicOperatorProfile } from "@/lib/publicProfileShape";
 
 /** GET /api/operators/[id] — get an operator's profile with listings */
 export async function GET(
@@ -8,9 +9,11 @@ export async function GET(
 ) {
   const { id } = await params;
 
+  // SEC-03: explicit public column allowlist — never select("*") here,
+  // profiles carries plaintext payout/bank columns (migration 079).
   const { data: profile, error } = await supabaseAdmin
     .from("profiles")
-    .select("*")
+    .select(PUBLIC_PROFILE_SELECT)
     .eq("id", id)
     .eq("role", "operator")
     .single();
@@ -19,25 +22,9 @@ export async function GET(
     return NextResponse.json({ error: "Operator not found" }, { status: 404 });
   }
 
-  const isFeatured = profile.featured === true;
-
-  // Never expose payment-provider IDs
-  const { stripe_subscription_id: _sid, stripe_customer_id: _cid, ...cleanProfile } = profile;
-
-  // Non-featured operators: strip all identifying info
-  const safeProfile = isFeatured
-    ? { ...cleanProfile, featured: true }
-    : {
-        ...cleanProfile,
-        featured: false,
-        full_name: "Operator",
-        company_name: null,
-        email: null,
-        phone: null,
-        website: null,
-        bio: null,
-        address: null,
-      };
+  // Featured operators show their full public profile; others are
+  // reduced to location + reputation. Allowlist-based either way.
+  const safeProfile = publicOperatorProfile(profile as unknown as Record<string, unknown>);
 
   // Get their listings
   const { data: listings } = await supabaseAdmin
