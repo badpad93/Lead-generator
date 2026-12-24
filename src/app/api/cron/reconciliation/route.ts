@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isCronAuthorized } from "@/lib/cronAuth";
 import { runReconciliation } from "@/lib/paymentReconciliation";
 import { writeAuditLog } from "@/lib/paymentLedger";
 
@@ -12,13 +13,6 @@ import { writeAuditLog } from "@/lib/paymentLedger";
  *   - Otherwise falls back to admin auth (the /admin/financial/reconciliation
  *     page calls this endpoint with an admin's session token).
  */
-
-function isCronAuthorized(req: NextRequest): boolean {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) return false;
-  const auth = req.headers.get("authorization") || "";
-  return auth === `Bearer ${secret}`;
-}
 
 async function isAdminAuthorized(req: NextRequest): Promise<boolean> {
   const { getAdminUserId } = await import("@/lib/adminAuth");

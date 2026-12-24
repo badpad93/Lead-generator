@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireCron } from "@/lib/cronAuth";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { sendOperatorDigestEmail } from "@/lib/digestEmail";
 
-const CRON_SECRET = process.env.CRON_SECRET;
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://vendingconnector.com";
 const MAX_LEADS_PER_EMAIL = 10;
 
@@ -138,12 +138,8 @@ async function runDigest(frequency: string) {
 
 /** GET — triggered by Vercel Cron */
 export async function GET(req: NextRequest) {
-  const authHeader = req.headers.get("authorization");
-  const isCron = CRON_SECRET && authHeader === `Bearer ${CRON_SECRET}`;
-
-  if (!isCron) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const denied = requireCron(req);
+  if (denied) return denied;
 
   const frequency = req.nextUrl.searchParams.get("frequency") || "weekly";
   const result = await runDigest(frequency);

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireCron } from "@/lib/cronAuth";
 import { Resend } from "resend";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
@@ -24,9 +25,8 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 const FROM_EMAIL = process.env.FROM_EMAIL || "receipts@bytebitevending.com";
 
 export async function GET(req: NextRequest) {
-  if (!isAuthorizedCron(req)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const denied = requireCron(req);
+  if (denied) return denied;
 
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) {
@@ -255,13 +255,4 @@ function escape(s: string): string {
   return String(s).replace(/[&<>"']/g, (c) =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string),
   );
-}
-
-function isAuthorizedCron(req: NextRequest): boolean {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) return true; // no gate configured → dev
-  const provided =
-    req.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim() ??
-    req.nextUrl.searchParams.get("secret");
-  return provided === secret;
 }
