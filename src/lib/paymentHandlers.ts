@@ -296,13 +296,12 @@ export async function handleAgreementPaymentCompleted(params: {
       .from("sales-documents")
       .upload(pdfPath, Buffer.from(pdfBytes), { contentType: "application/pdf", upsert: true });
 
-    const { data: urlData } = supabaseAdmin.storage.from("sales-documents").getPublicUrl(pdfPath);
-
+    // SEC-15: private bucket — persist the path; readers sign it.
     await supabaseAdmin
       .from("agreement_tokens")
       .update({
         full_details_sent_at: new Date().toISOString(),
-        full_details_pdf_url: urlData.publicUrl,
+        full_details_pdf_url: pdfPath,
       })
       .eq("id", agreementTokenId);
 

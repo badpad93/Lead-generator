@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getSalesUser } from "@/lib/salesAuth";
 import { createAgreementFromOrder, AgreementCreationError } from "@/lib/salesAgreements";
+import { assertCanAccess } from "@/lib/sales/assertCanAccess";
 
 /* ------------------------------------------------------------------ */
 /*  POST — Create a purchase agreement from an order                  */
@@ -19,6 +20,8 @@ export async function POST(
   const user = await getSalesUser(req);
   if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id: orderId } = await params;
+  const denied = await assertCanAccess(user, "order", orderId);
+  if (denied) return denied;
   try {
     const agreement = await createAgreementFromOrder({ orderId, userId: user.id });
     return NextResponse.json(agreement, { status: 201 });
@@ -44,6 +47,8 @@ export async function GET(
   const user = await getSalesUser(req);
   if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id: orderId } = await params;
+  const denied = await assertCanAccess(user, "order", orderId);
+  if (denied) return denied;
 
   const { data: agreements, error } = await supabaseAdmin
     .from("purchase_agreements")

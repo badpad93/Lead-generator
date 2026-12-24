@@ -4,11 +4,15 @@ import { getSalesUser, isElevatedRole, type SalesUser } from "@/lib/salesAuth";
 import { writeAuditLog } from "@/lib/paymentLedger";
 import { splitOrderPatch } from "@/lib/orders/orderPatchPolicy";
 import { assessOrderDeletable, deleteBlockMessage } from "@/lib/orders/deleteGuard";
+import { assertCanAccess } from "@/lib/sales/assertCanAccess";
+import { signDocumentField } from "@/lib/storage/privateDocuments";
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await getSalesUser(req);
   if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id } = await params;
+  const denied = await assertCanAccess(user, "order", id);
+  if (denied) return denied;
 
   // First attempt: full select with profile joins (works if FKs are wired).
   // Falls back gracefully when PostgREST can't resolve relationships.
@@ -88,6 +92,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     documents = (docFull.data as Array<Record<string, unknown>>) || [];
   }
 
+  // SEC-15: stored document refs → short-lived signed URLs.
+  documents = await signDocumentField(documents, "file_url");
+
   return NextResponse.json({ ...data, activities, documents });
 }
 
@@ -143,6 +150,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const user = await getSalesUser(req);
   if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id } = await params;
+  const accessDenied = await assertCanAccess(user, "order", id);
+  if (accessDenied) return accessDenied;
   const body = ((await req.json().catch(() => ({}))) || {}) as Record<string, unknown>;
 
   const { general, money } = splitOrderPatch(body);
@@ -188,6 +197,8 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   const user = await getSalesUser(req);
   if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id } = await params;
+  const denied = await assertCanAccess(user, "order", id);
+  if (denied) return denied;
 
   if (!isElevatedRole(user.role)) {
     return NextResponse.json({ error: "Only admins can delete orders" }, { status: 403 });

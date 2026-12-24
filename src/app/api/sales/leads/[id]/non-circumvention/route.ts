@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getSalesUser } from "@/lib/salesAuth";
 import { createAndSendNonCircumvention } from "@/lib/nonCircumvention";
+import { assertCanAccess } from "@/lib/sales/assertCanAccess";
 
 export async function POST(
   req: NextRequest,
@@ -11,6 +12,10 @@ export async function POST(
   if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   const { id: leadId } = await params;
+
+  const denied = await assertCanAccess(user, "lead", leadId);
+
+  if (denied) return denied;
 
   const { data: lead } = await supabaseAdmin
     .from("sales_leads")

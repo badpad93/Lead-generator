@@ -4,6 +4,7 @@ import { getSalesUser, type SalesUser } from "@/lib/salesAuth";
 import { upsertAgreementForOrder } from "@/lib/agreements/sync";
 import { resyncOrderTotals } from "@/lib/pricing/orderSync";
 import { POST as sendAgreementEmail } from "@/app/api/sales/agreements/[id]/send/route";
+import { assertCanAccess } from "@/lib/sales/assertCanAccess";
 
 /**
  * POST /api/sales/orders/[id]/process
@@ -64,6 +65,8 @@ export async function POST(
   const user = await getSalesUser(req);
   if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id } = await params;
+  const denied = await assertCanAccess(user, "order", id);
+  if (denied) return denied;
 
   const { data: order, error } = await supabaseAdmin
     .from("sales_orders")

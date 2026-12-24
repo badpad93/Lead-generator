@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { signDocumentField } from "@/lib/storage/privateDocuments";
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
@@ -67,12 +68,14 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ tok
     }
   }
 
-  const { data: uploaded } = await supabaseAdmin
+  const { data: uploadedRaw } = await supabaseAdmin
     .from("candidate_documents")
     .select("id, file_name, file_url, file_type, document_template_id, completed, form_data, created_at")
     .eq("candidate_id", ct.candidate_id)
     .eq("candidate_token_id", ct.id)
     .order("created_at", { ascending: false });
+  // SEC-15: the candidate's own uploads are private — sign on read.
+  const uploaded = await signDocumentField(uploadedRaw, "file_url");
 
   const candidate = ct.candidates as Record<string, unknown> | null;
 

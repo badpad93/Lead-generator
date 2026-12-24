@@ -1,6 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getSalesUser, isElevatedRole } from "@/lib/salesAuth";
+import { assertCanAccessAll } from "@/lib/sales/assertCanAccess";
+
+type DocumentBody = { account_id?: unknown; order_id?: unknown; file_url: unknown; file_name?: unknown; type?: unknown };
+
+function documentRow(b: DocumentBody) {
+  return {
+    account_id: b.account_id || null,
+    order_id: b.order_id || null,
+    file_url: b.file_url,
+    file_name: b.file_name || null,
+    type: b.type || "contract",
+  };
+}
 
 /** POST /api/sales/documents — register a document after uploading to storage */
 export async function POST(req: NextRequest) {
@@ -12,16 +25,13 @@ export async function POST(req: NextRequest) {
   if (!file_url) {
     return NextResponse.json({ error: "file_url required" }, { status: 400 });
   }
+  // SEC-12: only attach to records the caller can access.
+  const denied = await assertCanAccessAll(user, [["order", order_id], ["account", account_id]]);
+  if (denied) return denied;
 
   const { data, error } = await supabaseAdmin
     .from("sales_documents")
-    .insert({
-      account_id: account_id || null,
-      order_id: order_id || null,
-      file_url,
-      file_name: file_name || null,
-      type: type || "contract",
-    })
+    .insert(documentRow({ account_id, order_id, file_url, file_name, type }))
     .select("*")
     .single();
 

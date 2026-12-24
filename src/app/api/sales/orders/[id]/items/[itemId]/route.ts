@@ -4,6 +4,7 @@ import { getSalesUser } from "@/lib/salesAuth";
 import { computeLineTotal, normalizeItemType } from "@/lib/pricing/lineItems";
 import { resyncOrderTotals } from "@/lib/pricing/orderSync";
 import { refreshAgreementForOrder } from "@/lib/agreements/refresh";
+import { assertCanAccess } from "@/lib/sales/assertCanAccess";
 
 /**
  * PATCH /api/sales/orders/[id]/items/[itemId]
@@ -23,6 +24,8 @@ export async function PATCH(
   const user = await getSalesUser(req);
   if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id, itemId } = await params;
+  const denied = await assertCanAccess(user, "order", id);
+  if (denied) return denied;
   const body = await req.json();
 
   const { data: existing, error: fetchErr } = await supabaseAdmin
@@ -84,6 +87,8 @@ export async function DELETE(
   const user = await getSalesUser(req);
   if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id, itemId } = await params;
+  const denied = await assertCanAccess(user, "order", id);
+  if (denied) return denied;
 
   const { error } = await supabaseAdmin
     .from("order_items")

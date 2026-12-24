@@ -144,12 +144,8 @@ export async function sendOrderReceipt(params: SendReceiptParams): Promise<{
     const { error: uploadErr } = await supabaseAdmin.storage
       .from("sales-documents")
       .upload(storagePath, pdfBuffer, { contentType: "application/pdf", upsert: true });
-    if (!uploadErr) {
-      const { data: urlData } = supabaseAdmin.storage
-        .from("sales-documents")
-        .getPublicUrl(storagePath);
-      fileUrl = urlData?.publicUrl || "";
-    }
+    // SEC-15: private bucket — persist the storage path; readers sign it.
+    if (!uploadErr) fileUrl = storagePath;
   } catch {
     // Non-fatal — email still gets sent
   }

@@ -5,6 +5,7 @@ import { validateStageTransition } from "@/lib/dealValidation";
 import { computeLineTotal } from "@/lib/pricing/lineItems";
 import { resyncOrderTotals } from "@/lib/pricing/orderSync";
 import type { DealStage } from "@/lib/salesTypes";
+import { assertCanAccess } from "@/lib/sales/assertCanAccess";
 
 const DEFAULT_COMMISSION_RATE = 0.10;
 
@@ -21,6 +22,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const user = await getSalesUser(req);
   if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id } = await params;
+  const denied = await assertCanAccess(user, "deal", id);
+  if (denied) return denied;
 
   const { data, error } = await supabaseAdmin
     .from("sales_deals")
@@ -36,6 +39,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const user = await getSalesUser(req);
   if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id } = await params;
+  const denied = await assertCanAccess(user, "deal", id);
+  if (denied) return denied;
   const body = await req.json();
 
   // Fetch current deal with services
@@ -195,6 +200,8 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   const user = await getSalesUser(req);
   if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id } = await params;
+  const denied = await assertCanAccess(user, "deal", id);
+  if (denied) return denied;
 
   if (!isElevatedRole(user.role)) {
     return NextResponse.json({ error: "Only admins can delete deals" }, { status: 403 });

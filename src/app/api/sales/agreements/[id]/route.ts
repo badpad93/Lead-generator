@@ -6,6 +6,8 @@ import {
   round2,
   type SnapshotLine,
 } from "@/lib/pricing/lineItems";
+import { assertCanAccess } from "@/lib/sales/assertCanAccess";
+import { signStoredDocument } from "@/lib/storage/privateDocuments";
 
 /* ------------------------------------------------------------------ */
 /*  GET — Single agreement with all related data                      */
@@ -17,6 +19,8 @@ export async function GET(
   const user = await getSalesUser(req);
   if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id } = await params;
+  const denied = await assertCanAccess(user, "agreement", id);
+  if (denied) return denied;
 
   const { data: agreement, error } = await supabaseAdmin
     .from("purchase_agreements")
@@ -53,6 +57,8 @@ export async function GET(
 
   return NextResponse.json({
     ...agreement,
+    // SEC-15: the executed PDF is private — short-lived link.
+    signed_pdf_url: await signStoredDocument(agreement.signed_pdf_url),
     signatures: signatures || [],
     initials: initials || [],
     activity: activity || [],
@@ -69,6 +75,8 @@ export async function PATCH(
   const user = await getSalesUser(req);
   if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id } = await params;
+  const denied = await assertCanAccess(user, "agreement", id);
+  if (denied) return denied;
   const body = await req.json();
 
   // Block sales-role users from editing legal_overrides
@@ -327,6 +335,10 @@ export async function DELETE(
   }
 
   const { id } = await params;
+
+  const denied = await assertCanAccess(user, "agreement", id);
+
+  if (denied) return denied;
 
   // Verify agreement exists and is in deletable status
   const { data: agreement, error: fetchErr } = await supabaseAdmin

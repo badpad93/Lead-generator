@@ -103,8 +103,10 @@ export default function CallListsPage() {
         const supabase = (await import("@/lib/supabase")).createBrowserClient();
         const safeName = form.file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
         const filePath = `call-lists/${tab}/${Date.now()}-${safeName}`;
+        // SEC-15: lead lists go to the PRIVATE sales-documents bucket; the
+        // call-lists API signs the stored path on read.
         const { error: upErr } = await supabase.storage
-          .from("documents")
+          .from("sales-documents")
           .upload(filePath, form.file, {
             upsert: false,
             contentType: form.file.type || undefined,
@@ -113,8 +115,7 @@ export default function CallListsPage() {
           alert(`Upload failed: ${upErr.message}`);
           return;
         }
-        const { data: urlData } = supabase.storage.from("documents").getPublicUrl(filePath);
-        file_url = urlData.publicUrl;
+        file_url = filePath;
         file_name = form.file.name;
       }
 

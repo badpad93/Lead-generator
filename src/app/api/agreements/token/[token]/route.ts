@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { signDocumentFields } from "@/lib/storage/privateDocuments";
 
 export async function GET(
   _req: NextRequest,
@@ -35,5 +36,7 @@ export async function GET(
     location = loc;
   }
 
-  return NextResponse.json({ ...data, location });
+  // SEC-15: agreement PDFs are private — short-lived links for the token holder.
+  const signed = await signDocumentFields(data, ["pdf_url", "full_details_pdf_url"]);
+  return NextResponse.json({ ...signed, location });
 }

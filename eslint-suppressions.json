@@ -1999,7 +1999,7 @@
       "count": 2
     },
     "max-depth": {
-      "count": 5
+      "count": 4
     }
   },
   "src/app/api/webhooks/paypal/route.ts": {
@@ -3431,9 +3431,6 @@
       "count": 1
     },
     "max-depth": {
-      "count": 1
-    },
-    "max-lines": {
       "count": 1
     }
   },

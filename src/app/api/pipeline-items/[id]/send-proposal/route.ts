@@ -175,11 +175,10 @@ export async function POST(
       .from("sales-documents")
       .upload(pdfPath, Buffer.from(pdfBytes), { contentType: "application/pdf", upsert: true });
 
-    const { data: urlData } = supabaseAdmin.storage.from("sales-documents").getPublicUrl(pdfPath);
-
+    // SEC-15: store the private path; readers sign it on request.
     await supabaseAdmin
       .from("agreement_tokens")
-      .update({ pdf_url: urlData.publicUrl })
+      .update({ pdf_url: pdfPath })
       .eq("id", agreement.id);
 
     // Send agreement email

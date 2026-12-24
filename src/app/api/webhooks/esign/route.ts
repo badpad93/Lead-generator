@@ -152,12 +152,8 @@ async function monitoredPOST(req: NextRequest) {
 
         if (pipelineItem?.account_id) {
           let fileUrl = `esign://${esignDoc.id}`;
-          if (updates.signed_pdf_url) {
-            const { data: urlData } = supabaseAdmin.storage
-              .from("sales-documents")
-              .getPublicUrl(updates.signed_pdf_url as string);
-            if (urlData?.publicUrl) fileUrl = urlData.publicUrl;
-          }
+          // SEC-15: private bucket — persist the storage path; readers sign it.
+          if (updates.signed_pdf_url) fileUrl = updates.signed_pdf_url as string;
 
           await supabaseAdmin.from("sales_documents").insert({
             account_id: pipelineItem.account_id,

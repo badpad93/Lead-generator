@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getSalesUser } from "@/lib/salesAuth";
+import { gateSalesRecord } from "@/lib/sales/assertCanAccess";
 
 /**
  * POST /api/sales/orders/[id]/convert-to-order
@@ -23,9 +24,10 @@ export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const user = await getSalesUser(req);
-  if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id } = await params;
+  const gate = await gateSalesRecord(await getSalesUser(req), "order", id);
+  if (gate.denied) return gate.denied;
+  const user = gate.user;
 
   // Confirm the row is actually a quote before flipping.
   const { data: current, error: fetchErr } = await supabaseAdmin
