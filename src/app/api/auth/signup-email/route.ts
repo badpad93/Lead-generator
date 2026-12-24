@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { createAndSendVerificationEmail } from "@/lib/emailVerification";
+import { resolveSignupRole } from "@/lib/auth/selfServiceRoles";
 
 export async function POST(req: NextRequest) {
   try {
@@ -16,7 +17,11 @@ export async function POST(req: NextRequest) {
     const state = String(body.state || "").trim();
     const zip = String(body.zip || "").trim();
     const password = String(body.password || "");
-    const role = String(body.role || "operator").trim();
+    // SEC-01: the client-supplied role is untrusted. Only self-service
+    // roles (or the restricted storefront "customer" role) are accepted;
+    // anything else — including admin/staff/partner values — becomes
+    // operator. Staff roles are granted only via admin routes.
+    const role = resolveSignupRole(body.role);
     // Storefront-invite signups carry the tenant slug so the whole
     // verification leg (email + pages) wears the operator's brand.
     const storefrontSlugRaw = String(body.storefront_slug || "").trim().toLowerCase();
