@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getUserIdFromRequest } from "@/lib/apiAuth";
 import { getAdminUserId } from "@/lib/adminAuth";
 import { sendLocationAgreementEmail } from "@/lib/locationAgreementEmail";
+import { publicUserListing, withoutUserListingContacts } from "@/lib/publicListingShapes";
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://vendingconnector.com";
 
@@ -56,12 +57,13 @@ export async function GET(req: NextRequest) {
   }
 
   const isOwnerQuery = resolvedSellerId && sellerIdParam === "me";
+  // SEC-14: owners see their full rows; admins keep the existing
+  // contact-stripped admin view; everyone else gets the allowlisted
+  // public shape (no seller contacts, owner details or internal IDs).
+  const rows = (data || []) as Record<string, unknown>[];
   const listings = isOwnerQuery
     ? data
-    : (data || []).map((listing: Record<string, unknown>) => {
-        const { contact_name: _cn, contact_phone: _cp, contact_email: _ce, owner_name: _on, owner_email: _oe, ...safe } = listing;
-        return safe;
-      });
+    : rows.map((listing) => (isAdmin ? withoutUserListingContacts(listing) : publicUserListing(listing)));
 
   return NextResponse.json({ listings, total: count });
 }

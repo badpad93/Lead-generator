@@ -1470,7 +1470,7 @@
   },
   "src/app/api/operators/route.ts": {
     "complexity": {
-      "count": 3
+      "count": 2
     }
   },
   "src/app/api/payroll/[token]/route.ts": {
