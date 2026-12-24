@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getSalesUser } from "@/lib/salesAuth";
 import { Resend } from "resend";
+import { assertCanAccess } from "@/lib/sales/assertCanAccess";
 
 const FROM_EMAIL = process.env.FROM_EMAIL || "receipts@bytebitevending.com";
 
@@ -13,6 +14,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const user = await getSalesUser(req);
   if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id } = await params;
+  const denied = await assertCanAccess(user, "agreement", id);
+  if (denied) return denied;
 
   const { data: ag, error } = await supabaseAdmin
     .from("purchase_agreements")

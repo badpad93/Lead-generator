@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getSalesUser } from "@/lib/salesAuth";
 import { generatePurchaseAgreementPdf } from "@/lib/generateAgreementPdf";
 import { generateLocationPlacementPdf } from "@/lib/generateLocationPlacementPdf";
+import { assertCanAccess } from "@/lib/sales/assertCanAccess";
 
 /* ------------------------------------------------------------------ */
 /*  GET — Generate and return the purchase agreement as PDF           */
@@ -14,6 +15,8 @@ export async function GET(
   const user = await getSalesUser(req);
   if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id } = await params;
+  const denied = await assertCanAccess(user, "agreement", id);
+  if (denied) return denied;
 
   const { data: ag, error } = await supabaseAdmin
     .from("purchase_agreements")

@@ -1,11 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getSalesUser } from "@/lib/salesAuth";
+import { assertCanAccess } from "@/lib/sales/assertCanAccess";
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await getSalesUser(req);
   if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id: orderId } = await params;
+  const denied = await assertCanAccess(user, "order", orderId);
+  if (denied) return denied;
 
   const { data, error } = await supabaseAdmin
     .from("fulfillment_items")
@@ -20,7 +23,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await getSalesUser(req);
   if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  await params;
+  const { id: orderId } = await params;
+  const denied = await assertCanAccess(user, "order", orderId);
+  if (denied) return denied;
 
   const body = await req.json();
   const { item_id, completed } = body;
@@ -36,6 +41,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     .from("fulfillment_items")
     .update(updates)
     .eq("id", item_id)
+    .eq("order_id", orderId)
     .select("*")
     .single();
 
@@ -47,6 +53,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const user = await getSalesUser(req);
   if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id: orderId } = await params;
+  const denied = await assertCanAccess(user, "order", orderId);
+  if (denied) return denied;
 
   const body = await req.json();
   const { label } = body;

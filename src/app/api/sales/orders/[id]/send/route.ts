@@ -6,6 +6,7 @@ import { createInvoice, sendInvoiceEmail } from "@/lib/quickbooks";
 import { upsertInvoice } from "@/lib/paymentLedger";
 
 import { APEX_ADMIN_NOTIFY } from "@/lib/adminNotifyRecipients";
+import { assertCanAccess } from "@/lib/sales/assertCanAccess";
 
 const FROM_EMAIL = process.env.FROM_EMAIL || "receipts@bytebitevending.com";
 const ALWAYS_CC = [...APEX_ADMIN_NOTIFY];
@@ -18,6 +19,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const user = await getSalesUser(req);
   if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id: orderId } = await params;
+  const denied = await assertCanAccess(user, "order", orderId);
+  if (denied) return denied;
 
   const { data: order, error: orderErr } = await supabaseAdmin
     .from("sales_orders")

@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getSalesUser } from "@/lib/salesAuth";
 import { sendOrderReceipt } from "@/lib/sendOrderReceipt";
 import { upsertPayment } from "@/lib/paymentLedger";
+import { assertCanAccess } from "@/lib/sales/assertCanAccess";
 
 const STATUS_ACTIONS: Record<string, { order_status?: string; payment_status?: string; invoice_status?: string; agreement_status?: string; fulfillment_status?: string; next_action?: string | null }> = {
   send_invoice: { invoice_status: "sent", order_status: "invoice_sent", next_action: "Follow up on payment" },
@@ -23,6 +24,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const user = await getSalesUser(req);
   if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id } = await params;
+  const denied = await assertCanAccess(user, "order", id);
+  if (denied) return denied;
   const body = await req.json();
   let { action } = body as { action: string };
 

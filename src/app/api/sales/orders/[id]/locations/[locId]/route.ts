@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getSalesUser } from "@/lib/salesAuth";
+import { assertCanAccess, gateSalesRecord } from "@/lib/sales/assertCanAccess";
 
 /**
  * Detach a sourced location from an order. Only allowed while the
@@ -17,6 +18,8 @@ export async function DELETE(
   const user = await getSalesUser(req);
   if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id, locId } = await params;
+  const denied = await assertCanAccess(user, "order", id);
+  if (denied) return denied;
 
   const { data: row, error: fetchErr } = await supabaseAdmin
     .from("sales_order_locations")
@@ -60,9 +63,10 @@ export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string; locId: string }> },
 ) {
-  const user = await getSalesUser(req);
-  if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id, locId } = await params;
+  const gate = await gateSalesRecord(await getSalesUser(req), "order", id);
+  if (gate.denied) return gate.denied;
+  const user = gate.user;
   const body = await req.json();
 
   const allowed = [

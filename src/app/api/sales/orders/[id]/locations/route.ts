@@ -10,6 +10,7 @@ import {
   coerceMachinesRequested,
   type LocationTier,
 } from "@/lib/pricing/locationPricing";
+import { assertCanAccess } from "@/lib/sales/assertCanAccess";
 
 /**
  * Sourced locations for a location_services sales order.
@@ -41,6 +42,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const user = await getSalesUser(req);
   if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id } = await params;
+  const denied = await assertCanAccess(user, "order", id);
+  if (denied) return denied;
 
   const { data, error } = await supabaseAdmin
     .from("sales_order_locations")
@@ -56,6 +59,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const user = await getSalesUser(req);
   if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id } = await params;
+  const denied = await assertCanAccess(user, "order", id);
+  if (denied) return denied;
   const body = (await req.json()) as AttachBody;
 
   if (!body.lead_id) {

@@ -6,6 +6,7 @@ import {
   round2,
   type SnapshotLine,
 } from "@/lib/pricing/lineItems";
+import { assertCanAccess } from "@/lib/sales/assertCanAccess";
 
 /* ------------------------------------------------------------------ */
 /*  GET — Single agreement with all related data                      */
@@ -17,6 +18,8 @@ export async function GET(
   const user = await getSalesUser(req);
   if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id } = await params;
+  const denied = await assertCanAccess(user, "agreement", id);
+  if (denied) return denied;
 
   const { data: agreement, error } = await supabaseAdmin
     .from("purchase_agreements")
@@ -69,6 +72,8 @@ export async function PATCH(
   const user = await getSalesUser(req);
   if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id } = await params;
+  const denied = await assertCanAccess(user, "agreement", id);
+  if (denied) return denied;
   const body = await req.json();
 
   // Block sales-role users from editing legal_overrides
@@ -327,6 +332,10 @@ export async function DELETE(
   }
 
   const { id } = await params;
+
+  const denied = await assertCanAccess(user, "agreement", id);
+
+  if (denied) return denied;
 
   // Verify agreement exists and is in deletable status
   const { data: agreement, error: fetchErr } = await supabaseAdmin

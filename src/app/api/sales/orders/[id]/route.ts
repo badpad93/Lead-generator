@@ -2,11 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getSalesUser, isElevatedRole } from "@/lib/salesAuth";
 import { assessOrderDeletable, deleteBlockMessage } from "@/lib/orders/deleteGuard";
+import { assertCanAccess } from "@/lib/sales/assertCanAccess";
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await getSalesUser(req);
   if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id } = await params;
+  const denied = await assertCanAccess(user, "order", id);
+  if (denied) return denied;
 
   // First attempt: full select with profile joins (works if FKs are wired).
   // Falls back gracefully when PostgREST can't resolve relationships.
@@ -93,6 +96,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const user = await getSalesUser(req);
   if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id } = await params;
+  const denied = await assertCanAccess(user, "order", id);
+  if (denied) return denied;
   const body = await req.json();
 
   const allowed = [
@@ -133,6 +138,8 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   const user = await getSalesUser(req);
   if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id } = await params;
+  const denied = await assertCanAccess(user, "order", id);
+  if (denied) return denied;
 
   if (!isElevatedRole(user.role)) {
     return NextResponse.json({ error: "Only admins can delete orders" }, { status: 403 });

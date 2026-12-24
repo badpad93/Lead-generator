@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getSalesUser } from "@/lib/salesAuth";
+import { assertCanAccess } from "@/lib/sales/assertCanAccess";
 
 /**
  * POST /api/sales/orders/[id]/locations/invoice-remaining
@@ -31,6 +32,8 @@ export async function POST(
   const user = await getSalesUser(req);
   if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id } = await params;
+  const denied = await assertCanAccess(user, "order", id);
+  if (denied) return denied;
   const body = (await req.json().catch(() => ({}))) as { trigger?: string };
 
   const { data: order, error: orderErr } = await supabaseAdmin

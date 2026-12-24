@@ -3,11 +3,14 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getSalesUser, isElevatedRole } from "@/lib/salesAuth";
 import { sendLeadAssignmentEmail } from "@/lib/email";
 import { createAndSendAgreement } from "@/lib/locationAgreement";
+import { assertCanAccess } from "@/lib/sales/assertCanAccess";
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await getSalesUser(req);
   if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id } = await params;
+  const denied = await assertCanAccess(user, "lead", id);
+  if (denied) return denied;
 
   const { data, error } = await supabaseAdmin
     .from("sales_leads")
@@ -33,6 +36,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const user = await getSalesUser(req);
   if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id } = await params;
+  const denied = await assertCanAccess(user, "lead", id);
+  if (denied) return denied;
   const body = await req.json();
 
   const allowed = [
@@ -131,6 +136,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const user = await getSalesUser(req);
   if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id } = await params;
+  const denied = await assertCanAccess(user, "lead", id);
+  if (denied) return denied;
   const body = await req.json();
 
   if (body.action === "claim") {
@@ -189,6 +196,8 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   const user = await getSalesUser(req);
   if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id } = await params;
+  const denied = await assertCanAccess(user, "lead", id);
+  if (denied) return denied;
 
   if (!isElevatedRole(user.role)) {
     return NextResponse.json({ error: "Only admins can delete leads" }, { status: 403 });

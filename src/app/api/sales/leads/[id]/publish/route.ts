@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getSalesUser } from "@/lib/salesAuth";
 import { sendLocationAgreementEmail } from "@/lib/locationAgreementEmail";
+import { assertCanAccess } from "@/lib/sales/assertCanAccess";
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://vendingconnector.com";
 const MIN_PRICE = 100;
@@ -32,6 +33,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const user = await getSalesUser(req);
   if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id } = await params;
+  const denied = await assertCanAccess(user, "lead", id);
+  if (denied) return denied;
 
   const { data: lead } = await supabaseAdmin
     .from("sales_leads")

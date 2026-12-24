@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getSalesUser, isElevatedRole } from "@/lib/salesAuth";
+import { assertCanAccess, gateSalesRecord } from "@/lib/sales/assertCanAccess";
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const user = await getSalesUser(req);
-  if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id } = await params;
+  const gate = await gateSalesRecord(await getSalesUser(req), "account", id);
+  if (gate.denied) return gate.denied;
 
   // Fetch account with related leads, deals, orders, documents, equipment.
   // Equipment fetch is wrapped so a missing account_equipment table on an
@@ -42,6 +43,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const user = await getSalesUser(req);
   if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id } = await params;
+  const denied = await assertCanAccess(user, "account", id);
+  if (denied) return denied;
   const body = await req.json();
 
   const allowed = ["business_name", "contact_name", "phone", "email", "address", "notes", "entity_type", "assigned_to"];
@@ -65,6 +68,8 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   const user = await getSalesUser(req);
   if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id } = await params;
+  const denied = await assertCanAccess(user, "account", id);
+  if (denied) return denied;
 
   if (!isElevatedRole(user.role)) {
     return NextResponse.json({ error: "Only admins can delete accounts" }, { status: 403 });

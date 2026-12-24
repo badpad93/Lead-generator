@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getSalesUser } from "@/lib/salesAuth";
 import { buildOrderItemsFromAgreement } from "@/lib/agreements/sync";
 import { orderTotals } from "@/lib/pricing/lineItems";
+import { assertCanAccess } from "@/lib/sales/assertCanAccess";
 
 /* ------------------------------------------------------------------ */
 /*  POST — Create a sales order from an agreement                     */
@@ -26,6 +27,8 @@ export async function POST(
   const user = await getSalesUser(req);
   if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id } = await params;
+  const denied = await assertCanAccess(user, "agreement", id);
+  if (denied) return denied;
 
   const { data: ag, error: agErr } = await supabaseAdmin
     .from("purchase_agreements")
