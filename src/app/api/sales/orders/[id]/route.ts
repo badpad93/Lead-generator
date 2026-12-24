@@ -5,6 +5,7 @@ import { writeAuditLog } from "@/lib/paymentLedger";
 import { splitOrderPatch } from "@/lib/orders/orderPatchPolicy";
 import { assessOrderDeletable, deleteBlockMessage } from "@/lib/orders/deleteGuard";
 import { assertCanAccess } from "@/lib/sales/assertCanAccess";
+import { archiveAndDelete } from "@/lib/archiveDelete";
 import { signDocumentField } from "@/lib/storage/privateDocuments";
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -243,8 +244,9 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     );
   }
 
-  await supabaseAdmin.from("sales_documents").delete().eq("order_id", id);
-  const { error } = await supabaseAdmin.from("sales_orders").delete().eq("id", id);
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json({ ok: true });
+  // TXN-03: archive the order with everything its delete removes (items,
+  // locations, documents, ...) and delete it in one transaction.
+  const result = await archiveAndDelete("sales_orders", id, user.id, "Draft order deleted from the sales CRM");
+  if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
+  return NextResponse.json({ ok: true, archive_id: result.archiveId });
 }

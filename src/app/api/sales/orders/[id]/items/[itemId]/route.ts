@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { archiveAndDelete } from "@/lib/archiveDelete";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getSalesUser } from "@/lib/salesAuth";
 import { computeLineTotal, normalizeItemType } from "@/lib/pricing/lineItems";
@@ -90,13 +91,18 @@ export async function DELETE(
   const denied = await assertCanAccess(user, "order", id);
   if (denied) return denied;
 
-  const { error } = await supabaseAdmin
+  // The item must belong to the order in the URL before it is removed.
+  const { data: item } = await supabaseAdmin
     .from("order_items")
-    .delete()
+    .select("id")
     .eq("id", itemId)
-    .eq("order_id", id);
+    .eq("order_id", id)
+    .maybeSingle();
+  if (!item) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  // TXN-03: archived first, so a removed line can be restored.
+  const result = await archiveAndDelete("order_items", itemId, user.id, "Order line removed");
+  if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
 
   await resyncOrderTotals(id);
 
