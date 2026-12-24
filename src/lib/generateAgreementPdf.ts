@@ -1,8 +1,8 @@
+import { createResend } from "@/lib/monitoring/resend";
 import { PDFDocument, StandardFonts, rgb, PDFFont, PDFPage } from "pdf-lib";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { upsertInvoice } from "@/lib/paymentLedger";
 import { formatContractDate } from "@/lib/agreements/formatDate";
-import { Resend } from "resend";
 import { pdfSafeInline, pdfSafeMultiline } from "./pdfSafeText";
 import {
   lineTotal,
@@ -36,7 +36,7 @@ const CATEGORY_LABEL: Record<ItemCategory, string> = {
 const FROM_EMAIL = process.env.FROM_EMAIL || "receipts@bytebitevending.com";
 
 function getResend() {
-  return new Resend(process.env.RESEND_API_KEY);
+  return createResend(process.env.RESEND_API_KEY);
 }
 
 /* ================================================================== */

@@ -1,3 +1,4 @@
+import { createResend } from "@/lib/monitoring/resend";
 import { Resend } from "resend";
 
 /**
@@ -29,7 +30,7 @@ function getResend(): Resend {
   if (!_resend) {
     const key = process.env.RESEND_API_KEY;
     if (!key) throw new Error("RESEND_API_KEY not configured");
-    _resend = new Resend(key);
+    _resend = createResend(key);
   }
   return _resend;
 }

@@ -1,3 +1,4 @@
+import { createResend } from "@/lib/monitoring/resend";
 /**
  * Workflows — email notification service.
  *
@@ -8,7 +9,6 @@
  * even under webhook retry storms.
  */
 
-import { Resend } from "resend";
 import { supabaseAdmin } from "../supabaseAdmin";
 import { APEX_ADMIN_NOTIFY } from "../adminNotifyRecipients";
 import type { WorkflowRow } from "./types";
@@ -16,7 +16,7 @@ import type { WorkflowRow } from "./types";
 const FROM_EMAIL = process.env.FROM_EMAIL || "receipts@bytebitevending.com";
 
 function getResend() {
-  return new Resend(process.env.RESEND_API_KEY);
+  return createResend(process.env.RESEND_API_KEY);
 }
 
 export type NotificationTrigger =

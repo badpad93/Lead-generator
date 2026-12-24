@@ -1,6 +1,6 @@
+import { createResend } from "@/lib/monitoring/resend";
 import { NextRequest, NextResponse } from "next/server";
 import { requireCron } from "@/lib/cronAuth";
-import { Resend } from "resend";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { withMonitoring } from "@/lib/monitoring";
 
@@ -33,7 +33,7 @@ async function monitoredGET(req: NextRequest) {
   if (!apiKey) {
     return NextResponse.json({ error: "RESEND_API_KEY missing" }, { status: 500 });
   }
-  const resend = new Resend(apiKey);
+  const resend = createResend(apiKey);
 
   const { data: warehouses } = await supabaseAdmin
     .from("warehouses")

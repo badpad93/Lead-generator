@@ -1,10 +1,10 @@
-import { Resend } from "resend";
+import { createResend } from "@/lib/monitoring/resend";
 
 const FROM_EMAIL = process.env.FROM_EMAIL || "noreply@bytebitevending.com";
 const ADMIN_EMAIL = process.env.ADMIN_NOTIFICATION_EMAIL || "james@apexaivending.com";
 
 function getResend() {
-  return new Resend(process.env.RESEND_API_KEY);
+  return createResend(process.env.RESEND_API_KEY);
 }
 
 function escapeHtml(s: string): string {

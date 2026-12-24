@@ -1,4 +1,4 @@
-import { Resend } from "resend";
+import { createResend } from "@/lib/monitoring/resend";
 import { supabaseAdmin } from "./supabaseAdmin";
 
 /**
@@ -172,7 +172,7 @@ export async function sendWebsiteRequestNotification(args: {
   const { event, request } = args;
   if (await alreadySent(request.id, event)) return;
 
-  const resend = new Resend(process.env.RESEND_API_KEY);
+  const resend = createResend(process.env.RESEND_API_KEY);
   const copy = copyFor(event, request);
 
   const sends: Promise<unknown>[] = [];

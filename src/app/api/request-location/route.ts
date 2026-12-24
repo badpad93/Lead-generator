@@ -1,5 +1,5 @@
+import { createResend } from "@/lib/monitoring/resend";
 import { NextResponse } from "next/server";
-import { Resend } from "resend";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { sendLocationRequestConfirmation } from "@/lib/intakeEmail";
 import { APEX_ADMIN_NOTIFY } from "@/lib/adminNotifyRecipients";
@@ -192,7 +192,7 @@ export async function POST(req: Request) {
 }
 
 async function sendAdminNotification(p: Parsed) {
-  const resend = new Resend(process.env.RESEND_API_KEY);
+  const resend = createResend(process.env.RESEND_API_KEY);
   const html = `
     <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px;">
       <h2 style="color:#16a34a;margin:0 0 16px;">New Location Services Request</h2>

@@ -1,5 +1,5 @@
+import { createResend } from "@/lib/monitoring/resend";
 import { NextRequest, NextResponse } from "next/server";
-import { Resend } from "resend";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getUserIdFromRequest } from "@/lib/apiAuth";
 import { signAsProvider, getOrStartAgreement, getActiveTemplate } from "@/lib/placementAgreements";
@@ -163,7 +163,7 @@ export async function POST(req: NextRequest) {
       console.error("[coffee.agreement.sign] PDF gen failed:", pdfErr);
     }
 
-    const resendClient = new Resend(process.env.RESEND_API_KEY);
+    const resendClient = createResend(process.env.RESEND_API_KEY);
     const from = process.env.FROM_EMAIL || "receipts@bytebitevending.com";
     const pdfAttachment = signedPdfBytes
       ? [{

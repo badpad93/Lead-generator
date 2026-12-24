@@ -154,8 +154,8 @@ export async function POST(
 
   if (!sent && process.env.RESEND_API_KEY) {
     try {
-      const { Resend } = await import("resend");
-      const resend = new Resend(process.env.RESEND_API_KEY);
+      const { createResend } = await import("@/lib/monitoring/resend");
+      const resend = createResend(process.env.RESEND_API_KEY);
       const rowsHtml = secured
         .map(
           (r) =>

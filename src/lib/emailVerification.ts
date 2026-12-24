@@ -1,13 +1,13 @@
+import { createResend } from "@/lib/monitoring/resend";
 import { randomBytes, createHash } from "crypto";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
-import { Resend } from "resend";
 
 const FROM_EMAIL = process.env.FROM_EMAIL || "receipts@bytebitevending.com";
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://vendingconnector.com";
 const TOKEN_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 
 function getResend() {
-  return new Resend(process.env.RESEND_API_KEY);
+  return createResend(process.env.RESEND_API_KEY);
 }
 
 function hashToken(raw: string): string {

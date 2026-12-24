@@ -1,4 +1,4 @@
-import { Resend } from "resend";
+import { createResend } from "@/lib/monitoring/resend";
 import { trackingEmailBlockHtml } from "@/lib/orderTracking";
 
 const FROM_EMAIL = process.env.FROM_EMAIL || "receipts@bytebitevending.com";
@@ -8,7 +8,7 @@ const ADMIN_EMAIL = process.env.COFFEE_ADMIN_EMAIL || "james@apexaivending.com";
 const FULFILLMENT_EMAIL = process.env.COFFEE_FULFILLMENT_EMAIL || "fulfillment@vendingconnector.com";
 
 function getResend() {
-  return new Resend(process.env.RESEND_API_KEY);
+  return createResend(process.env.RESEND_API_KEY);
 }
 
 function formatCurrency(amount: number): string {

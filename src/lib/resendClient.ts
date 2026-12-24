@@ -1,3 +1,4 @@
+import { createResend } from "@/lib/monitoring/resend";
 import { Resend } from "resend";
 
 let client: Resend | undefined;
@@ -9,6 +10,6 @@ export function getResendClient(): Resend {
     throw new Error("RESEND_API_KEY is not configured");
   }
 
-  client ??= new Resend(apiKey);
+  client ??= createResend(apiKey);
   return client;
 }

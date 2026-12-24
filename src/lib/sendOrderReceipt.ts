@@ -1,12 +1,12 @@
+import { createResend } from "@/lib/monitoring/resend";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { generateReceiptPdf, ReceiptData } from "@/lib/generateReceiptPdf";
-import { Resend } from "resend";
 
 const FROM_EMAIL = process.env.FROM_EMAIL || "receipts@bytebitevending.com";
 const ADMIN_CC = "james@apexaivending.com";
 
 function getResend() {
-  return new Resend(process.env.RESEND_API_KEY);
+  return createResend(process.env.RESEND_API_KEY);
 }
 
 export interface CustomReceiptItem {
