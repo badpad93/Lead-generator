@@ -6,7 +6,7 @@ import { reportError, withMonitoring, buildOpsPayload, __resetOpsDedupe } from "
 
 /* Phase 0A — OPS-01 monitoring and alerting. No real network: fetch is stubbed. */
 
-const fetchMock = vi.fn(async () => new Response("ok"));
+const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => new Response(String(_url && "ok")));
 let errSpy: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
