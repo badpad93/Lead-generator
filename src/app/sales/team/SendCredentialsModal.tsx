@@ -8,24 +8,23 @@
  *   - override the destination email (defaults to profile.email)
  *   - add / remove any number of credential rows
  *   - pick from saved presets to prefill System Name + Login URL
- *   - toggle show/hide on the password field
  *   - preview the exact HTML the recipient will receive
  *   - confirm the recipient before firing the send
  *
- * All password handling is client-side plaintext (necessary — the
- * admin is typing them and needs to see them briefly). We never
- * write them to localStorage, sessionStorage, analytics, or the
- * console. Server audit records the send WITHOUT the passwords or
- * usernames (see /api/admin/team/[id]/send-credentials).
+ * SEC-19: no passwords are entered or emailed. The server adds a
+ * one-time password-setup link for the member's Vending Connector
+ * account; other systems' initial passwords are shared by the manager
+ * directly. Server audit records the send WITHOUT usernames
+ * (see /api/admin/team/[id]/send-credentials).
  */
 
+import { renderCredentialsEmailHtml } from "@/lib/teamCredentials/render";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   X,
   Plus,
   Trash2,
   Eye,
-  EyeOff,
   Key,
   Send,
   Loader2,
@@ -39,8 +38,6 @@ type CredentialRow = {
   system_name: string;
   login_url: string;
   username: string;
-  password: string;
-  show_password: boolean;
 };
 
 type Preset = { id: string; name: string; default_login_url: string | null };
@@ -66,41 +63,19 @@ function makeRow(): CredentialRow {
     system_name: "",
     login_url: "",
     username: "",
-    password: "",
-    show_password: false,
   };
 }
 
-function esc(s: string | null | undefined): string {
-  if (s == null) return "";
-  return String(s)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
-function firstNameOf(full: string): string {
-  const t = full.trim().split(/\s+/)[0];
-  return t || "there";
-}
-
-/** Build the same HTML preview the server will send. Kept in sync
- *  with src/lib/teamCredentials/emails.ts renderCredentialsEmailHtml. */
+/** Preview = the exact renderer the server sends with (shared module). */
 function buildPreviewHtml(name: string, rows: CredentialRow[]): string {
-  const first = firstNameOf(name);
-  const sections = rows
-    .filter((r) => r.system_name.trim() && r.username.trim() && r.password)
-    .map((c) => {
-      const url = c.login_url.trim()
-        ? `<div style="margin:6px 0"><span style="color:#6b7280;font-size:12px;text-transform:uppercase;letter-spacing:.06em;font-weight:600">Login</span><br><a href="${esc(c.login_url)}" style="color:#16A34A;word-break:break-all">${esc(c.login_url)}</a></div>`
-        : "";
-      return `<div style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:10px;padding:16px;margin:12px 0"><div style="font-size:15px;font-weight:700;color:#111827;margin-bottom:6px">${esc(c.system_name)}</div>${url}<div style="margin:6px 0"><span style="color:#6b7280;font-size:12px;text-transform:uppercase;letter-spacing:.06em;font-weight:600">Username</span><br><span style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:#111827">${esc(c.username)}</span></div><div style="margin:6px 0"><span style="color:#6b7280;font-size:12px;text-transform:uppercase;letter-spacing:.06em;font-weight:600">Password</span><br><span style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:#111827">${esc(c.password)}</span></div></div>`;
-    })
-    .join("");
-
-  return `<div style="font-family:-apple-system,'Segoe UI',Inter,Arial,sans-serif;max-width:600px;margin:0 auto;padding:24px;color:#111"><div style="margin-bottom:20px"><div style="font-size:11px;font-weight:700;letter-spacing:0.15em;color:#16A34A;text-transform:uppercase">Vending Connector · Apex AI Vending</div></div><h1 style="font-size:22px;font-weight:700;color:#0A0A0A;margin:0 0 12px">Welcome to the team, ${esc(first)} 👋</h1><p style="line-height:1.6;color:#374151;margin:0 0 12px">Congratulations again on your new journey with Vending Connector / Apex AI Vending — we're excited to have you on board.</p><p style="line-height:1.6;color:#374151;margin:0 0 16px">To get started, please use the links and login credentials below to access the systems you'll need for your role.</p>${sections}<p style="line-height:1.6;color:#374151;margin:20px 0 12px">You will also need to check your email for information regarding your <strong>training session</strong>.</p><p style="line-height:1.6;color:#374151;margin:0 0 12px">Please make sure you can successfully access each of the systems above before your training session. If you experience any issues logging in, let your manager know.</p><p style="line-height:1.6;color:#374151;margin:20px 0 0">Looking forward to working with you and helping you get started.<br><br>— The Vending Connector / Apex AI Vending Team</p></div>`;
+  return renderCredentialsEmailHtml({
+    recipient_name: name,
+    credentials: rows
+      .filter((r) => r.system_name.trim() && r.username.trim())
+      .map((r) => ({ system_name: r.system_name, login_url: r.login_url, username: r.username })),
+    // Placeholder only — the real one-time link is generated server-side.
+    password_setup_url: "https://vendingconnector.com/reset-password",
+  });
 }
 
 export default function SendCredentialsModal(props: SendCredentialsModalProps) {
@@ -161,10 +136,10 @@ export default function SendCredentialsModal(props: SendCredentialsModalProps) {
       errs.push("Enter a valid recipient email address.");
     }
     const filled = rows.filter(
-      (r) => r.system_name.trim() && r.username.trim() && r.password,
+      (r) => r.system_name.trim() && r.username.trim(),
     );
     if (filled.length === 0) {
-      errs.push("Add at least one complete credential (name, username, password).");
+      errs.push("Add at least one complete credential (name and username).");
     }
     for (const r of filled) {
       const url = r.login_url.trim();
@@ -189,12 +164,11 @@ export default function SendCredentialsModal(props: SendCredentialsModalProps) {
       const payload = {
         recipient_email: recipient.trim(),
         credentials: rows
-          .filter((r) => r.system_name.trim() && r.username.trim() && r.password)
+          .filter((r) => r.system_name.trim() && r.username.trim())
           .map((r) => ({
             system_name: r.system_name.trim(),
             login_url: r.login_url.trim() || null,
             username: r.username.trim(),
-            password: r.password,
           })),
       };
       const res = await fetch(`/api/admin/team/${props.memberId}/send-credentials`, {
@@ -213,10 +187,6 @@ export default function SendCredentialsModal(props: SendCredentialsModalProps) {
         `Credentials sent successfully to ${props.memberName} at ${json.sent_to}.`,
       );
       setPhase("done");
-      // Clear password material from memory as soon as the send is
-      // confirmed. Non-sensitive fields stay so the admin can see
-      // what they just sent.
-      setRows((prev) => prev.map((r) => ({ ...r, password: "", show_password: false })));
       props.onSent?.({ sent_to: json.sent_to as string, system_names: systemNames });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to send credentials.");
@@ -357,27 +327,6 @@ export default function SendCredentialsModal(props: SendCredentialsModalProps) {
                       />
                     </div>
 
-                    <div>
-                      <label className="block text-xs font-medium text-gray-600 mb-1">Password</label>
-                      <div className="relative">
-                        <input
-                          type={row.show_password ? "text" : "password"}
-                          value={row.password}
-                          onChange={(e) => patchRow(row.id, { password: e.target.value })}
-                          autoComplete="new-password"
-                          spellCheck={false}
-                          className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 pr-9 text-sm font-mono focus:border-green-primary focus:outline-none"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => patchRow(row.id, { show_password: !row.show_password })}
-                          className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
-                          aria-label={row.show_password ? "Hide password" : "Show password"}
-                        >
-                          {row.show_password ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                        </button>
-                      </div>
-                    </div>
                   </div>
                 </div>
               ))}
@@ -523,7 +472,7 @@ export default function SendCredentialsModal(props: SendCredentialsModalProps) {
               <CheckCircle2 className="h-8 w-8 text-emerald-600" />
               <p className="text-sm font-semibold text-emerald-800">{okMessage}</p>
               <p className="text-xs text-emerald-700">
-                Passwords have been cleared from this form. To resend, re-enter the credentials.
+                No passwords were emailed. The member sets their Vending Connector password from the secure link; share any other system passwords with them directly.
               </p>
             </div>
             <div className="flex items-center justify-end gap-2">

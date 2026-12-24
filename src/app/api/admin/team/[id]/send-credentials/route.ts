@@ -11,7 +11,7 @@ import {
  * POST /api/admin/team/[id]/send-credentials
  *   Body: {
  *     recipient_email?: string,   // defaults to team member's profile email
- *     credentials: CredentialRow[]
+ *     credentials: CredentialRow[]   // { system_name, login_url?, username }
  *   }
  *
  * Admin-only. Sends a branded onboarding-credentials email to the
@@ -20,14 +20,46 @@ import {
  * passwords or usernames).
  *
  * Security notes
- *   - The request body carries plaintext passwords; the handler
- *     intentionally does NOT console.log the body, and the audit
- *     row it writes stores only the system-name array.
+ *   - SEC-19: no password is accepted or emailed. Any `password` field
+ *     a stale client still sends is ignored (never read into the row).
+ *     When the email goes to the member's own account address, it
+ *     carries a one-time Supabase password-setup (recovery) link
+ *     generated here; other systems' passwords are shared directly by
+ *     the manager. The handler does NOT console.log the body, and the
+ *     audit row stores only the system-name array.
  *   - Auth is enforced server-side via getAdminUserId — hiding the
  *     button in the UI is not sufficient (per spec §9).
  *   - Duplicated log statements below deliberately omit the
  *     credentials arg to keep passwords off every logging sink.
  */
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://vendingconnector.com";
+
+/**
+ * One-time Supabase recovery link so the member sets their own platform
+ * password (same /reset-password landing as "Forgot password"). Only issued
+ * when the email goes to the member's own account address — a link sent to
+ * an override address would let that mailbox take over the account.
+ * Returns null on any failure; the email then points at "Forgot password".
+ */
+async function passwordSetupLinkFor(
+  memberEmail: string | null,
+  recipientEmail: string,
+): Promise<string | null> {
+  const accountEmail = (memberEmail || "").trim().toLowerCase();
+  if (!accountEmail || accountEmail !== recipientEmail.trim().toLowerCase()) return null;
+  return generateRecoveryLink(accountEmail).catch(() => null);
+}
+
+async function generateRecoveryLink(email: string): Promise<string | null> {
+  const { data, error } = await supabaseAdmin.auth.admin.generateLink({
+    type: "recovery",
+    email,
+    options: { redirectTo: `${APP_URL}/reset-password` },
+  });
+  if (error || !data) return null;
+  return data.properties.action_link || null;
+}
+
 export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
@@ -75,17 +107,14 @@ export async function POST(
   }
 
   // Normalize + validate each credential row. Reject empty rows and
-  // any obviously malformed URL. Trims but does not modify passwords.
+  // any obviously malformed URL.
   const credentials: CredentialRow[] = [];
   const systemNames: string[] = [];
   for (const raw of credsRaw) {
     const systemName = typeof raw?.system_name === "string" ? raw.system_name.trim() : "";
     const loginUrl = typeof raw?.login_url === "string" ? raw.login_url.trim() : "";
     const username = typeof raw?.username === "string" ? raw.username.trim() : "";
-    // Password kept as-is — trailing/leading spaces are allowed and
-    // could be intentional.
-    const password = typeof raw?.password === "string" ? raw.password : "";
-    if (!systemName || !username || !password) continue;
+    if (!systemName || !username) continue;
     if (loginUrl && !isValidHttpUrl(loginUrl)) {
       return NextResponse.json(
         { error: `Invalid login URL for "${systemName}". Must start with http:// or https://.` },
@@ -96,17 +125,18 @@ export async function POST(
       system_name: systemName,
       login_url: loginUrl || null,
       username,
-      password,
     });
     systemNames.push(systemName);
   }
 
   if (credentials.length === 0) {
     return NextResponse.json(
-      { error: "Add at least one credential (system name, username, and password all required)." },
+      { error: "Add at least one credential (system name and username required)." },
       { status: 400 },
     );
   }
+
+  const passwordSetupUrl = await passwordSetupLinkFor(member.email, recipientEmail);
 
   // Send first, audit after — status reflects reality.
   try {
@@ -114,6 +144,7 @@ export async function POST(
       toEmail: recipientEmail,
       recipient_name: member.full_name,
       credentials,
+      password_setup_url: passwordSetupUrl,
     });
   } catch (mailErr) {
     // Audit the failure so admins have a paper trail of attempts.

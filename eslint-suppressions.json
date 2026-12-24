@@ -3432,9 +3432,6 @@
     },
     "max-depth": {
       "count": 1
-    },
-    "max-lines": {
-      "count": 1
     }
   },
   "src/app/sales/team/[id]/page.tsx": {
