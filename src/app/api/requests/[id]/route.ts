@@ -93,16 +93,41 @@ export async function GET(
   return NextResponse.json(data);
 }
 
+/**
+ * Owner check for mutations: 404 if the request does not exist, 403 if
+ * the caller is not its creator. Returns null when the caller may proceed.
+ * The subsequent update/delete also keeps `.eq("created_by", userId)` as a
+ * second guard.
+ */
+async function assertRequestOwner(id: string, userId: string): Promise<NextResponse | null> {
+  const { data: existing } = await supabaseAdmin
+    .from("vending_requests")
+    .select("id, created_by")
+    .eq("id", id)
+    .maybeSingle();
+  if (!existing) {
+    return NextResponse.json({ error: "Request not found" }, { status: 404 });
+  }
+  if (existing.created_by !== userId) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+  return null;
+}
+
 /** PATCH /api/requests/[id] — update request status (owner only) */
 export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const userId = req.headers.get("x-user-id");
+  // SEC-05: identity from the verified session/Bearer token, never from
+  // the client-controlled `x-user-id` header.
+  const userId = await getUserIdFromRequest(req);
   if (!userId) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  const denied = await assertRequestOwner(id, userId);
+  if (denied) return denied;
 
   const body = await req.json();
   const { status } = body;
@@ -139,10 +164,13 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const userId = req.headers.get("x-user-id");
+  // SEC-05: identity from the verified session/Bearer token only.
+  const userId = await getUserIdFromRequest(req);
   if (!userId) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  const denied = await assertRequestOwner(id, userId);
+  if (denied) return denied;
 
   const { error } = await supabaseAdmin
     .from("vending_requests")
