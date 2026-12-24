@@ -21,7 +21,7 @@ run "$PGBIN/pg_ctl -D $WORK/data -o '-p $PORT -k $WORK -c listen_addresses=' -l 
 sleep 2
 cp -r "$ROOT/supabase" "$WORK/supabase"
 [ "$(id -u)" = "0" ] && chown -R postgres "$WORK/supabase"
-for h in phase0a_rls_harness phase0a_lead_merge_harness; do
+for h in phase0a_rls_harness phase0a_lead_merge_harness phase0a_storage_harness; do
   db="${h//_harness/}"
   psql -h "$WORK" -p "$PORT" -U postgres -d postgres -qc "CREATE DATABASE $db"
   psql -h "$WORK" -p "$PORT" -U postgres -d "$db" -v ON_ERROR_STOP=1 -q \
