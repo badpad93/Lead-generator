@@ -46,11 +46,20 @@ export const EXISTING_PAYMENT_FILES = [
 ];
 /** Files changed on purpose after the baseline: git blob id of the reviewed content. */
 export const HARDENED_AFTER_BASELINE: Record<string, string> = {
-  "src/app/api/quickbooks/oauth/callback/route.ts": "4f95ca5ba7a475ac0038553bd8f4cf7607841604",
+  // Phase 0A SEC-04: state bound to the admin session (httpOnly cookie),
+  // admin session required on callback, no silent company replacement.
+  "src/app/api/quickbooks/oauth/callback/route.ts": "83d7f21262714ace0fc29733a0767a76f581beec",
+  "src/app/api/quickbooks/oauth/route.ts": "3b39ea5c0f2c4af2acd1a746d2bac1ec840a5a2a",
   // New post-baseline payment route: direct smart-cooler checkout (QuickBooks invoice).
   "src/app/api/smart-coolers/machines/[id]/checkout/route.ts": "ab486c81c0b76d3464ae229ca99864c4a48a85c1",
   // New post-baseline payment lib: location-services weekly billing (QuickBooks invoices).
   "src/lib/locationServicesBilling.ts": "4eaa3ce230f14130056f259e9157b5bb9d46a498",
+  // Phase 0A SEC-13: QuickBooks webhook HMAC compared in constant time
+  // (safeEqual from @/lib/safeCompare); no other change to the module.
+  "src/lib/quickbooks.ts": "ea0a46bfdae207e209bf99bbee24f7b661384cf5",
+  // Phase 0A TXN-02: smart-cooler purchases marked paid from the verified
+  // QuickBooks payment webhook (settled invoice only, conditional write).
+  "src/app/api/webhooks/quickbooks/route.ts": "416e9952ebf5b4f32ebef12e43bf2a4e6bf53e48",
   // Stripe removal — customer payment routes collapsed to QuickBooks-only
   // (Stripe branches and the stripe dependency removed). Pinned to the
   // reviewed post-removal content so any further drift still fails here.

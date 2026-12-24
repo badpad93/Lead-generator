@@ -1,5 +1,6 @@
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { createHmac } from "crypto";
+import { safeEqual } from "@/lib/safeCompare";
 
 const QB_SANDBOX_BASE = "https://sandbox-quickbooks.api.intuit.com";
 const QB_PRODUCTION_BASE = "https://quickbooks.api.intuit.com";
@@ -729,7 +730,8 @@ export function verifyWebhookSignature(payload: string, signature: string): bool
     const hash = createHmac("sha256", webhookVerifierToken)
       .update(payload)
       .digest("base64");
-    return hash === signature;
+    // Constant-time compare (SEC-13).
+    return safeEqual(hash, signature);
   } catch {
     return false;
   }

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isCronAuthorized } from "@/lib/cronAuth";
 import { runInvoiceRetrySweep } from "@/lib/coffeeInvoiceRetry";
 
 /**
@@ -12,13 +13,6 @@ import { runInvoiceRetrySweep } from "@/lib/coffeeInvoiceRetry";
  * strategy — the risk in this whole feature is a duplicate bill, so
  * the safety belt is there and this file is just the transport.
  */
-function isCronAuthorized(req: NextRequest): boolean {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) return false;
-  const auth = req.headers.get("authorization") || "";
-  return auth === `Bearer ${secret}`;
-}
-
 async function isAdminAuthorized(req: NextRequest): Promise<boolean> {
   const { getAdminUserId } = await import("@/lib/adminAuth");
   const adminId = await getAdminUserId(req);

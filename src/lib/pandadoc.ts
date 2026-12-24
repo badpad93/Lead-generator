@@ -1,3 +1,6 @@
+import { createHmac } from "node:crypto";
+import { safeEqual } from "@/lib/safeCompare";
+
 const PANDADOC_API_URL = "https://api.pandadoc.com/public/v1";
 
 function getApiKey(): string {
@@ -172,12 +175,31 @@ export async function downloadSignedPdf(
   return Buffer.from(arrayBuffer);
 }
 
-export function verifyWebhookSignature(
-  payload: string,
-  signature: string
-): boolean {
+export type PandaDocSignatureResult = "valid" | "invalid" | "misconfigured";
+
+/**
+ * Verify a PandaDoc webhook (SEC-13). Fails closed.
+ *
+ * PandaDoc's documented scheme: each webhook request carries a `signature`
+ * query parameter that is the hex HMAC-SHA256 of the raw request body, keyed
+ * with the webhook's shared key (PANDADOC_WEBHOOK_SECRET). The previous code
+ * read an `x-pandadoc-signature` header and compared it to the raw secret;
+ * the route therefore accepts the signature from either place, but in both
+ * cases it must be the HMAC of the body, compared in constant time.
+ *
+ *  - PANDADOC_WEBHOOK_SECRET unset → "misconfigured" (route answers 500).
+ *  - Missing / wrong signature     → "invalid"       (route answers 401).
+ */
+export function checkWebhookSignature(payload: string, signature: string | null | undefined): PandaDocSignatureResult {
   const secret = process.env.PANDADOC_WEBHOOK_SECRET;
-  if (!secret) return true;
-  // PandaDoc uses shared secret verification — compare directly
-  return signature === secret;
+  if (!secret) return "misconfigured";
+  const provided = (signature || "").trim().toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(provided)) return "invalid";
+  const expected = createHmac("sha256", secret).update(payload, "utf8").digest("hex");
+  return safeEqual(provided, expected) ? "valid" : "invalid";
+}
+
+/** Boolean form: true only for a correctly signed payload with a configured secret. */
+export function verifyWebhookSignature(payload: string, signature: string): boolean {
+  return checkWebhookSignature(payload, signature) === "valid";
 }
