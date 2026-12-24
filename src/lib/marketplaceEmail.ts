@@ -120,8 +120,8 @@ export async function sendMarketplacePayoutNotification(params: AdminPayoutNotif
           ${payoutMethod ? `<tr><td style="padding:3px 12px 3px 0;color:#6b7280;">Method</td><td style="padding:3px 0;font-weight:600;">${payoutMethod}</td></tr>` : ""}
           ${payoutEmail ? `<tr><td style="padding:3px 12px 3px 0;color:#6b7280;">Email/Zelle</td><td style="padding:3px 0;">${payoutEmail}</td></tr>` : ""}
           ${payoutBankName ? `<tr><td style="padding:3px 12px 3px 0;color:#6b7280;">Bank</td><td style="padding:3px 0;">${payoutBankName}</td></tr>` : ""}
-          ${payoutRoutingNumber ? `<tr><td style="padding:3px 12px 3px 0;color:#6b7280;">Routing #</td><td style="padding:3px 0;">${payoutRoutingNumber}</td></tr>` : ""}
-          ${payoutAccountNumber ? `<tr><td style="padding:3px 12px 3px 0;color:#6b7280;">Account #</td><td style="padding:3px 0;">${payoutAccountNumber}</td></tr>` : ""}
+          ${payoutRoutingNumber ? `<tr><td style="padding:3px 12px 3px 0;color:#6b7280;">Routing #</td><td style="padding:3px 0;">${maskBankNumber(payoutRoutingNumber)}</td></tr>` : ""}
+          ${payoutAccountNumber ? `<tr><td style="padding:3px 12px 3px 0;color:#6b7280;">Account #</td><td style="padding:3px 0;">${maskBankNumber(payoutAccountNumber)} <span style="color:#6b7280;">(full details in Admin → Payouts)</span></td></tr>` : ""}
           ${payoutNotes ? `<tr><td style="padding:3px 12px 3px 0;color:#6b7280;">Notes</td><td style="padding:3px 0;">${payoutNotes}</td></tr>` : ""}
         </table>
       </div>
@@ -166,4 +166,15 @@ export async function sendMarketplacePayoutNotification(params: AdminPayoutNotif
       </div>
     `,
   });
+}
+
+/**
+ * Phase 0A (SEC-03 follow-up): bank numbers are never written into email
+ * bodies in full. Admins see only the last four digits and open the
+ * admin-guarded payouts page for the complete details.
+ */
+export function maskBankNumber(value: string | null | undefined): string {
+  const digits = String(value ?? "").replace(/\s/g, "");
+  if (!digits) return "";
+  return `••••${digits.slice(-4)}`;
 }
