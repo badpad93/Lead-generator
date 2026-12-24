@@ -46,7 +46,10 @@ export const EXISTING_PAYMENT_FILES = [
 ];
 /** Files changed on purpose after the baseline: git blob id of the reviewed content. */
 export const HARDENED_AFTER_BASELINE: Record<string, string> = {
-  "src/app/api/quickbooks/oauth/callback/route.ts": "4f95ca5ba7a475ac0038553bd8f4cf7607841604",
+  // Phase 0A SEC-04: state bound to the admin session (httpOnly cookie),
+  // admin session required on callback, no silent company replacement.
+  "src/app/api/quickbooks/oauth/callback/route.ts": "83d7f21262714ace0fc29733a0767a76f581beec",
+  "src/app/api/quickbooks/oauth/route.ts": "3b39ea5c0f2c4af2acd1a746d2bac1ec840a5a2a",
   // New post-baseline payment route: direct smart-cooler checkout (QuickBooks invoice).
   "src/app/api/smart-coolers/machines/[id]/checkout/route.ts": "ab486c81c0b76d3464ae229ca99864c4a48a85c1",
   // New post-baseline payment lib: location-services weekly billing (QuickBooks invoices).
