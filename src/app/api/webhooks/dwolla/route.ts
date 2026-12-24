@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "node:crypto";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { withMonitoring } from "@/lib/monitoring";
 
 /**
  * POST /api/webhooks/dwolla
@@ -51,7 +52,7 @@ function verifySignature(rawBody: string, signature: string | null): boolean {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function monitoredPOST(req: NextRequest) {
   const raw = await req.text();
   const signature = req.headers.get("x-request-signature-sha-256");
   if (!process.env.DWOLLA_WEBHOOK_SECRET) {
@@ -147,3 +148,6 @@ export async function POST(req: NextRequest) {
   // Unknown topic — acknowledge so Dwolla stops retrying
   return NextResponse.json({ ok: true, ignored: topic });
 }
+
+// OPS-01: report thrown errors and 5xx responses.
+export const POST = withMonitoring("webhook:dwolla", monitoredPOST);

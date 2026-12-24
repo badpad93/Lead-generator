@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { verifyWebhookSignature, captureOrder, getOrderDetails } from "@/lib/paypal";
+import { withMonitoring } from "@/lib/monitoring";
 
 /**
  * PayPal webhook (SEC-13).
@@ -145,7 +146,7 @@ async function loadPayment(orderId: string): Promise<PipelinePaymentRow | null> 
 
 const HANDLED = new Set(["CHECKOUT.ORDER.APPROVED", "PAYMENT.CAPTURE.COMPLETED"]);
 
-export async function POST(req: NextRequest) {
+async function monitoredPOST(req: NextRequest) {
   const pre = await preflight(req);
   if ("response" in pre) return pre.response;
 
@@ -167,3 +168,6 @@ export async function POST(req: NextRequest) {
   }
   return NextResponse.json({ ok: true });
 }
+
+// OPS-01: report thrown errors and 5xx responses.
+export const POST = withMonitoring("webhook:paypal", monitoredPOST);

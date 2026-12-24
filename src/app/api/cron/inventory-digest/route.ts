@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireCron } from "@/lib/cronAuth";
 import { Resend } from "resend";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { withMonitoring } from "@/lib/monitoring";
 
 /**
  * GET /api/cron/inventory-digest
@@ -24,7 +25,7 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
 const FROM_EMAIL = process.env.FROM_EMAIL || "receipts@bytebitevending.com";
 
-export async function GET(req: NextRequest) {
+async function monitoredGET(req: NextRequest) {
   const denied = requireCron(req);
   if (denied) return denied;
 
@@ -256,3 +257,6 @@ function escape(s: string): string {
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string),
   );
 }
+
+// OPS-01: report thrown errors and 5xx responses.
+export const GET = withMonitoring("cron:inventory-digest", monitoredGET);

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { isCronAuthorized } from "@/lib/cronAuth";
 import { runReconciliation } from "@/lib/paymentReconciliation";
 import { writeAuditLog } from "@/lib/paymentLedger";
+import { withMonitoring } from "@/lib/monitoring";
 
 /**
  * Daily Vercel Cron entry point. Wired at 22:00 UTC (5pm ET) in vercel.json.
@@ -40,6 +41,10 @@ async function handle(req: NextRequest): Promise<NextResponse> {
 }
 
 // Vercel Cron dispatches GET requests
-export async function GET(req: NextRequest) { return handle(req); }
+async function monitoredGET(req: NextRequest) { return handle(req); }
 // UI "Run now" button uses POST
-export async function POST(req: NextRequest) { return handle(req); }
+async function monitoredPOST(req: NextRequest) { return handle(req); }
+
+// OPS-01: report thrown errors and 5xx responses.
+export const GET = withMonitoring("cron:reconciliation", monitoredGET);
+export const POST = withMonitoring("cron:reconciliation", monitoredPOST);

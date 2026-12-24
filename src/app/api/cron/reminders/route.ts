@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { isCronAuthorized } from "@/lib/cronAuth";
 import { runPaymentReminders } from "@/lib/paymentReminders";
 import { writeAuditLog } from "@/lib/paymentLedger";
+import { withMonitoring } from "@/lib/monitoring";
 
 /**
  * Hourly Vercel Cron entry point for invoice reminder emails.
@@ -33,5 +34,9 @@ async function handle(req: NextRequest): Promise<NextResponse> {
   return NextResponse.json(summary);
 }
 
-export async function GET(req: NextRequest) { return handle(req); }
-export async function POST(req: NextRequest) { return handle(req); }
+async function monitoredGET(req: NextRequest) { return handle(req); }
+async function monitoredPOST(req: NextRequest) { return handle(req); }
+
+// OPS-01: report thrown errors and 5xx responses.
+export const GET = withMonitoring("cron:reminders", monitoredGET);
+export const POST = withMonitoring("cron:reminders", monitoredPOST);

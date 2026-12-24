@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isCronAuthorized } from "@/lib/cronAuth";
 import { runInvoiceRetrySweep } from "@/lib/coffeeInvoiceRetry";
+import { withMonitoring } from "@/lib/monitoring";
 
 /**
  * Coffee invoice recovery sweep.
@@ -31,9 +32,13 @@ async function handle(req: NextRequest): Promise<NextResponse> {
   return NextResponse.json(summary);
 }
 
-export async function GET(req: NextRequest) {
+async function monitoredGET(req: NextRequest) {
   return handle(req);
 }
-export async function POST(req: NextRequest) {
+async function monitoredPOST(req: NextRequest) {
   return handle(req);
 }
+
+// OPS-01: report thrown errors and 5xx responses.
+export const GET = withMonitoring("cron:coffee-invoice-sweep", monitoredGET);
+export const POST = withMonitoring("cron:coffee-invoice-sweep", monitoredPOST);

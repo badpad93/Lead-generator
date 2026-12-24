@@ -2,10 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireCron } from "@/lib/cronAuth";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { sendLocationAgreementEmail, sendListingExpiredEmail } from "@/lib/locationAgreementEmail";
+import { withMonitoring } from "@/lib/monitoring";
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://vendingconnector.com";
 
-export async function GET(req: NextRequest) {
+async function monitoredGET(req: NextRequest) {
   const denied = requireCron(req);
   if (denied) return denied;
 
@@ -112,3 +113,6 @@ export async function GET(req: NextRequest) {
 
   return NextResponse.json({ ok: true, reminded, expired });
 }
+
+// OPS-01: report thrown errors and 5xx responses.
+export const GET = withMonitoring("cron:verification-reminders", monitoredGET);

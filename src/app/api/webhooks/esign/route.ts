@@ -7,8 +7,9 @@ import {
   checkWebhookSignature,
 } from "@/lib/pandadoc";
 import { checkStepGating } from "@/lib/stepGating";
+import { withMonitoring } from "@/lib/monitoring";
 
-export async function POST(req: NextRequest) {
+async function monitoredPOST(req: NextRequest) {
   const rawBody = await req.text();
   // SEC-13: fail closed. PandaDoc sends the HMAC in the `signature` query
   // parameter; the legacy header is still read for compatibility.
@@ -390,3 +391,6 @@ async function handleProposalPaymentCompletion(
     }
   }
 }
+
+// OPS-01: report thrown errors and 5xx responses.
+export const POST = withMonitoring("webhook:esign", monitoredPOST);

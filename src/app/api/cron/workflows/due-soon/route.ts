@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireCron } from "@/lib/cronAuth";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { dispatchNotification } from "@/lib/workflows/notifications";
+import { withMonitoring } from "@/lib/monitoring";
 
 /**
  * GET /api/cron/workflows/due-soon
@@ -17,7 +18,7 @@ import { dispatchNotification } from "@/lib/workflows/notifications";
  * Auth: same shared CRON_SECRET header pattern used by other crons in
  * this app.
  */
-export async function GET(req: NextRequest) {
+async function monitoredGET(req: NextRequest) {
   const denied = requireCron(req);
   if (denied) return denied;
 
@@ -75,3 +76,6 @@ export async function GET(req: NextRequest) {
     overdueSent,
   });
 }
+
+// OPS-01: report thrown errors and 5xx responses.
+export const GET = withMonitoring("cron:workflows-due-soon", monitoredGET);

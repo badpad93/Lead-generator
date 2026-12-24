@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireCron } from "@/lib/cronAuth";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { sendOperatorDigestEmail } from "@/lib/digestEmail";
+import { withMonitoring } from "@/lib/monitoring";
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://vendingconnector.com";
 const MAX_LEADS_PER_EMAIL = 10;
@@ -137,7 +138,7 @@ async function runDigest(frequency: string) {
 }
 
 /** GET — triggered by Vercel Cron */
-export async function GET(req: NextRequest) {
+async function monitoredGET(req: NextRequest) {
   const denied = requireCron(req);
   if (denied) return denied;
 
@@ -148,7 +149,7 @@ export async function GET(req: NextRequest) {
 }
 
 /** POST — triggered manually by admin */
-export async function POST(req: NextRequest) {
+async function monitoredPOST(req: NextRequest) {
   const { getAdminUserId } = await import("@/lib/adminAuth");
   const adminId = await getAdminUserId(req);
   if (!adminId) {
@@ -161,3 +162,7 @@ export async function POST(req: NextRequest) {
   const status = "error" in result && result.status ? (result.status as number) : 200;
   return NextResponse.json(result, { status });
 }
+
+// OPS-01: report thrown errors and 5xx responses.
+export const GET = withMonitoring("cron:digest-send", monitoredGET);
+export const POST = withMonitoring("cron:digest-send", monitoredPOST);
