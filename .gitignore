@@ -48,3 +48,7 @@ __pycache__/
 /webapp/
 
 supabase/.temp/
+
+# Phase 0A (SEC-07): never commit credentials
+legacy/*api key*
+*.key
