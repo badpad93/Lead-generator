@@ -1,4 +1,5 @@
 "use client";
+import { safeRedirectPath } from "@/lib/safeRedirect";
 
 import { Suspense, useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
@@ -152,7 +153,7 @@ function LoginContent({ initialBrand }: { initialBrand: AuthBrand | null }) {
             }
           }
         } catch {}
-        const redirect = searchParams.get("redirect") || "/dashboard";
+        const redirect = safeRedirectPath(searchParams.get("redirect"));
         window.location.href = redirect;
       } else {
         setChecking(false);
@@ -163,7 +164,7 @@ function LoginContent({ initialBrand }: { initialBrand: AuthBrand | null }) {
   async function handleGoogleLogin() {
     setLoading("google");
     setError(null);
-    const redirect = searchParams.get("redirect") || "/dashboard";
+    const redirect = safeRedirectPath(searchParams.get("redirect"));
     storeRedirectAfterLogin(redirect);
     try {
       await signInWithGoogle(storefrontSlug);
@@ -176,7 +177,7 @@ function LoginContent({ initialBrand }: { initialBrand: AuthBrand | null }) {
   async function handleMicrosoftLogin() {
     setLoading("microsoft");
     setError(null);
-    const redirect = searchParams.get("redirect") || "/dashboard";
+    const redirect = safeRedirectPath(searchParams.get("redirect"));
     storeRedirectAfterLogin(redirect);
     try {
       await signInWithMicrosoft(storefrontSlug);
@@ -189,7 +190,7 @@ function LoginContent({ initialBrand }: { initialBrand: AuthBrand | null }) {
   function handleYahooLogin() {
     setLoading("yahoo");
     setError(null);
-    const redirect = searchParams.get("redirect") || "/dashboard";
+    const redirect = safeRedirectPath(searchParams.get("redirect"));
     storeRedirectAfterLogin(redirect);
     signInWithYahoo(storefrontSlug);
   }
@@ -259,7 +260,7 @@ function LoginContent({ initialBrand }: { initialBrand: AuthBrand | null }) {
         }
       }
 
-      const redirect = searchParams.get("redirect") || "/dashboard";
+      const redirect = safeRedirectPath(searchParams.get("redirect"));
       window.location.href = redirect;
     } catch (e) {
       setError(e instanceof Error ? e.message : "Sign in failed");
