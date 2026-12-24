@@ -2,6 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getUserIdFromRequest } from "@/lib/apiAuth";
 import { getAdminUserId } from "@/lib/adminAuth";
+import {
+  PUBLIC_USER_LISTING_STATUSES,
+  publicUserListing,
+  nullUserListingContacts,
+} from "@/lib/publicListingShapes";
 
 export async function GET(
   req: NextRequest,
@@ -19,31 +24,38 @@ export async function GET(
     return NextResponse.json({ error: "Listing not found" }, { status: 404 });
   }
 
-  // Check if the viewer is the seller or has purchased this listing
+  // Seller and buyer see the full listing.
   const userId = await getUserIdFromRequest(req);
-  const isSeller = userId && data.seller_id === userId;
-
-  let hasPurchased = false;
-  if (userId && !isSeller) {
-    const { data: purchase } = await supabaseAdmin
-      .from("user_listing_purchases")
-      .select("id")
-      .eq("listing_id", id)
-      .eq("buyer_id", userId)
-      .eq("status", "completed")
-      .maybeSingle();
-    hasPurchased = !!purchase;
+  if (userId && (data.seller_id === userId || (await hasPurchasedListing(id, userId)))) {
+    return NextResponse.json(data);
   }
 
-  if (!isSeller && !hasPurchased) {
-    data.contact_name = null;
-    data.contact_phone = null;
-    data.contact_email = null;
-    data.owner_name = null;
-    data.owner_email = null;
+  // Admins keep the existing contact-stripped view of any listing.
+  if (await getAdminUserId(req)) {
+    return NextResponse.json(nullUserListingContacts(data as Record<string, unknown>));
   }
 
-  return NextResponse.json(data);
+  // SEC-14: other users' unpublished / pending / removed listings are not
+  // public, and public viewers get the allowlisted teaser only.
+  if (!isPubliclyVisible(data)) {
+    return NextResponse.json({ error: "Listing not found" }, { status: 404 });
+  }
+  return NextResponse.json(publicUserListing(data as Record<string, unknown>));
+}
+
+async function hasPurchasedListing(listingId: string, userId: string): Promise<boolean> {
+  const { data: purchase } = await supabaseAdmin
+    .from("user_listing_purchases")
+    .select("id")
+    .eq("listing_id", listingId)
+    .eq("buyer_id", userId)
+    .eq("status", "completed")
+    .maybeSingle();
+  return !!purchase;
+}
+
+function isPubliclyVisible(row: { is_public?: boolean | null; status?: string | null }): boolean {
+  return row.is_public !== false && (PUBLIC_USER_LISTING_STATUSES as readonly string[]).includes(row.status ?? "");
 }
 
 export async function PATCH(

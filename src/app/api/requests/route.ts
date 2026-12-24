@@ -4,6 +4,7 @@ import { createRequestSchema } from "@/lib/schemas";
 import { getUserIdFromRequest } from "@/lib/apiAuth";
 import { sanitizeSearch } from "@/lib/sanitizeSearch";
 import { sendFormConfirmationEmails } from "@/lib/confirmationEmail";
+import { teaserVendingRequest } from "@/lib/publicListingShapes";
 
 const PAGE_SIZE = 12;
 
@@ -25,22 +26,22 @@ async function getRequesterInfo(req: NextRequest): Promise<{
 }
 
 /**
- * Strip location request data for operator accounts.
- * Operators can only see business industry (location_type) and zip code.
+ * SEC-14: shape a browse row for the caller. Owners and admins keep the
+ * full row; everyone else gets the allowlisted teaser (no contact name,
+ * phone, email, street address, zip, seller name or poster identity).
+ * Operators see zip but not city/description (existing business rule).
  */
-function stripRequestForOperators(request: Record<string, unknown>): Record<string, unknown> {
-  return {
-    ...request,
-    location_name: "Location",
-    address: null,
-    city: null,
-    description: null,
-    contact_preference: null,
-    profiles: null,
-    // Keep: id, title, zip, state, location_type, machine_types_wanted,
-    //       estimated_daily_traffic, commission_offered, commission_notes,
-    //       urgency, status, views, created_at, updated_at, is_public
-  };
+function shapeBrowseRow(
+  row: Record<string, unknown>,
+  requester: { id: string; role: string } | null
+): Record<string, unknown> {
+  if (requester && (requester.role === "admin" || row.created_by === requester.id)) {
+    return row;
+  }
+  if (requester?.role === "operator") {
+    return teaserVendingRequest(row, { isOperator: true, locationNamePlaceholder: "Location", keepZip: true });
+  }
+  return teaserVendingRequest(row);
 }
 
 /** GET /api/requests — list vending requests with filters */
@@ -58,17 +59,24 @@ export async function GET(req: NextRequest) {
     const perPage = Math.min(100, Math.max(1, parseInt(params.get("per_page") || String(PAGE_SIZE))));
     const mine = params.get("mine");
     const saved = params.get("saved");
-    const userId = params.get("user_id");
 
     // Determine requester info
     const requester = await getRequesterInfo(req);
     const isOperator = requester?.role === "operator";
 
+    // SEC-14: "mine"/"saved" views are scoped to the verified caller. The
+    // client-supplied `user_id` query param is no longer trusted (it let
+    // anyone list another user's private requests or saved list).
+    if ((mine === "true" || saved === "true") && !requester) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    const userId = requester?.id ?? null;
+
     let query = supabaseAdmin
       .from("vending_requests")
       .select("*, profiles(id, full_name, company_name, verified)", { count: "exact" });
 
-    // If requesting own requests, need auth context via header
+    // Own requests / saved list: scoped to the verified caller
     if (mine === "true" && userId) {
       query = query.eq("created_by", userId);
     } else if (saved === "true" && userId) {
@@ -157,26 +165,10 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    // Strip sensitive fields from browse results
-    let requests = data || [];
-    if (isOperator) {
-      requests = requests.map((r: Record<string, unknown>) => stripRequestForOperators(r));
-    } else {
-      // Everyone: hide business name, address, zip in browse view
-      requests = requests.map((r: Record<string, unknown>) => {
-        // Remove business name from title (old format: "Type — BusinessName")
-        const title = typeof r.title === "string" && (r.title as string).includes(" — ")
-          ? (r.title as string).split(" — ")[0]
-          : r.title;
-        return {
-          ...r,
-          title,
-          location_name: null,
-          address: null,
-          zip: null,
-        };
-      });
-    }
+    // Strip sensitive fields from browse results (allowlist teaser)
+    const requests = ((data || []) as Record<string, unknown>[]).map((r) =>
+      shapeBrowseRow(r, requester)
+    );
 
     return NextResponse.json({ requests, total: count || 0 });
   } catch (e) {

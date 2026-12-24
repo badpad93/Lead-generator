@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { PUBLIC_ROUTE_STATUSES, publicRouteListing } from "@/lib/publicListingShapes";
+import { getRequesterContext } from "@/lib/requesterContext";
 
 /** GET /api/routes/[id] — fetch a single route listing by ID */
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
@@ -22,14 +24,18 @@ export async function GET(
     return NextResponse.json({ error: "Route not found" }, { status: 404 });
   }
 
-  // Strip sensitive seller information — never expose contact_email/phone
-  // or the created_by user ID to the public
-  const {
-    contact_email: _email,
-    contact_phone: _phone,
-    created_by: _createdBy,
-    ...publicData
-  } = data;
+  // Owners and admins keep the full row.
+  const requester = await getRequesterContext(req);
+  if (requester && (requester.isAdmin || requester.id === data.created_by)) {
+    return NextResponse.json(data);
+  }
 
-  return NextResponse.json(publicData);
+  // SEC-14: unapproved (pending) listings are not public.
+  if (!(PUBLIC_ROUTE_STATUSES as readonly string[]).includes(data.status)) {
+    return NextResponse.json({ error: "Route not found" }, { status: 404 });
+  }
+
+  // Allowlisted public shape — never contact_email/phone, created_by or
+  // the seller's identity (the joined profile id/name used to leak it).
+  return NextResponse.json(publicRouteListing(data as Record<string, unknown>));
 }
