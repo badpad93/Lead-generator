@@ -1,68 +1,90 @@
-# Phase 0A — Deployment Plan
+# Phase 0A: Staged Deployment Plan (sanitized)
 
-**Current state: nothing is deployed.** All changes are commits on branch `claude/phase-0a-remediation` in this working environment. The branch has not been pushed to GitHub or opened as a pull request. No production database, configuration or credential has been touched.
+**Status: nothing is deployed.** The owner has instructed that production is not to be deployed yet. This plan puts customer protection first and keeps disruption small. Exact verification queries are in the restricted runbook.
 
-## 1. Pre-deployment checklist
+## Stage 0: Urgent containment (now; no code deployment)
 
-1. Owner actions O1–O5 started (PHASE-0A-OWNER-ACTIONS.md). O3 tells us how exposed production was.
-2. Environment variables E1–E5 confirmed present in Vercel **Production and Preview** (E6 optional).
-3. Branch pushed and a pull request opened against `main`. CI must be green: audit, lint, typecheck, tests, build.
-4. A reviewer reads the diff, especially:
-   - the two migrations;
-   - `src/app/api/quickbooks/oauth/**`;
-   - `src/app/api/webhooks/**`;
-   - `src/app/api/sales/**` (SEC-12);
-   - the storage changes (SEC-15).
+Done by an authorized administrator. Details are in PHASE-0A-OWNER-ACTIONS.md.
 
-## 2. Order of rollout
+1. **U1:** revoke the exposed Yelp key.
+2. **U4:** change passwords that were sent by email.
+3. **U5:** review privileged accounts.
+4. **U6:** confirm the QuickBooks company.
+5. **U2:** store the restricted audit securely, and decide on repository visibility.
+6. **U7:** legal review.
 
-The order makes every step safe on its own.
+## Stage 1: Preview environment
 
-| Step | What | Why this order |
+1. Create a **preview database branch** and apply, in order:
+   - **M1:** `20261101000000_phase0a_rls_hardening.sql`
+   - **M2:** `20261101000100_phase0a_safe_lead_merge.sql`
+   - **M4:** `20261101000200_phase0a_deleted_record_archive.sql`
+2. Set E1–E5 (E6 optional) in the **Preview** environment.
+3. Deploy the branch as a preview, and apply **M3** (`20261101000500_sec15_private_document_buckets.sql`) to the preview database.
+4. Smoke-test with synthetic accounts only:
+   - signup and roles;
+   - profile edits;
+   - signed-out public pages;
+   - sales record scoping;
+   - scheduled jobs with and without the secret;
+   - QuickBooks **sandbox** reconnect;
+   - duplicate-lead merge;
+   - deleting a draft order and restoring it from the archive;
+   - a private document opening through an expiring link;
+   - the payout screen reveal, plus confirming the audit entry;
+   - a payout email showing a masked account.
+
+No real payments, customer emails or external transactions.
+
+## Stage 2: Production database containment (quiet hour)
+
+| Step | What | Why here |
 |---|---|---|
-| 1 | **Preview deployment** of the branch against a **Supabase branch/preview database** with D1–D3 applied | Proves code + migrations together without touching production |
-| 2 | Smoke test on preview (§4) | — |
-| 3 | **Apply D1 (RLS hardening) to production** in the Supabase SQL editor during a quiet hour. Run the verification queries in the migration footer and save the output | The current production app works with D1 applied: the server uses the service role, and the browser only reads its own role, active pricing tiers and public requests. So D1 can go first and closes the largest exposure immediately |
-| 4 | **Apply D2 (lead merge)** | Additive. Unused until the new code ships |
-| 5 | **Deploy the code to production** (merge PR → Vercel) | Fixes signup/role escalation, public API leaks, QuickBooks OAuth, webhooks, crons, sales scoping, redirects, monitoring, dependencies |
-| 6 | **Apply D3 (storage privacy)** after the code is live | The new code generates signed links for private documents; making buckets private before that would break document links |
-| 7 | Post-deploy verification V1–V6 (owner actions doc) | — |
-| 8 | Watch `[ops-alert]` logs / the alert channel for 48 h | — |
+| 2a | Apply **M1** and run its verification checks | Works with the **current** live code, and closes the largest exposure first |
+| 2b | Run owner action A1 (reissue signing links if the unsafe rules were live) | Depends on 2a |
+| 2c | Apply **M2** and **M4** | Additive; unused until the code ships |
 
-## 3. Rollback procedures (security controls are preserved)
+## Stage 3: Code deployment
 
-**Rule:** a rollback never re-creates a policy with `USING (true)` for PUBLIC, never re-opens a public API field, and never disables signature checks. Problems are fixed **forward** (by adding the missing narrow permission), not by reverting the protection.
+1. Confirm E1–E5 are set in **Production**.
+2. Merge PR #836 → production deployment. The CI checks must pass first: audit, lint, types, tests with full history, build.
+3. Immediately run the post-deploy checks:
+   - one scheduled job run manually returns success;
+   - public operator profiles contain no payout fields;
+   - an admin reconnects QuickBooks;
+   - a test signup gets the expected role;
+   - `[ops-alert]` log entries are watched.
 
-| Area | Symptom | Rollback / forward fix |
+## Stage 4: Document privacy
+
+1. Apply **M3** (private document storage) **after** the code is live. The new code issues expiring links; applying M3 earlier would break document links.
+2. With owner approval (B3): run the legacy relocation script, dry run first. It copies old private documents to private storage and updates their records, and **deletes nothing**. Removing the public copies afterwards is a separate approved step.
+
+## Stage 5: Follow-through
+
+- Watch alerts for 48 hours.
+- Act on decisions B1, B2 (after A2) and B4.
+- Record the production verification results in PHASE-0A-TEST-RESULTS.md.
+- **Production is considered secure only when** Stage 0 is complete, M1–M4 are verified, and the Stage 3 checks pass.
+
+## Rollback (security controls are preserved)
+
+**Rule:** no rollback restores an unrestricted database rule, makes storage public, removes a signature or secret check, or falls back to plain deletes. Problems are fixed **forward**.
+
+| Area | Symptom | Response |
 |---|---|---|
-| Code deploy (any) | Unexpected errors after deploy | In Vercel, promote the previous production deployment (instant). D1/D2 stay applied: the previous code works with them (§2 step 3). Then fix forward on the branch |
-| D1 RLS hardening | A browser feature can't read a table it legitimately needs | Add a **narrow** policy for that table and operation, e.g. `create policy ... for select to authenticated using (owner_id = auth.uid())`. Don't drop the guard trigger or restore the old policies |
-| D1 guard trigger | A legitimate **server** write to `profiles` is rejected | It shouldn't happen (the service role and direct SQL are exempt). If it does, the request isn't using the service role: fix the caller. As a last resort, `alter table public.profiles disable trigger phase0a_profiles_guard;` temporarily, with the API-level allowlists still active, then re-enable |
-| D2 lead merge | Merge errors | The route already refuses safely. Every merge is recorded in `sales_lead_merges` (full snapshot + exact repointed rows) and can be reversed by re-inserting the snapshot and repointing the listed rows |
-| D3 storage | A document link fails | Generate a fresh signed URL (the app does this on read). Don't make the bucket public again. See SEC-15 notes for previously stored public URLs |
-| Cron/webhook 500 after deploy | Secret not set | Set the env var (E1–E5) and redeploy. Don't remove the check |
-| QuickBooks connect fails | "could not be verified" | Sign in to the admin page again (cookie session), then retry. To switch companies, Disconnect first |
-| PandaDoc 401 | Signature scheme mismatch | Align the shared key / signature location in PandaDoc, or adjust only *where* the signature is read (forward fix) |
+| Code deployment | Unexpected errors | Promote the previous deployment (instant). M1, M2 and M4 can stay; the previous code works with them. Fix forward |
+| M1 access rules | A legitimate screen can't read data it needs | Add a narrow, owner-scoped rule for that case. Never restore the old rules |
+| M1 protected-field guard | A legitimate server update is refused | It shouldn't happen, because server writes are exempt. Correct the caller. Last resort: temporarily disable only the guard while the application checks stay active |
+| M2 / M4 | Merge or delete refused | The routes refuse safely (nothing changes). Every merge and delete keeps a full, restorable record |
+| M3 storage | A document link fails | Generate a fresh link (the app does this on view). Never make storage public again |
+| Missing secret | A job or notification returns an error | Set the secret. Never remove the check |
+| QuickBooks | Connection can't be verified | Sign in as an admin and retry. To switch companies, disconnect first |
 
-## 4. Smoke tests (preview, synthetic accounts only)
+## Publishing status (Decision 2)
 
-1. Email signup as Operator, Locator and Location Manager → correct role. A crafted signup with `role: "admin"` → operator.
-2. Profile edit saves contact fields. A role change to `placement_partner` is ignored.
-3. Signed-out: `/api/operators`, `/api/operators/<id>`, `/api/requests`, `/api/routes` contain no payout fields or seller contacts.
-4. Login with `?redirect=https://example.com` lands on `/dashboard`.
-5. Sales rep A can't open or act on rep B's order or lead by URL (403).
-6. Run each cron manually in Vercel with the secret → 200. Without it → 401.
-7. QuickBooks **sandbox** reconnect from the admin page works. A different realm without confirmation is refused.
-8. Admin "merge duplicate leads" on synthetic duplicates: children move, a snapshot row exists.
-9. A private document opens through a signed link. The old public URL no longer lists the bucket.
-
-No real payments, customer emails or external transactions are part of these tests.
-
-## 5. Production verification sign-off
-
-Production is **not** considered secure until:
-- V1–V6 pass;
-- O1 (key revoked) and O4 (privileged accounts reviewed) are done;
-- the D1 verification queries return no rows.
-
-Record the results in `PHASE-0A-TEST-RESULTS.md` §Production.
+- **Coffee PR #835:** contains only the coffee delivery notice and no security material.
+- **Remediation PR #836:** public, because the repository is public.
+  - The detailed audit was pushed to it on 2026-12-24 at the owner's request, and has since been removed from the branch and replaced by these sanitized documents.
+  - **Earlier commits on the branch still contain the detailed audit.** Removing them requires either rewriting the branch history (a force push, which needs owner approval; it doesn't remove copies already fetched or cached) or making the repository private (U2).
+- **The restricted audit is not stored in any repository.** The only durable copy is the owner's archive.

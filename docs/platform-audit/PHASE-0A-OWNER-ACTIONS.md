@@ -1,62 +1,70 @@
-# Phase 0A — Owner Actions
+# Phase 0A: Owner and Administrator Actions (sanitized)
 
-These steps need a person with production access (Supabase, Vercel, Yelp, QuickBooks, PandaDoc, PayPal, Dwolla) or a business/legal decision. **Code cannot do them.** Nothing in this list has been done.
+These steps need a person with production access or a business decision. **Code can't do them, and none of them has been done.** The detailed version, with exact checks and queries, is in the restricted documentation.
 
-Ordered by urgency. Items marked **Before deploy** must be done before (or in the same window as) the code deploy, or a feature will stop working.
+## Urgent containment (do now; no deployment needed)
 
-## Do now: no deploy needed
+The weaknesses fixed on the branch are **still present in production**, and this repository is **public**. These steps reduce exposure before and during deployment.
 
-| # | Action | Why | How to confirm |
+| # | Action | Why | Done when |
 |---|---|---|---|
-| O1 | **Revoke the Yelp API key** that was committed in `legacy/lead gen yelp api key`, and issue a new one only if the legacy script is still used (store it in an env var, never in git) | The key is in git history, so anyone with repo access, now or in the past, has it. Deleting the file (done on the branch) does **not** revoke it (SEC-07) | Yelp developer console shows the old key revoked |
-| O2 | **Get legal advice on the bank-details exposure** (decision D1) | Operators' routing and account numbers were returned by a public API and, depending on live database policies, readable with the public browser key (SEC-03). There may be notification obligations | Written legal guidance on file |
-| O3 | **Check whether the dangerous database policies are live.** In the Supabase SQL editor (read-only): `select tablename, policyname, roles, cmd, qual from pg_policies where schemaname='public' and qual='true' and roles @> '{public}';` and `select relname from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r' and not relrowsecurity;` | Tells us whether SEC-02/SEC-06 were exploitable in production, and therefore how urgent the migration and O2 are | Save the output (no customer data is shown) |
-| O4 | **Review accounts that may have self-promoted.** Read-only: `select role, count(*) from profiles group by role;` then review every `admin`, `sales*`, `market_leader`, `director_of_sales`, `placement_partner`, `manufacturer_partner` account you don't recognise | Before the fix, anyone could sign up as admin or switch themselves to partner roles (SEC-01, SEC-09, SEC-10) | Each privileged account confirmed or demoted by an admin |
-| O5 | **Confirm your own profile has `role = 'admin'`** | The hard-coded admin email list is kept for now but now needs a confirmed email. Once your profile role is `admin`, the list can be removed (SEC-11) | `select role from profiles where id = '<your user id>'` |
-| O6 | **Purge the key from git history** (optional after O1) | Removes the old secret from history. Needs a force push that rewrites history, which is disruptive for anyone with a clone. Once the key is revoked (O1) this is housekeeping | — |
-| O7 | Decide what to do with `legacy/leads.csv` (500 business contact rows committed to the repo) | Business contact data in source control. I left it in place because removing it is a data decision | — |
+| U1 | **Revoke the Yelp API key** that was committed to the repository in February 2026. Issue a replacement only if the legacy lead script is still used, and keep it in an environment variable | It has been readable in a public repository for about 10 months. Deleting the file doesn't revoke it | The Yelp developer portal shows the key revoked |
+| U2 | **Decide where the restricted audit lives,** and consider making the repository **private** | The fixes, and earlier versions of the detailed audit, are public while production is unpatched. Store the restricted audit archive in an access-controlled location (a private repository or a restricted drive), never in this repository | Restricted copy stored; repository visibility decided |
+| U3 | **Apply the access-rules migration (M1) to production as soon as it passes on a preview database.** It works with the current live code | It closes the largest exposure (profile and banking data, unrestricted edits) without waiting for the code deployment | M1 verification checks pass |
+| U4 | **Change every password that was sent by the old "Send Credentials" email**, and ask recipients to delete those emails. The send history lists recipients and system names (no passwords were stored). Also review the email provider's stored-message retention | Those passwords sit in plain text in mailboxes and provider history | Every listed password changed |
+| U5 | **Review privileged accounts** (admin, sales leadership, partner roles) and demote any you don't recognise | Before the fix, privileged roles could be self-granted | Every privileged account confirmed |
+| U6 | **Confirm the QuickBooks connection is your company.** If it isn't, disconnect it and reconnect as an admin, then review recent invoices and payments | The connection could previously be replaced by anyone | Company name confirmed |
+| U7 | **Get legal advice on the banking-detail exposure** | Banking details were publicly retrievable. There may be notification obligations | Written guidance on file |
 
-## Before deploy: Vercel environment variables
-
-The fixed code **fails closed**: if a secret is missing, the job or webhook refuses to run instead of running unprotected.
-
-| # | Variable | Used by | If missing after deploy |
-|---|---|---|---|
-| E1 | `CRON_SECRET` | All scheduled jobs (`/api/cron/*`, `/api/digest/send`). Vercel sends it automatically as `Authorization: Bearer …` when set | Every scheduled job returns 500 (reminders, reconciliation, invoice sweeps stop) |
-| E2 | `PAYPAL_WEBHOOK_ID`, `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET` | PayPal webhook | PayPal events are refused with 500 and PayPal retries; pipeline payments aren't marked paid |
-| E3 | `PANDADOC_WEBHOOK_SECRET` (must equal the shared key configured in PandaDoc) | E-sign webhook | E-sign completions refused |
-| E4 | `DWOLLA_WEBHOOK_SECRET` | Dwolla payout webhook | Payout status updates refused |
-| E5 | `QB_WEBHOOK_VERIFIER_TOKEN`, `QB_CLIENT_SECRET` | QuickBooks payment webhook and OAuth | Payment events refused; QuickBooks can't be reconnected |
-| E6 | `OPS_ALERT_WEBHOOK_URL` (optional) | Error alerts (Slack/Teams incoming webhook or an error-tracker ingest URL) | Alerts go only to Vercel logs (still searchable for `[ops-alert]`) |
-
-**PandaDoc check (E3):** confirm in PandaDoc's webhook settings that a shared key is configured and that signatures arrive as the `?signature=` query parameter. The fix assumes PandaDoc's documented scheme (hex HMAC-SHA256 of the raw body); if PandaDoc is set up differently, e-sign webhooks will be refused until this is aligned.
-
-## Before deploy: database (in this order, on a preview branch first)
-
-| # | Action | Notes |
-|---|---|---|
-| D1 | Apply `supabase/migrations/20261101000000_phase0a_rls_hardening.sql` | Drops the four PUBLIC policies; owner-only profile reads; privileged-column guard trigger; RLS on every table; revokes direct access to service-only tables. Run the verification queries at the bottom of the file |
-| D2 | Apply `supabase/migrations/20261101000100_phase0a_safe_lead_merge.sql` | Until it is applied, the "merge duplicate leads" button returns a clear 503 instead of deleting anything |
-| D3 | Apply `supabase/migrations/20261101000500_sec15_private_document_buckets.sql` **after** the code is deployed | Makes contract/order/candidate document buckets private. Old files in the public `documents` bucket stay reachable by exact link until you approve moving them (decision B5) |
-
-## After deploy: verify
+## After M1 is applied
 
 | # | Action |
 |---|---|
-| V1 | Re-run the O3 queries: expect no rows from either |
-| V2 | Sign up a throwaway account choosing "Operator" and confirm it works. Then confirm in the database that a crafted `role: admin` signup produces `operator` (staff can use the API directly) |
-| V3 | Reconnect QuickBooks from the admin page **while signed in as an admin**, and confirm the company name shown is your company |
-| V4 | In Vercel → Cron Jobs, run one job manually and confirm 200 |
-| V5 | Open a public operator profile (`/api/operators/<id>`) signed out and confirm no `payout_*` fields are present |
-| V6 | Search Vercel runtime logs for `[ops-alert]` over the first 48 hours. Every entry is a real server error to triage. If you set `OPS_ALERT_WEBHOOK_URL`, confirm one test alert arrives (for example by temporarily calling a cron with a wrong secret on a preview deployment where `CRON_SECRET` is deliberately unset, which returns 500 and alerts) |
+| A1 | Run the M1 verification checks. If they show the unsafe rules **were** live, issue new signing links for every unsigned location or non-circumvention agreement, and review signed agreements for unexpected changes |
+| A2 | Confirm your own profile has the admin role, so the hard-coded admin list can be retired (decision B2) |
 
-## Decisions the code raised (for you)
+## Before the code deployment: required settings
 
-| # | Decision | Context |
+The new code **fails closed**: a missing secret stops that job or integration instead of running it unprotected.
+
+| # | Setting | Needed by | If missing |
+|---|---|---|---|
+| E1 | Scheduled-job secret | All scheduled jobs | Jobs stop (reminders, reconciliation, invoice sweeps) |
+| E2 | PayPal webhook ID, client ID and secret | PayPal payment notifications | PayPal events refused (PayPal retries) |
+| E3 | E-signature webhook shared key, matching the provider configuration | E-sign completions | Completions refused |
+| E4 | Payout-provider webhook secret | Payout status updates | Updates refused |
+| E5 | QuickBooks webhook verifier and client secret | Payment notifications; reconnecting | Payment events refused; can't reconnect |
+| E6 | Alert destination URL (optional) | Error alerts | Alerts appear only in hosting logs (search `[ops-alert]`) |
+
+Confirm in the e-signature provider's settings that a shared key is configured and how signatures are sent. The fix follows the provider's documented scheme.
+
+## Credentials requiring rotation or revocation
+
+No values are reproduced anywhere in the repository or the documentation.
+
+| Credential | Action | Item |
 |---|---|---|
-| B1 | Should sales reps still be able to mark an order **paid / deposit paid by hand** (`POST /api/sales/orders/[id]/status`)? | Phase 0A blocks clients from writing money fields through the order edit API (admins can override with a reason, audited). The separate "mark paid" button for offline payments was left as-is so cheque/cash workflows aren't broken. Recommended: admin-only with a reason |
-| B2 | Admin payout emails contain sellers' **full bank numbers** | Admins have no screen showing these details, so the email is how manual payouts get paid. Masking was tried and reverted so payouts don't break. Recommended next step: an admin-only payout details page, then mask the email |
-| B3 | When to remove the hard-coded admin email list | After O5 |
-| B4 | Locators get Lead Generator free **before** approval | Self-service locator signup is still allowed (pending approval), and the free tool isn't yet tied to approval. Fold into decision D6 |
-| B5 | Move previously uploaded contracts, order documents and call lists out of the public `documents` bucket | They can no longer be listed after D3 but remain downloadable by anyone holding the exact link. Moving them means copying them to the private bucket and updating their records; nothing would be deleted without your approval |
-| B6 | Tell admins that staff credential emails no longer contain passwords | Platform access now uses a one-time setup link; passwords for other systems must be shared directly |
+| Yelp API key (committed to the public repository) | Revoke; replace only if needed | U1 |
+| Staff passwords previously sent by email | Change each one | U4 |
+| Agreement signing links (if the unsafe database rules were live) | Reissue for unsigned agreements | A1 |
+| QuickBooks connection (if it isn't your company) | Disconnect and reconnect as admin | U6 |
+
+The full scan of current files and the complete git history found no other committed credentials. Production-only secrets were never in the repository, so this audit creates no reason to rotate them.
+
+## Business decisions
+
+| # | Decision | Context | Recommendation |
+|---|---|---|---|
+| B1 | Who may mark an order **paid by hand** (cheque, cash, wire) | Today: any sales user on their own orders. Every manual mark is now logged in the audit trail. The order editor no longer allows it except for admins giving a reason | Admin and sales leadership only, with a payment reference |
+| B2 | When to retire the hard-coded admin list | It now requires a confirmed email. Remove it after A2 | Right after A2 |
+| B3 | Move old contracts, order documents and call lists out of public storage | A prepared script copies them to private storage and updates their records. It deletes nothing and needs production credentials and your approval | Approve after the storage migration (M3) |
+| B4 | Locators get the free lead tool before approval | Unchanged in Phase 0A | Tie it to approval |
+| B5 | Tell admins that credential emails no longer contain passwords | Platform access now uses a one-time setup link | Before deploy |
+| B6 | Long-term home for banking details | Still stored in the platform database; now never emailed or listed. Moving them to the payout processor is later-phase work | Plan for Phase 1 |
+| B7 | Business contact list committed to the repository (public listing data) | Not private customer data, but it doesn't belong in a public repository | Remove it from the repository |
+
+## Restrictions encountered during this work
+
+- **Publishing:** an automated safety check blocked several earlier attempts to push the detailed audit. The remediation branch was later pushed at the owner's request, and the detailed audit was then removed from it. Older commits on that branch still contain it; see PHASE-0A-DEPLOYMENT-PLAN.md, "Publishing status".
+- **Backups:** the restricted audit exists only in a temporary development container and in the archive sent to the owner. The container is deleted when the session ends. **The owner's copy is the only durable one.**
+- **Verification:** the tests use synthetic data and a local database. Third-party behaviour (QuickBooks, PayPal, the e-signature and payout providers, email delivery, the hosting platform's storage) couldn't be verified without production access, which was not used.

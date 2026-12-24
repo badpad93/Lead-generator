@@ -52,3 +52,6 @@ supabase/.temp/
 # Phase 0A (SEC-07): never commit credentials
 legacy/*api key*
 *.key
+
+# Phase 0A: sensitive security documentation is never committed (public repository)
+/.restricted/
