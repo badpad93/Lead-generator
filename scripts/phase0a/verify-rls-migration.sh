@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Phase 0A: verify the RLS hardening migration on a THROWAWAY local
+# Phase 0A: verify the Phase 0A migrations (RLS hardening, safe lead merge) on a THROWAWAY local
 # Postgres (16+). Never point this at a real Supabase project.
 #
 #   PGBIN=/usr/lib/postgresql/16/bin scripts/phase0a/verify-rls-migration.sh
@@ -21,5 +21,9 @@ run "$PGBIN/pg_ctl -D $WORK/data -o '-p $PORT -k $WORK -c listen_addresses=' -l 
 sleep 2
 cp -r "$ROOT/supabase" "$WORK/supabase"
 [ "$(id -u)" = "0" ] && chown -R postgres "$WORK/supabase"
-psql -h "$WORK" -p "$PORT" -U postgres -d postgres -v ON_ERROR_STOP=1 -q \
-  -f "$WORK/supabase/tests/phase0a_rls_harness.sql"
+for h in phase0a_rls_harness phase0a_lead_merge_harness; do
+  db="${h//_harness/}"
+  psql -h "$WORK" -p "$PORT" -U postgres -d postgres -qc "CREATE DATABASE $db"
+  psql -h "$WORK" -p "$PORT" -U postgres -d "$db" -v ON_ERROR_STOP=1 -q \
+    -f "$WORK/supabase/tests/$h.sql"
+done
