@@ -46,6 +46,11 @@ export const EXISTING_PAYMENT_FILES = [
 ];
 /** Files changed on purpose after the baseline: git blob id of the reviewed content. */
 export const HARDENED_AFTER_BASELINE: Record<string, string> = {
+  // Phase 0A SEC-12 + SEC-15 (reviewed): record-ownership check before any
+  // work, and the order/quote HTML stored in the private sales-documents
+  // bucket (path persisted, signed on read). Invoice creation and payment
+  // ledger calls are unchanged.
+  "src/app/api/sales/orders/[id]/send/route.ts": "a197195e6315408a33eba9eefb1519f9f89664b2",
   // Phase 0A SEC-04: state bound to the admin session (httpOnly cookie),
   // admin session required on callback, no silent company replacement.
   "src/app/api/quickbooks/oauth/callback/route.ts": "83d7f21262714ace0fc29733a0767a76f581beec",

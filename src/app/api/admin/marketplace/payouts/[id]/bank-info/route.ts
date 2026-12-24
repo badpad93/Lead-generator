@@ -28,5 +28,13 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     .maybeSingle();
 
   if (!bank) return NextResponse.json({ bank_account: null });
+  // Phase 0A: every reveal of full bank details is recorded (never the numbers).
+  const { error: auditError } = await supabaseAdmin.from("audit_logs").insert({
+    actor_id: adminId,
+    action: "payout_bank_details_revealed",
+    entity_type: "marketplace_payout",
+    entity_id: id,
+  });
+  if (auditError) return NextResponse.json({ error: "Could not record access; try again" }, { status: 503 });
   return NextResponse.json({ bank_account: bank });
 }

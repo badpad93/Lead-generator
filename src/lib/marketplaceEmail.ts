@@ -83,87 +83,80 @@ export async function sendMarketplacePurchaseEmail(params: PurchaseParams) {
 }
 
 interface AdminPayoutNotificationParams {
+  purchaseId: string;
   listingTitle: string;
   saleAmount: number;
   platformFee: number;
   sellerPayout: number;
-  sellerName: string;
-  sellerEmail: string;
-  buyerEmail: string;
-  payoutMethod: string | null;
-  payoutEmail: string | null;
-  payoutBankName: string | null;
-  payoutRoutingNumber: string | null;
-  payoutAccountNumber: string | null;
-  payoutNotes: string | null;
-  purchaseId: string;
+  /** Seller's company name, falling back to their name. */
+  recipientBusinessName: string;
+  /** Masked destination from maskedPayoutIdentifier(); never full numbers. */
+  maskedAccount: string | null;
+  payoutStatus: string;
 }
 
-export async function sendMarketplacePayoutNotification(params: AdminPayoutNotificationParams) {
-  const {
-    listingTitle, saleAmount, platformFee, sellerPayout,
-    sellerName, sellerEmail, buyerEmail,
-    payoutMethod, payoutEmail, payoutBankName,
-    payoutRoutingNumber, payoutAccountNumber, payoutNotes,
-    purchaseId,
-  } = params;
+function siteUrl(): string {
+  return (process.env.NEXT_PUBLIC_SITE_URL || "https://vendingconnector.com").replace(/\/$/, "");
+}
 
+/** Short, human-quotable payout reference derived from the purchase id. */
+export function payoutReference(purchaseId: string): string {
+  return `MP-${purchaseId.replace(/-/g, "").slice(0, 8).toUpperCase()}`;
+}
+
+const HTML_ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+
+function escapeHtml(v: string): string {
+  return v.replace(/[&<>"']/g, (c) => HTML_ESCAPES[c] ?? c);
+}
+
+/**
+ * Phase 0A (owner decision 1): the admin payout email carries only a
+ * reference, the recipient business, amounts, status, a MASKED account
+ * identifier and a link to the authenticated payout workflow. Full bank
+ * account and routing numbers are viewable only there (admin-only, every
+ * reveal audit-logged).
+ */
+export function renderMarketplacePayoutNotification(params: AdminPayoutNotificationParams): { subject: string; html: string } {
+  const { purchaseId, listingTitle, saleAmount, platformFee, sellerPayout, recipientBusinessName, maskedAccount, payoutStatus } = params;
   const fmt = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2 })}`;
+  const ref = payoutReference(purchaseId);
+  const link = `${siteUrl()}/admin/marketplace/sale-payouts?purchase=${encodeURIComponent(purchaseId)}`;
+  const destination = maskedAccount
+    ? escapeHtml(maskedAccount)
+    : `<span style="color:#92400e;font-weight:600;">No payout details on file. Contact the seller from the payout workflow.</span>`;
+  const row = (label: string, value: string, strong = false) =>
+    `<tr><td style="padding:4px 8px;color:#6b7280;">${label}</td><td style="padding:4px 8px;${strong ? "font-weight:700;" : ""}">${value}</td></tr>`;
 
-  const hasPayoutInfo = payoutMethod || payoutEmail || payoutBankName;
-
-  const payoutDetailsHtml = hasPayoutInfo
-    ? `
-      <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:16px;margin:16px 0;">
-        <p style="margin:0 0 8px;font-weight:700;color:#166534;font-size:13px;">SELLER PAYOUT DETAILS</p>
-        <table style="font-size:13px;color:#374151;border-collapse:collapse;">
-          ${payoutMethod ? `<tr><td style="padding:3px 12px 3px 0;color:#6b7280;">Method</td><td style="padding:3px 0;font-weight:600;">${payoutMethod}</td></tr>` : ""}
-          ${payoutEmail ? `<tr><td style="padding:3px 12px 3px 0;color:#6b7280;">Email/Zelle</td><td style="padding:3px 0;">${payoutEmail}</td></tr>` : ""}
-          ${payoutBankName ? `<tr><td style="padding:3px 12px 3px 0;color:#6b7280;">Bank</td><td style="padding:3px 0;">${payoutBankName}</td></tr>` : ""}
-          ${payoutRoutingNumber ? `<tr><td style="padding:3px 12px 3px 0;color:#6b7280;">Routing #</td><td style="padding:3px 0;">${payoutRoutingNumber}</td></tr>` : ""}
-          ${payoutAccountNumber ? `<tr><td style="padding:3px 12px 3px 0;color:#6b7280;">Account #</td><td style="padding:3px 0;">${payoutAccountNumber}</td></tr>` : ""}
-          ${payoutNotes ? `<tr><td style="padding:3px 12px 3px 0;color:#6b7280;">Notes</td><td style="padding:3px 0;">${payoutNotes}</td></tr>` : ""}
-        </table>
-      </div>
-    `
-    : `
-      <div style="background:#fef3c7;border:1px solid #fcd34d;border-radius:8px;padding:16px;margin:16px 0;">
-        <p style="margin:0;color:#92400e;font-size:13px;font-weight:600;">⚠ Seller has NOT set up payout details. Contact them at ${sellerEmail} to arrange payment.</p>
-      </div>
-    `;
-
-  await getResend().emails.send({
-    from: FROM_EMAIL,
-    to: ADMIN_EMAIL,
-    subject: `Marketplace Sale — Payout Required — ${listingTitle}`,
-    html: `
+  const html = `
       <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:600px;margin:0 auto;padding:32px 24px;">
-        <div style="margin-bottom:20px;">
-          <span style="font-size:18px;font-weight:700;color:#16a34a;">Vending Connector</span>
-        </div>
+        <div style="margin-bottom:20px;"><span style="font-size:18px;font-weight:700;color:#16a34a;">Vending Connector</span></div>
         <div style="background:#dbeafe;border:1px solid #93c5fd;border-radius:8px;padding:14px;margin-bottom:20px;">
-          <p style="margin:0;color:#1e40af;font-size:15px;font-weight:700;">💰 Marketplace Sale — Seller Payout Required</p>
+          <p style="margin:0;color:#1e40af;font-size:15px;font-weight:700;">Marketplace sale: seller payout required</p>
         </div>
-        <table style="width:100%;font-size:14px;color:#374151;border-collapse:collapse;margin-bottom:8px;">
-          <tr><td style="padding:4px 8px;color:#6b7280;">Listing</td><td style="padding:4px 8px;font-weight:600;">${listingTitle}</td></tr>
-          <tr><td style="padding:4px 8px;color:#6b7280;">Sale Amount</td><td style="padding:4px 8px;">${fmt(saleAmount)}</td></tr>
-          <tr><td style="padding:4px 8px;color:#6b7280;">Platform Fee (15%)</td><td style="padding:4px 8px;">-${fmt(platformFee)}</td></tr>
-          <tr><td style="padding:4px 8px;color:#6b7280;font-weight:600;">Seller Payout</td><td style="padding:4px 8px;font-weight:700;color:#16a34a;">${fmt(sellerPayout)}</td></tr>
+        <table style="width:100%;font-size:14px;color:#374151;border-collapse:collapse;">
+          ${row("Payout reference", ref, true)}
+          ${row("Recipient", escapeHtml(recipientBusinessName))}
+          ${row("Payout amount", fmt(sellerPayout), true)}
+          ${row("Payment status", escapeHtml(payoutStatus))}
+          ${row("Pay to", destination)}
+          ${row("Listing", escapeHtml(listingTitle))}
+          ${row("Sale / platform fee", `${fmt(saleAmount)} / ${fmt(platformFee)}`)}
         </table>
-        <hr style="border:none;border-top:1px solid #e5e7eb;margin:16px 0;">
-        <table style="width:100%;font-size:13px;color:#374151;border-collapse:collapse;">
-          <tr><td style="padding:3px 8px;color:#6b7280;">Seller</td><td style="padding:3px 8px;">${sellerName}</td></tr>
-          <tr><td style="padding:3px 8px;color:#6b7280;">Seller Email</td><td style="padding:3px 8px;">${sellerEmail}</td></tr>
-          <tr><td style="padding:3px 8px;color:#6b7280;">Buyer Email</td><td style="padding:3px 8px;">${buyerEmail}</td></tr>
-          <tr><td style="padding:3px 8px;color:#6b7280;">Purchase ID</td><td style="padding:3px 8px;font-family:monospace;font-size:11px;">${purchaseId}</td></tr>
-        </table>
-        ${payoutDetailsHtml}
-        <p style="color:#6b7280;font-size:12px;line-height:1.6;margin-top:16px;">
-          After sending the payout, mark it as completed in the Admin panel under Marketplace.
+        <p style="margin:24px 0;">
+          <a href="${link}" style="background:#16a34a;color:#fff;text-decoration:none;padding:10px 18px;border-radius:6px;font-weight:600;font-size:14px;">Open payout workflow</a>
+        </p>
+        <p style="color:#6b7280;font-size:12px;line-height:1.6;">
+          Full bank details are shown only in the payout workflow to signed-in admins. They are never sent by email.
         </p>
         <hr style="border:none;border-top:1px solid #e5e7eb;margin:24px 0;">
         <p style="color:#9ca3af;font-size:11px;">Vending Connector — vendingconnector.com</p>
       </div>
-    `,
-  });
+    `;
+  return { subject: `Marketplace payout required — ${ref} — ${listingTitle}`, html };
+}
+
+export async function sendMarketplacePayoutNotification(params: AdminPayoutNotificationParams) {
+  const { subject, html } = renderMarketplacePayoutNotification(params);
+  await getResend().emails.send({ from: FROM_EMAIL, to: ADMIN_EMAIL, subject, html });
 }

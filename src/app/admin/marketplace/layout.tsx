@@ -9,6 +9,7 @@ const NAV = [
   { href: "/admin/marketplace/contracts", label: "Contracts", icon: Briefcase },
   { href: "/admin/marketplace/submissions", label: "Submissions", icon: Package },
   { href: "/admin/marketplace/payouts", label: "Payouts", icon: DollarSign },
+  { href: "/admin/marketplace/sale-payouts", label: "Sale payouts", icon: DollarSign },
   { href: "/admin/marketplace/ratings", label: "Ratings", icon: Star },
   { href: "/admin/marketplace/notifications", label: "Notifications", icon: Bell },
   { href: "/admin/marketplace/partners", label: "Partners", icon: Users },
