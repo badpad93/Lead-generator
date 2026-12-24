@@ -2,6 +2,10 @@ import { NextRequest } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { supabaseAdmin } from "./supabaseAdmin";
 
+// Legacy bootstrap allowlist. Phase 0A keeps it (removing it could lock
+// out the owner account if its profile role is not 'admin'); it is
+// honoured only for confirmed emails. Remove once staff roles are
+// backfilled (owner action / Phase 3).
 const ADMIN_EMAILS = [
   "james@apexaivending.com",
   "jamespadden93x@gmail.com",
@@ -24,8 +28,11 @@ export async function getAdminUserId(req: NextRequest): Promise<string | null> {
   const { data: { user }, error } = await supabase.auth.getUser(token);
   if (error || !user) return null;
 
-  // Check email against admin list
-  if (user.email && ADMIN_EMAILS.includes(user.email.toLowerCase())) {
+  // Check email against admin list. SEC-11: only for a CONFIRMED email,
+  // so an unverified account created with an allowlisted address can
+  // never inherit admin. (The legacy /api/auth/signup route that created
+  // pre-confirmed accounts for any address has been removed.)
+  if (isConfirmedAllowlistedAdmin(user)) {
     return user.id;
   }
 
@@ -41,6 +48,18 @@ export async function getAdminUserId(req: NextRequest): Promise<string | null> {
   }
 
   return null;
+}
+
+/** Read-only view for tests. */
+export const ADMIN_EMAIL_ALLOWLIST: readonly string[] = ADMIN_EMAILS;
+
+/** True when the auth user's email is allowlisted AND confirmed. */
+export function isConfirmedAllowlistedAdmin(user: {
+  email?: string | null;
+  email_confirmed_at?: string | null;
+}): boolean {
+  if (!user.email || !user.email_confirmed_at) return false;
+  return ADMIN_EMAILS.includes(user.email.toLowerCase());
 }
 
 /**

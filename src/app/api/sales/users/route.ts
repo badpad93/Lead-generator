@@ -48,6 +48,11 @@ export async function POST(req: NextRequest) {
   if (!role || !VALID_ROLES.includes(role)) {
     return NextResponse.json({ error: `Role must be one of: ${VALID_ROLES.join(", ")}` }, { status: 400 });
   }
+  // SEC-10: directors and market leaders may add sales reps, but only an
+  // admin may create admin / director_of_sales / market_leader accounts.
+  if (role !== "sales" && user.role !== "admin") {
+    return NextResponse.json({ error: "Only an admin can create this role" }, { status: 403 });
+  }
   if (!password || typeof password !== "string" || password.length < 8) {
     return NextResponse.json({ error: "Password must be at least 8 characters" }, { status: 400 });
   }

@@ -12,7 +12,7 @@ const store: StubStore = {};
 const stub = createSupabaseStub(store, []);
 vi.mock("@/lib/supabaseAdmin", () => ({ supabaseAdmin: { from: (t: string) => stub.from(t) } }));
 const admin = { id: null as string | null };
-vi.mock("@/lib/adminAuth", () => ({ getAdminUserId: async () => admin.id, isAdminByEmail: async () => false }));
+vi.mock("@/lib/adminAuth", () => ({ getAdminUserId: async () => admin.id, isAdminByEmail: async () => false, isConfirmedAllowlistedAdmin: () => false }));
 const qbo = createFakeQbo();
 const guard = { production: true };
 vi.mock("@/lib/quickbooks", () => ({ qbApi: (p: string, o?: RequestInit) => qbo.api(p, o), isQbProduction: () => guard.production }));
