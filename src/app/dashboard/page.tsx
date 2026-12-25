@@ -48,6 +48,7 @@ import LocatorOnboarding from "@/app/components/LocatorOnboarding";
 import ListingPipeline from "@/app/components/ListingPipeline";
 import MarketingGondola from "@/app/components/marketing/MarketingGondola";
 import AnimatedHeroBanner from "@/app/components/AnimatedHeroBanner";
+import { leadGeneratorLockedText, locatorApprovalNotice, type LocatorNotice } from "@/lib/locatorApproval";
 
 /* ------------------------------------------------------------------ */
 /*  Helpers                                                            */
@@ -233,6 +234,68 @@ interface OperatorWithProfile extends OperatorListing {
 /* ------------------------------------------------------------------ */
 /*  Main Component                                                     */
 /* ------------------------------------------------------------------ */
+
+/** B4: guidance for locators who are pending or were not approved. */
+function LocatorApprovalBanner({ notice }: { notice: LocatorNotice | null }) {
+  if (!notice) return null;
+  const tone = notice.kind === "rejected"
+    ? "border-gray-200 bg-gray-50"
+    : "border-amber-200 bg-gradient-to-r from-amber-50 to-yellow-50";
+  return (
+    <div className={`rounded-2xl border p-5 ${tone}`}>
+      <div className="flex items-center gap-2 mb-2">
+        <Clock className={`h-5 w-5 ${notice.kind === "rejected" ? "text-gray-500" : "text-amber-500"}`} />
+        <h3 className="font-bold text-black-primary">{notice.title}</h3>
+      </div>
+      <p className="text-sm text-gray-600">{notice.body}</p>
+    </div>
+  );
+}
+
+/*
+  Lead Generator card — visible on the customer-facing dashboard for every
+  logged-in account. Access is gated server-side by getLeadGeneratorAccess.
+  B4: locators who are not approved see an inactive card that explains why,
+  instead of a link that would only send them back here.
+*/
+function LeadGeneratorCard({ role, locatorStatus }: { role: string; locatorStatus?: string | null }) {
+  const notice = locatorApprovalNotice(role, locatorStatus);
+  if (notice) {
+    return (
+      <div className="flex items-center gap-4 rounded-2xl border-2 border-gray-200 bg-gray-50 p-5" aria-disabled="true">
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white text-gray-400 shadow-sm">
+          <Zap className="h-6 w-6" />
+        </div>
+        <div>
+          <p className="font-semibold text-black-primary">Lead Generator</p>
+          <p className="text-sm text-black-primary/50">{leadGeneratorLockedText(notice)}</p>
+        </div>
+      </div>
+    );
+  }
+  const isPaidRole = ["operator", "location_manager", "requestor"].includes(role);
+  return (
+    <Link
+      href="/tools/lead-generator"
+      className="group flex items-center gap-4 rounded-2xl border-2 border-green-primary bg-green-50 p-5 shadow-md shadow-green-primary/10 transition-all hover:-translate-y-0.5 hover:bg-green-100 hover:shadow-lg hover:shadow-green-primary/20"
+    >
+      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white text-green-primary shadow-sm transition-colors group-hover:bg-green-primary group-hover:text-white">
+        <Zap className="h-6 w-6" />
+      </div>
+      <div>
+        <p className="font-semibold text-black-primary">
+          Lead Generator
+        </p>
+        <p className="text-sm text-black-primary/50">
+          {isPaidRole
+            ? "Auto-build call lists from Google Places — $9.99/mo"
+            : "Auto-build call lists from Google Places by city + industry"}
+        </p>
+      </div>
+      <ChevronRight className="ml-auto h-5 w-5 text-black-primary/20 transition-colors group-hover:text-green-primary" />
+    </Link>
+  );
+}
 
 export default function DashboardPage() {
   /* ---- Auth ---- */
@@ -606,18 +669,8 @@ export default function DashboardPage() {
           <FeaturedOperatorWidget token={token} />
         )}
 
-        {/* ------- LOCATOR PENDING APPROVAL ------- */}
-        {profile.role === "locator" && profile.locator_status !== "approved" && (
-          <div className="rounded-2xl border border-amber-200 bg-gradient-to-r from-amber-50 to-yellow-50 p-5">
-            <div className="flex items-center gap-2 mb-2">
-              <Clock className="h-5 w-5 text-amber-500" />
-              <h3 className="font-bold text-black-primary">Account Under Review</h3>
-            </div>
-            <p className="text-sm text-gray-600">
-              Your locator account is pending approval. Our team will review your account and notify you by email once you&apos;re approved to start listing locations.
-            </p>
-          </div>
-        )}
+        {/* ------- LOCATOR NOT YET APPROVED (B4) ------- */}
+        <LocatorApprovalBanner notice={locatorApprovalNotice(profile.role, profile.locator_status)} />
 
         {/* ------- LOCATOR ONBOARDING ------- */}
         {profile.role === "locator" && profile.locator_status === "approved" && (
@@ -804,25 +857,7 @@ export default function DashboardPage() {
             $9.99/mo gate on click. Placement Providers also get this link
             from their /placement dashboard.
           */}
-          <Link
-            href="/tools/lead-generator"
-            className="group flex items-center gap-4 rounded-2xl border-2 border-green-primary bg-green-50 p-5 shadow-md shadow-green-primary/10 transition-all hover:-translate-y-0.5 hover:bg-green-100 hover:shadow-lg hover:shadow-green-primary/20"
-          >
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white text-green-primary shadow-sm transition-colors group-hover:bg-green-primary group-hover:text-white">
-              <Zap className="h-6 w-6" />
-            </div>
-            <div>
-              <p className="font-semibold text-black-primary">
-                Lead Generator
-              </p>
-              <p className="text-sm text-black-primary/50">
-                {(["operator", "location_manager", "requestor"] as const).includes(profile.role as unknown as "operator" | "location_manager" | "requestor")
-                  ? "Auto-build call lists from Google Places — $9.99/mo"
-                  : "Auto-build call lists from Google Places by city + industry"}
-              </p>
-            </div>
-            <ChevronRight className="ml-auto h-5 w-5 text-black-primary/20 transition-colors group-hover:text-green-primary" />
-          </Link>
+          <LeadGeneratorCard role={profile.role} locatorStatus={profile.locator_status} />
 
           {/*
             Get Your Own Vending Website — customer-facing intake for a
