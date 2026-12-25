@@ -132,10 +132,17 @@ The owner has decided to make the repository private. Only a repository administ
 |---|---|
 | Hosting (Vercel) | The repository is owned by a personal account, so deployments keep working. Confirm one preview deploy afterwards |
 | GitHub Actions (CI) | Private repositories use a monthly free-minutes allowance. Check usage after the first month |
-| CodeQL scanning and dependency review workflows | These need GitHub Advanced Security on private repositories, which personal accounts don't have. **Expect them to stop running.** Disable them or accept that |
+| CodeQL scanning | Needs GitHub Advanced Security (or GitHub Code Security) on a private repository. Without it, the scan can't upload results and the check will fail. **Owner decision:** buy the add-on, or accept the failing check, which is safer than deleting it |
+| Native dependency review | Needs the dependency graph, plus Advanced Security on a private repository. When it is unavailable, the workflow skips over it |
+| Full dependency audit | **Unaffected.** It runs on every pull request, every push to `main` and weekly. It covers production and development packages and fails on high or critical findings. This is the check that keeps working after the repository goes private |
 | Forks | There are none today, so no public copies exist on GitHub. Clones made by others while the repository was public can't be recalled |
 | Previously published audit text | Earlier commits contain the detailed audit. Going private hides it. Removing it from history would need a separate, approved history rewrite. **Not done** |
 | Website | Nothing on the website loads files from the repository |
+
+### Repository settings for an administrator (GitHub)
+- **Why native dependency review is unavailable today:** the dependency graph is not enabled ("Dependency review is not supported on this repository. Please ensure that Dependency graph is enabled").
+- **To enable it:** repository **Settings → Code security** (or "Security & analysis") → **Dependency graph → Enable**. Also enable **Dependabot alerts**, which are free on private repositories too.
+- **After going private:** native dependency review and CodeQL need the paid Advanced Security or Code Security add-on. The full dependency audit and the main test suite keep working without it.
 
 ## 6. Release decision
 

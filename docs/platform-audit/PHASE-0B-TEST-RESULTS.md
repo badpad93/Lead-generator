@@ -14,7 +14,7 @@
 | End-to-end tests | None exist in this repository | Not applicable; see limitations |
 | Production build | `pnpm build` | Pass ("Compiled successfully") |
 | Production dependency audit | `pnpm audit --prod` | No known vulnerabilities |
-| Full dependency audit (incl. developer tools) | `pnpm audit` | 10 findings, all in developer-only tooling (lint and build tools). They don't ship to the website, predate this branch, and the branch changes no dependencies |
+| Full dependency audit (incl. developer tools) | `pnpm audit` | **No known vulnerabilities** (was 10: 2 critical, 5 high, 3 moderate, all in developer tooling). Fixed by same-major upgrades; see "Dependency remediation" below |
 | Database test scripts | `scripts/phase0a/verify-rls-migration.sh` | **6 of 6 pass** |
 | Payment file protection | `paymentIsolation.test.ts` with full Git history | Pass; the byte-for-byte checks ran (not skipped). **No protected baseline was changed in Phase 0B** |
 
@@ -47,6 +47,27 @@
 | Reverse order | Applies all four updates in reverse order on a fresh database: no hidden dependency between them |
 
 Both scripts were checked to catch a real failure: with one update deliberately removed, the reverse-order script failed on the missing protection.
+
+## Dependency remediation (final CI round)
+
+The "Review dependency changes" check failed on this PR, and also on #835 and #836, because its full-tree audit found 10 advisories in developer tooling. All are resolved without overrides and without major-version changes. Only one line of `package.json` changes (the vite pin); the rest re-resolved within ranges the packages already declare.
+
+| Package | Before | After | Advisories cleared |
+|---|---|---|---|
+| vite (direct) | 8.3.4 | 8.3.7 | 1 critical |
+| cross-spawn (via eslint) | 7.0.6 | 7.1.2 | 1 critical, 2 high |
+| brace-expansion (via eslint) | 1.1.18 | 1.1.22 | 2 high, 1 moderate |
+| source-map-js (via Tailwind) | 1.2.1 | 1.3.0 | 1 high |
+| minimatch (via typescript-eslint) | 10.2.6 | 11.0.24 | 2 moderate. typescript-eslint 8.72.0 → 8.77.0 (within `eslint-config-next`'s `^8.56.0`) declares `minimatch ^11` itself |
+
+Side updates from re-resolution (same ranges): rolldown 1.2.14 → 1.2.19 (vite's bundler), postcss 8.5.31 → 8.5.35 (one copy), ignore 7.0.13 → 7.0.18, brace-expansion 5.0.12 → 5.1.6. Vite 8.3.7 also brings optional WebAssembly-only components, one of them a pre-release (`@emnapi` 2.0.0-beta). These install only on WebAssembly platforms, not on Linux CI or Vercel.
+
+| Audit | Before | After |
+|---|---|---|
+| Full tree, critical / high / moderate | 2 / 5 / 3 | **0 / 0 / 0** |
+| Production only | 0 | 0 |
+
+After the upgrade, from a clean install: lint, types, 1,377 tests, build, the six database scripts and the payment-file checks all pass.
 
 ## Limitations
 - **No end-to-end tests exist**, and the application was not run against a database. A local copy of the production authentication and storage services isn't available. The workflow statuses in PHASE-0B-RELEASE-READINESS.md reflect that.
