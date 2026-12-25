@@ -1,7 +1,7 @@
 import { createHmac, randomUUID } from "node:crypto";
 import type { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
-import { isAdminByEmail } from "@/lib/adminAuth";
+import { isConfirmedAllowlistedAdmin } from "@/lib/adminAuth";
 import { safeEqual } from "@/lib/safeCompare";
 
 /**
@@ -102,8 +102,9 @@ export async function isAdminUserId(userId: string): Promise<boolean> {
     const { data: profile } = await supabaseAdmin.from("profiles").select("role").eq("id", userId).maybeSingle();
     if ((profile as { role?: string } | null)?.role === "admin") return true;
     const { data } = await supabaseAdmin.auth.admin.getUserById(userId);
-    const email = data?.user?.email;
-    return !!email && (await isAdminByEmail(email));
+    // SEC-11 / B2: the legacy allowlist counts only for a confirmed email,
+    // and not at all once ADMIN_EMAIL_FALLBACK=disabled.
+    return !!data?.user && isConfirmedAllowlistedAdmin(data.user);
   } catch (e) {
     console.error("[qb-oauth] admin check failed:", e instanceof Error ? e.message : String(e));
     return false;
