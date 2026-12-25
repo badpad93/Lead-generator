@@ -15,6 +15,7 @@
 import { supabaseAdmin } from "../supabaseAdmin";
 import { getOrCreateWorkflow, updateStage } from "./service";
 import type { CreateWorkflowInput, WorkflowRow } from "./types";
+import { DELIVERY_WINDOW } from "../coffeeDelivery";
 
 /**
  * Project a source row into a shape safe to snapshot into
@@ -497,7 +498,7 @@ export async function attachCoffeeOrderToServiceWorkflow(args: {
     // Tracking number the customer was emailed — support asks for it
     // on the phone, so fulfillment needs it on the workflow too.
     const trackingLine = (orderMeta as { tracking_number?: string | null } | null)?.tracking_number
-      ? `Tracking #: ${(orderMeta as { tracking_number: string }).tracking_number} (customer quotes this when calling support; delivery window 3–5 business days)`
+      ? `Tracking #: ${(orderMeta as { tracking_number: string }).tracking_number} (customer quotes this when calling support; standard delivery window ${DELIVERY_WINDOW})`
       : "";
     const totalLine = args.orderTotal != null
       ? `Total: $${Number(args.orderTotal).toFixed(2)}`
