@@ -1,5 +1,5 @@
+import { createResend } from "@/lib/monitoring/resend";
 import { NextRequest, NextResponse } from "next/server";
-import { Resend } from "resend";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getAdminUserId } from "@/lib/adminAuth";
 
@@ -133,7 +133,7 @@ async function notifyOperatorShipped(order: OrderWithItemsForEmail): Promise<voi
     return;
   }
 
-  const resend = new Resend(apiKey);
+  const resend = createResend(apiKey);
   const from = process.env.FROM_EMAIL || "receipts@bytebitevending.com";
   const site = process.env.NEXT_PUBLIC_SITE_URL || "https://vendingconnector.com";
   const orderRef = String(order.order_number ?? order.id.slice(0, 8));

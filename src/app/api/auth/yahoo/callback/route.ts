@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { resolveSignupRole } from "@/lib/auth/selfServiceRoles";
 import { randomUUID } from "crypto";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
@@ -130,7 +131,8 @@ export async function GET(req: NextRequest) {
       password,
       user_metadata: {
         full_name: fullName,
-        role: state.role || undefined,
+        // SEC-09: the state param is unsigned; only self-service roles pass.
+        role: resolveSignupRole(state.role),
         avatar_url: yahooUser.picture || undefined,
         provider: "yahoo",
       },
@@ -172,7 +174,7 @@ export async function GET(req: NextRequest) {
 
   const callbackUrl = new URL(`${APP_URL}/auth/callback`);
   callbackUrl.searchParams.set("flow", state.flow);
-  if (state.role) callbackUrl.searchParams.set("role", state.role);
+  if (state.role) callbackUrl.searchParams.set("role", resolveSignupRole(state.role));
   verifyUrl.searchParams.set("redirect_to", callbackUrl.toString());
 
   return NextResponse.redirect(verifyUrl.toString());

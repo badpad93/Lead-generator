@@ -120,10 +120,8 @@ export async function POST(
           const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://vendingconnector.com";
           fileUrl = `${appUrl}/location-agreement/${token}`;
         } else {
-          const { data: urlData } = supabaseAdmin.storage
-            .from("sales-documents")
-            .getPublicUrl(storagePath);
-          fileUrl = urlData.publicUrl;
+          // SEC-15: private bucket — persist the path; readers sign it.
+          fileUrl = storagePath;
         }
 
         await supabaseAdmin.from("sales_documents").insert({

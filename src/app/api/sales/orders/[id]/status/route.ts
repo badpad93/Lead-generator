@@ -3,6 +3,8 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getSalesUser } from "@/lib/salesAuth";
 import { sendOrderReceipt } from "@/lib/sendOrderReceipt";
 import { upsertPayment } from "@/lib/paymentLedger";
+import { assertCanAccess } from "@/lib/sales/assertCanAccess";
+import { MANUAL_PAYMENT_ACTIONS, auditManualPayment, readPaymentState } from "@/lib/orders/manualPaymentAudit";
 
 const STATUS_ACTIONS: Record<string, { order_status?: string; payment_status?: string; invoice_status?: string; agreement_status?: string; fulfillment_status?: string; next_action?: string | null }> = {
   send_invoice: { invoice_status: "sent", order_status: "invoice_sent", next_action: "Follow up on payment" },
@@ -23,6 +25,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const user = await getSalesUser(req);
   if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id } = await params;
+  const denied = await assertCanAccess(user, "order", id);
+  if (denied) return denied;
   const body = await req.json();
   let { action } = body as { action: string };
 
@@ -57,6 +61,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     }
   }
   const statusUpdate = STATUS_ACTIONS[action];
+  const paymentBefore = MANUAL_PAYMENT_ACTIONS.has(action) ? await readPaymentState(id) : null;
 
   const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (statusUpdate.order_status) updates.order_status = statusUpdate.order_status;
@@ -99,6 +104,20 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     .single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+  if (MANUAL_PAYMENT_ACTIONS.has(action)) {
+    const row = data as Record<string, unknown>;
+    await auditManualPayment({
+      actorId: user.id,
+      actorRole: user.role,
+      orderId: id,
+      action,
+      before: paymentBefore,
+      after: { payment_status: row.payment_status, order_status: row.order_status, deposit_paid: row.deposit_paid ?? null },
+      paymentMethod: body.payment_method,
+      paymentReference: body.payment_reference,
+    });
+  }
 
   const description = action.replace(/_/g, " ").replace(/^mark /, "Marked ").replace(/^send /, "Sent ");
   await supabaseAdmin.from("order_activity_log").insert({

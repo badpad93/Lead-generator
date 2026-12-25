@@ -7,6 +7,7 @@ import {
 } from "@/lib/pricing/lineItems";
 import { refreshAgreementForOrder } from "@/lib/agreements/refresh";
 import { resyncOrderTotals } from "@/lib/pricing/orderSync";
+import { assertCanAccess } from "@/lib/sales/assertCanAccess";
 
 /**
  * POST /api/sales/orders/[id]/items — add a line item.
@@ -21,6 +22,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const user = await getSalesUser(req);
   if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id } = await params;
+  const denied = await assertCanAccess(user, "order", id);
+  if (denied) return denied;
   const body = await req.json();
 
   const qty = Number(body.quantity) || 1;

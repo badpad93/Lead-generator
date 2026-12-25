@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getSalesUser, isElevatedRole } from "@/lib/salesAuth";
+import { signNestedDocumentField } from "@/lib/storage/privateDocuments";
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await getSalesUser(req);
@@ -45,7 +46,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       .filter(Boolean);
   }
 
-  return NextResponse.json({ ...data, all_steps: allSteps || [], email_logs: emailLogs || [], completion_docs: completionDocs });
+  // SEC-15: candidate documents are private — sign on read.
+  const [signed] = await signNestedDocumentField([data], "candidate_documents", "file_url");
+  return NextResponse.json({ ...signed, all_steps: allSteps || [], email_logs: emailLogs || [], completion_docs: completionDocs });
 }
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {

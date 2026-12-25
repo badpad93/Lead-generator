@@ -411,7 +411,7 @@ export default function LeadsPage() {
   }
 
   async function handleDedup() {
-    if (!confirm("Remove all duplicate leads? This keeps the oldest lead for each business name and deletes the rest.")) return;
+    if (!confirm("Merge duplicate leads? For each business name this keeps the best lead and merges the others into it (their emails, orders and history move to the kept lead; a snapshot of each merged lead is saved).")) return;
     setDeduping(true);
     const res = await fetch("/api/admin/dedup-leads", {
       method: "POST",

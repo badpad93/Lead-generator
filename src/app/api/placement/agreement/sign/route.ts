@@ -1,5 +1,5 @@
+import { createResend } from "@/lib/monitoring/resend";
 import { NextRequest, NextResponse } from "next/server";
-import { Resend } from "resend";
 import { getPlacementPartner, forbidden } from "@/lib/marketplaceAuth";
 import { signAsProvider, getOrStartAgreement } from "@/lib/placementAgreements";
 
@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
 
     // Fire-and-forget admin notification.
     try {
-      const resend = new Resend(process.env.RESEND_API_KEY);
+      const resend = createResend(process.env.RESEND_API_KEY);
       const adminInbox = process.env.PPA_ADMIN_INBOX || process.env.COFFEE_ADMIN_EMAIL || "james@apexaivending.com";
       const from = process.env.FROM_EMAIL || "receipts@bytebitevending.com";
       await resend.emails.send({

@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireCron } from "@/lib/cronAuth";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { sendLocationAgreementEmail, sendListingExpiredEmail } from "@/lib/locationAgreementEmail";
+import { withMonitoring } from "@/lib/monitoring";
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://vendingconnector.com";
-const CRON_SECRET = process.env.CRON_SECRET;
 
-export async function GET(req: NextRequest) {
-  if (CRON_SECRET && req.headers.get("authorization") !== `Bearer ${CRON_SECRET}`) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+async function monitoredGET(req: NextRequest) {
+  const denied = requireCron(req);
+  if (denied) return denied;
 
   const now = new Date();
   let reminded = 0;
@@ -113,3 +113,6 @@ export async function GET(req: NextRequest) {
 
   return NextResponse.json({ ok: true, reminded, expired });
 }
+
+// OPS-01: report thrown errors and 5xx responses.
+export const GET = withMonitoring("cron:verification-reminders", monitoredGET);

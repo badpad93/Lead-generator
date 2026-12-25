@@ -4,19 +4,29 @@ import {
   createDocumentFromTemplate,
   downloadSignedPdf,
   sendDocument,
-  verifyWebhookSignature,
+  checkWebhookSignature,
 } from "@/lib/pandadoc";
 import { checkStepGating } from "@/lib/stepGating";
+import { withMonitoring } from "@/lib/monitoring";
 
-export async function POST(req: NextRequest) {
+async function monitoredPOST(req: NextRequest) {
   const rawBody = await req.text();
+  // SEC-13: fail closed. PandaDoc sends the HMAC in the `signature` query
+  // parameter; the legacy header is still read for compatibility.
   const signature =
-    req.headers.get("x-pandadoc-signature") || "";
+    req.nextUrl.searchParams.get("signature") ||
+    req.headers.get("x-pandadoc-signature") ||
+    "";
 
-  if (
-    process.env.PANDADOC_WEBHOOK_SECRET &&
-    !verifyWebhookSignature(rawBody, signature)
-  ) {
+  const verdict = checkWebhookSignature(rawBody, signature);
+  if (verdict === "misconfigured") {
+    console.error("[esign-webhook] PANDADOC_WEBHOOK_SECRET is not configured; refusing to process webhook");
+    return NextResponse.json(
+      { error: "Webhook verification is not configured" },
+      { status: 500 }
+    );
+  }
+  if (verdict !== "valid") {
     return NextResponse.json(
       { error: "Invalid signature" },
       { status: 401 }
@@ -142,12 +152,8 @@ export async function POST(req: NextRequest) {
 
         if (pipelineItem?.account_id) {
           let fileUrl = `esign://${esignDoc.id}`;
-          if (updates.signed_pdf_url) {
-            const { data: urlData } = supabaseAdmin.storage
-              .from("sales-documents")
-              .getPublicUrl(updates.signed_pdf_url as string);
-            if (urlData?.publicUrl) fileUrl = urlData.publicUrl;
-          }
+          // SEC-15: private bucket — persist the storage path; readers sign it.
+          if (updates.signed_pdf_url) fileUrl = updates.signed_pdf_url as string;
 
           await supabaseAdmin.from("sales_documents").insert({
             account_id: pipelineItem.account_id,
@@ -381,3 +387,6 @@ async function handleProposalPaymentCompletion(
     }
   }
 }
+
+// OPS-01: report thrown errors and 5xx responses.
+export const POST = withMonitoring("webhook:esign", monitoredPOST);

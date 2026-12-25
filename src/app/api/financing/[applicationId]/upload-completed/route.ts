@@ -1,3 +1,4 @@
+import { createResend } from "@/lib/monitoring/resend";
 import { NextRequest, NextResponse } from "next/server";
 import { Resend } from "resend";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
@@ -12,7 +13,7 @@ function getResend() {
   if (!_resend) {
     const key = process.env.RESEND_API_KEY;
     if (!key) throw new Error("RESEND_API_KEY not configured");
-    _resend = new Resend(key);
+    _resend = createResend(key);
   }
   return _resend;
 }

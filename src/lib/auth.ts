@@ -1,5 +1,6 @@
 import type { Profile } from "./types";
 import { createBrowserClient } from "./supabase";
+import { safeRedirectPath } from "./safeRedirect";
 
 const SIGNUP_ROLE_KEY = "vc_signup_role";
 const REDIRECT_KEY = "vc_redirect_after_login";
@@ -9,14 +10,16 @@ const INVITE_TOKEN_KEY = "vc_storefront_invite_token";
 
 /** Store where to redirect after login completes */
 export function storeRedirectAfterLogin(path: string): void {
-  localStorage.setItem(REDIRECT_KEY, path);
+  // SEC-08: never persist an off-site / script URL as a redirect target.
+  localStorage.setItem(REDIRECT_KEY, safeRedirectPath(path));
 }
 
 /** Retrieve and clear the stored redirect path */
 export function consumeRedirectAfterLogin(): string | null {
   const path = localStorage.getItem(REDIRECT_KEY);
   if (path) localStorage.removeItem(REDIRECT_KEY);
-  return path;
+  // SEC-08: re-validate on read (localStorage is attacker-influenced).
+  return path ? safeRedirectPath(path) : null;
 }
 
 /** Store the role selected during signup (before OAuth redirect) — uses BOTH localStorage and cookie for resilience */

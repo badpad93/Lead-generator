@@ -1470,7 +1470,7 @@
   },
   "src/app/api/operators/route.ts": {
     "complexity": {
-      "count": 3
+      "count": 2
     }
   },
   "src/app/api/payroll/[token]/route.ts": {
@@ -1999,7 +1999,7 @@
       "count": 2
     },
     "max-depth": {
-      "count": 5
+      "count": 4
     }
   },
   "src/app/api/webhooks/paypal/route.ts": {
@@ -3432,9 +3432,6 @@
     },
     "max-depth": {
       "count": 1
-    },
-    "max-lines": {
-      "count": 1
     }
   },
   "src/app/sales/team/[id]/page.tsx": {
@@ -3621,11 +3618,6 @@
     },
     "no-nested-ternary": {
       "count": 6
-    }
-  },
-  "src/lib/adminAuth.ts": {
-    "complexity": {
-      "count": 1
     }
   },
   "src/lib/agreementEmail.ts": {
@@ -3900,9 +3892,6 @@
     }
   },
   "src/lib/marketplaceEmail.ts": {
-    "complexity": {
-      "count": 1
-    },
     "no-nested-ternary": {
       "count": 1
     }

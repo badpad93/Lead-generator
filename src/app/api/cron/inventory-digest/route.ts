@@ -1,6 +1,8 @@
+import { createResend } from "@/lib/monitoring/resend";
 import { NextRequest, NextResponse } from "next/server";
-import { Resend } from "resend";
+import { requireCron } from "@/lib/cronAuth";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { withMonitoring } from "@/lib/monitoring";
 
 /**
  * GET /api/cron/inventory-digest
@@ -23,16 +25,15 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
 const FROM_EMAIL = process.env.FROM_EMAIL || "receipts@bytebitevending.com";
 
-export async function GET(req: NextRequest) {
-  if (!isAuthorizedCron(req)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+async function monitoredGET(req: NextRequest) {
+  const denied = requireCron(req);
+  if (denied) return denied;
 
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) {
     return NextResponse.json({ error: "RESEND_API_KEY missing" }, { status: 500 });
   }
-  const resend = new Resend(apiKey);
+  const resend = createResend(apiKey);
 
   const { data: warehouses } = await supabaseAdmin
     .from("warehouses")
@@ -257,11 +258,5 @@ function escape(s: string): string {
   );
 }
 
-function isAuthorizedCron(req: NextRequest): boolean {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) return true; // no gate configured → dev
-  const provided =
-    req.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim() ??
-    req.nextUrl.searchParams.get("secret");
-  return provided === secret;
-}
+// OPS-01: report thrown errors and 5xx responses.
+export const GET = withMonitoring("cron:inventory-digest", monitoredGET);

@@ -1,12 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
-import { getSalesUser, isElevatedRole } from "@/lib/salesAuth";
+import { getSalesUser, isElevatedRole, type SalesUser } from "@/lib/salesAuth";
+import { writeAuditLog } from "@/lib/paymentLedger";
+import { splitOrderPatch } from "@/lib/orders/orderPatchPolicy";
 import { assessOrderDeletable, deleteBlockMessage } from "@/lib/orders/deleteGuard";
+import { assertCanAccess } from "@/lib/sales/assertCanAccess";
+import { archiveAndDelete } from "@/lib/archiveDelete";
+import { signDocumentField } from "@/lib/storage/privateDocuments";
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await getSalesUser(req);
   if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id } = await params;
+  const denied = await assertCanAccess(user, "order", id);
+  if (denied) return denied;
 
   // First attempt: full select with profile joins (works if FKs are wired).
   // Falls back gracefully when PostgREST can't resolve relationships.
@@ -86,26 +93,82 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     documents = (docFull.data as Array<Record<string, unknown>>) || [];
   }
 
+  // SEC-15: stored document refs → short-lived signed URLs.
+  documents = await signDocumentField(documents, "file_url");
+
   return NextResponse.json({ ...data, activities, documents });
+}
+
+/**
+ * TXN-01: money fields are not client-writable. A non-admin request that
+ * carries any of them is rejected; an admin may override only with an
+ * explicit override_reason, and every override writes an audit_logs row
+ * (before/after) plus an order activity entry.
+ */
+async function auditFinancialOverride(args: {
+  orderId: string;
+  actorId: string;
+  reason: string;
+  before: Record<string, unknown> | null;
+  money: Record<string, unknown>;
+}) {
+  const { orderId, actorId, reason, before, money } = args;
+  const beforeSubset: Record<string, unknown> = {};
+  for (const k of Object.keys(money)) beforeSubset[k] = before ? before[k] ?? null : null;
+  await writeAuditLog({
+    actorId,
+    action: "sales_order_financial_override",
+    entityType: "sales_order",
+    entityId: orderId,
+    reason,
+    before: beforeSubset,
+    after: money,
+  });
+  await supabaseAdmin.from("order_activity_log").insert({
+    order_id: orderId,
+    user_id: actorId,
+    activity_type: "financial_override",
+    description: `Admin financial override (${Object.keys(money).join(", ")}): ${reason}`,
+  });
+}
+
+function rejectMoneyFields(user: SalesUser, money: Record<string, unknown>, reason: string): NextResponse | null {
+  const fields = Object.keys(money);
+  if (fields.length === 0) return null;
+  if (user.role !== "admin") {
+    return NextResponse.json(
+      { error: "Payment, invoice and amount fields change only from recorded payments or an admin override", fields },
+      { status: 403 },
+    );
+  }
+  if (!reason) {
+    return NextResponse.json({ error: "override_reason is required for an admin financial override", fields }, { status: 400 });
+  }
+  return null;
 }
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await getSalesUser(req);
   if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id } = await params;
-  const body = await req.json();
+  const accessDenied = await assertCanAccess(user, "order", id);
+  if (accessDenied) return accessDenied;
+  const body = ((await req.json().catch(() => ({}))) || {}) as Record<string, unknown>;
 
-  const allowed = [
-    "status", "order_status", "order_type", "notes", "recipient_email",
-    "total_value", "deposit_amount", "deposit_paid", "remaining_balance",
-    "payment_status", "invoice_status", "agreement_status", "fulfillment_status",
-    "next_required_action", "assigned_rep_id",
-  ];
-  const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };
-  for (const key of allowed) {
-    if (key in body) updates[key] = body[key];
+  const { general, money } = splitOrderPatch(body);
+  const reason = typeof body.override_reason === "string" ? body.override_reason.trim() : "";
+  const denied = rejectMoneyFields(user, money, reason);
+  if (denied) return denied;
+
+  const isOverride = Object.keys(money).length > 0;
+  let before: Record<string, unknown> | null = null;
+  if (isOverride) {
+    const { data: current } = await supabaseAdmin.from("sales_orders").select("*").eq("id", id).maybeSingle();
+    if (!current) return NextResponse.json({ error: "Order not found" }, { status: 404 });
+    before = current as Record<string, unknown>;
   }
 
+  const updates: Record<string, unknown> = { ...general, ...money, updated_at: new Date().toISOString() };
   const { data, error } = await supabaseAdmin
     .from("sales_orders")
     .update(updates)
@@ -114,6 +177,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     .single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+  if (isOverride) await auditFinancialOverride({ orderId: id, actorId: user.id, reason, before, money });
 
   // Log status change if order_status was updated
   if (body.order_status || body.payment_status || body.fulfillment_status) {
@@ -133,6 +198,8 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   const user = await getSalesUser(req);
   if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id } = await params;
+  const denied = await assertCanAccess(user, "order", id);
+  if (denied) return denied;
 
   if (!isElevatedRole(user.role)) {
     return NextResponse.json({ error: "Only admins can delete orders" }, { status: 403 });
@@ -177,8 +244,9 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     );
   }
 
-  await supabaseAdmin.from("sales_documents").delete().eq("order_id", id);
-  const { error } = await supabaseAdmin.from("sales_orders").delete().eq("id", id);
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json({ ok: true });
+  // TXN-03: archive the order with everything its delete removes (items,
+  // locations, documents, ...) and delete it in one transaction.
+  const result = await archiveAndDelete("sales_orders", id, user.id, "Draft order deleted from the sales CRM");
+  if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
+  return NextResponse.json({ ok: true, archive_id: result.archiveId });
 }

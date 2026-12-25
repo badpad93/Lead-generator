@@ -1,23 +1,26 @@
+import { createResend } from "@/lib/monitoring/resend";
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getSalesUser } from "@/lib/salesAuth";
-import { Resend } from "resend";
 import { createInvoice, sendInvoiceEmail } from "@/lib/quickbooks";
 import { upsertInvoice } from "@/lib/paymentLedger";
 
 import { APEX_ADMIN_NOTIFY } from "@/lib/adminNotifyRecipients";
+import { assertCanAccess } from "@/lib/sales/assertCanAccess";
 
 const FROM_EMAIL = process.env.FROM_EMAIL || "receipts@bytebitevending.com";
 const ALWAYS_CC = [...APEX_ADMIN_NOTIFY];
 
 function getResend() {
-  return new Resend(process.env.RESEND_API_KEY);
+  return createResend(process.env.RESEND_API_KEY);
 }
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await getSalesUser(req);
   if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id: orderId } = await params;
+  const denied = await assertCanAccess(user, "order", orderId);
+  if (denied) return denied;
 
   const { data: order, error: orderErr } = await supabaseAdmin
     .from("sales_orders")
@@ -79,17 +82,17 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   let fileUrl = "";
 
   try {
+    // SEC-15: order/quote documents go to the PRIVATE sales-documents
+    // bucket (was the public "documents" bucket). The path is persisted and
+    // signed on read; nothing is emailed from here.
     const { error: uploadErr } = await supabaseAdmin.storage
-      .from("documents")
+      .from("sales-documents")
       .upload(filePath, new Blob([docHtml], { type: "text/html" }), {
         contentType: "text/html",
         upsert: true,
       });
 
-    if (!uploadErr) {
-      const { data: urlData } = supabaseAdmin.storage.from("documents").getPublicUrl(filePath);
-      fileUrl = urlData.publicUrl;
-    }
+    if (!uploadErr) fileUrl = filePath;
   } catch {
     // Storage upload is non-critical
   }

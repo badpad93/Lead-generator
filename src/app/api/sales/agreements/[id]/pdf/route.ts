@@ -3,6 +3,8 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getSalesUser } from "@/lib/salesAuth";
 import { generatePurchaseAgreementPdf } from "@/lib/generateAgreementPdf";
 import { generateLocationPlacementPdf } from "@/lib/generateLocationPlacementPdf";
+import { assertCanAccess } from "@/lib/sales/assertCanAccess";
+import { signStoredDocument } from "@/lib/storage/privateDocuments";
 
 /* ------------------------------------------------------------------ */
 /*  GET — Generate and return the purchase agreement as PDF           */
@@ -14,6 +16,8 @@ export async function GET(
   const user = await getSalesUser(req);
   if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id } = await params;
+  const denied = await assertCanAccess(user, "agreement", id);
+  if (denied) return denied;
 
   const { data: ag, error } = await supabaseAdmin
     .from("purchase_agreements")
@@ -31,7 +35,10 @@ export async function GET(
   // agreement language can never change what an already-signed customer
   // downloads. Drafts/sent (no signed_pdf_url yet) still render live.
   if (typeof ag.signed_pdf_url === "string" && ag.signed_pdf_url) {
-    return NextResponse.redirect(ag.signed_pdf_url);
+    // SEC-15: private bucket — redirect to a short-lived signed URL.
+    const url = await signStoredDocument(ag.signed_pdf_url);
+    if (!url) return NextResponse.json({ error: "Signed copy unavailable" }, { status: 502 });
+    return NextResponse.redirect(url);
   }
 
   // Fetch signatures and initials

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { archiveAndDelete } from "@/lib/archiveDelete";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getUserIdFromRequest } from "@/lib/apiAuth";
 import { getAdminUserId } from "@/lib/adminAuth";
@@ -292,14 +293,9 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: "entry_id required" }, { status: 400 });
   }
 
-  const { error } = await supabaseAdmin
-    .from("time_entries")
-    .delete()
-    .eq("id", entry_id);
+  // TXN-03: payroll record archived before it is deleted.
+  const result = await archiveAndDelete("time_entries", String(entry_id), userId, "Time entry deleted by admin");
+  if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
 
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
-
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, archive_id: result.archiveId });
 }

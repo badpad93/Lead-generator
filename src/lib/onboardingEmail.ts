@@ -1,4 +1,4 @@
-import { Resend } from "resend";
+import { createResend } from "@/lib/monitoring/resend";
 import { supabaseAdmin } from "./supabaseAdmin";
 
 const FROM_EMAIL = process.env.FROM_EMAIL || "receipts@bytebitevending.com";
@@ -6,7 +6,7 @@ const ADMIN_EMAIL = process.env.ADMIN_NOTIFICATION_EMAIL || "";
 const SIGNED_URL_EXPIRY = 60 * 60 * 24; // 24 hours in seconds
 
 function getResend() {
-  return new Resend(process.env.RESEND_API_KEY);
+  return createResend(process.env.RESEND_API_KEY);
 }
 
 interface SignedFile {

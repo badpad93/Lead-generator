@@ -1,3 +1,4 @@
+import { createResend } from "@/lib/monitoring/resend";
 /**
  * Storefront transactional emails.
  *
@@ -38,7 +39,7 @@ const SUPPORT_REPLY_TO = process.env.SUPPORT_EMAIL || process.env.REPLY_TO_EMAIL
 function getResend(): Resend | null {
   const key = process.env.RESEND_API_KEY;
   if (!key) return null;
-  return new Resend(key);
+  return createResend(key);
 }
 
 /**

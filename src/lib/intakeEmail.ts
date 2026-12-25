@@ -1,10 +1,10 @@
-import { Resend } from "resend";
+import { createResend } from "@/lib/monitoring/resend";
 
 const FROM_EMAIL = process.env.FROM_EMAIL || "sales@bytebitevending.com";
 const ADMIN_EMAIL = process.env.ADMIN_NOTIFICATION_EMAIL || "admin@bytebitevending.com";
 
 function getResend() {
-  return new Resend(process.env.RESEND_API_KEY);
+  return createResend(process.env.RESEND_API_KEY);
 }
 
 interface IntakeConfirmationParams {

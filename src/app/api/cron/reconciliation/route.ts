@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isCronAuthorized } from "@/lib/cronAuth";
 import { runReconciliation } from "@/lib/paymentReconciliation";
 import { writeAuditLog } from "@/lib/paymentLedger";
+import { withMonitoring } from "@/lib/monitoring";
 
 /**
  * Daily Vercel Cron entry point. Wired at 22:00 UTC (5pm ET) in vercel.json.
@@ -12,13 +14,6 @@ import { writeAuditLog } from "@/lib/paymentLedger";
  *   - Otherwise falls back to admin auth (the /admin/financial/reconciliation
  *     page calls this endpoint with an admin's session token).
  */
-
-function isCronAuthorized(req: NextRequest): boolean {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) return false;
-  const auth = req.headers.get("authorization") || "";
-  return auth === `Bearer ${secret}`;
-}
 
 async function isAdminAuthorized(req: NextRequest): Promise<boolean> {
   const { getAdminUserId } = await import("@/lib/adminAuth");
@@ -46,6 +41,10 @@ async function handle(req: NextRequest): Promise<NextResponse> {
 }
 
 // Vercel Cron dispatches GET requests
-export async function GET(req: NextRequest) { return handle(req); }
+async function monitoredGET(req: NextRequest) { return handle(req); }
 // UI "Run now" button uses POST
-export async function POST(req: NextRequest) { return handle(req); }
+async function monitoredPOST(req: NextRequest) { return handle(req); }
+
+// OPS-01: report thrown errors and 5xx responses.
+export const GET = withMonitoring("cron:reconciliation", monitoredGET);
+export const POST = withMonitoring("cron:reconciliation", monitoredPOST);

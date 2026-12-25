@@ -1,10 +1,10 @@
-import { Resend } from "resend";
+import { createResend } from "@/lib/monitoring/resend";
 import { supabaseAdmin } from "./supabaseAdmin";
 
 const FROM_EMAIL = process.env.FROM_EMAIL || "onboarding@bytebitevending.com";
 
 function getResend() {
-  return new Resend(process.env.RESEND_API_KEY);
+  return createResend(process.env.RESEND_API_KEY);
 }
 
 interface SendDocsParams {

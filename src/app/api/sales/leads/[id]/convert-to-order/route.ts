@@ -8,6 +8,7 @@ import {
   TIER_PRICES,
   TEN_TEN_TEN_PRICE,
 } from "@/lib/pricing/locationPricing";
+import { assertCanAccess } from "@/lib/sales/assertCanAccess";
 
 /**
  * POST /api/sales/leads/[id]/convert-to-order
@@ -56,6 +57,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const user = await getSalesUser(req);
   if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id: leadId } = await params;
+  const denied = await assertCanAccess(user, "lead", leadId);
+  if (denied) return denied;
   const body = await req.json().catch(() => ({}));
 
   const isTenTenTen = !!body.is_ten_ten_ten;

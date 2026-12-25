@@ -17,11 +17,22 @@ vi.mock("@/lib/quickbooks", () => ({
 }));
 const inserted: Array<Record<string, unknown>> = [];
 const deleted: string[] = [];
+// Phase 0A SEC-04: the callback now needs a valid state cookie + admin session.
+vi.mock("@/lib/apiAuth", () => ({ getUserIdFromRequest: async () => "admin-user-1" }));
 vi.mock("@/lib/supabaseAdmin", () => ({
   supabaseAdmin: {
+    auth: { admin: { getUserById: async () => ({ data: { user: { email: "someone@example.com" } } }) } },
     from: (table: string) => ({
+      // profiles lookup (admin role) / existing connection list (none)
+      select: () => ({
+        eq: () => ({ maybeSingle: async () => ({ data: { role: "admin" }, error: null }) }),
+        then: (resolve: (v: unknown) => void) => resolve({ data: [], error: null }),
+      }),
       delete: () => ({ neq: async () => { deleted.push(table); return { error: null }; } }),
-      insert: async (row: Record<string, unknown>) => { inserted.push({ table, ...row }); return { error: null }; },
+      insert: (row: Record<string, unknown>) => {
+        inserted.push({ table, ...row });
+        return { select: () => ({ single: async () => ({ data: { id: "NEW" }, error: null }) }) };
+      },
     }),
   },
 }));
@@ -30,11 +41,16 @@ const fetchMock = vi.fn<(input: string, init?: RequestInit) => Promise<FakeRespo
 vi.stubGlobal("fetch", fetchMock);
 
 import { GET } from "./oauth/callback/route";
+import { mintQbOAuthState, QB_OAUTH_COOKIE } from "@/lib/quickbooksOAuthCookie";
+
+process.env.QB_CLIENT_SECRET = process.env.QB_CLIENT_SECRET || "qb-client-secret-synthetic";
 
 function callback(params: Record<string, string>) {
+  const minted = mintQbOAuthState("admin-user-1", false)!;
   const url = new URL("https://vendingconnector.com/api/quickbooks/oauth/callback");
+  url.searchParams.set("state", minted.state);
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
-  return GET(new NextRequest(url));
+  return GET(new NextRequest(url, { headers: { cookie: `${QB_OAUTH_COOKIE}=${minted.cookieValue}` } }));
 }
 
 beforeEach(() => {
@@ -57,7 +73,8 @@ describe("QuickBooks OAuth callback realm validation", () => {
     expect(url).toBe(`${BASE}/v3/company/9130357857777777/companyinfo/9130357857777777`);
     expect(new URL(url).origin).toBe(BASE);
     expect((init?.headers as Record<string, string>).Authorization).toBe("Bearer AT");
-    expect(deleted).toEqual(["quickbooks_connection"]);
+    // No existing connection, so nothing is deleted (never delete-before-insert).
+    expect(deleted).toEqual([]);
     expect(inserted).toEqual([{ table: "quickbooks_connection", realm_id: "9130357857777777", access_token: "AT", refresh_token: "RT", token_expires_at: expect.any(String), company_name: "Acme Vending" }]);
   });
 

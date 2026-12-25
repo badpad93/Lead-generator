@@ -296,13 +296,12 @@ export async function handleAgreementPaymentCompleted(params: {
       .from("sales-documents")
       .upload(pdfPath, Buffer.from(pdfBytes), { contentType: "application/pdf", upsert: true });
 
-    const { data: urlData } = supabaseAdmin.storage.from("sales-documents").getPublicUrl(pdfPath);
-
+    // SEC-15: private bucket — persist the path; readers sign it.
     await supabaseAdmin
       .from("agreement_tokens")
       .update({
         full_details_sent_at: new Date().toISOString(),
-        full_details_pdf_url: urlData.publicUrl,
+        full_details_pdf_url: pdfPath,
       })
       .eq("id", agreementTokenId);
 
@@ -622,6 +621,7 @@ export async function handleMarketplacePurchaseCompleted(params: {
   // Fetch seller payout info for admin notification
   let sellerProfile: {
     full_name: string | null;
+    company_name: string | null;
     payout_method: string | null;
     payout_email: string | null;
     payout_bank_name: string | null;
@@ -633,7 +633,7 @@ export async function handleMarketplacePurchaseCompleted(params: {
   if (sellerId) {
     const { data } = await supabaseAdmin
       .from("profiles")
-      .select("full_name, payout_method, payout_email, payout_bank_name, payout_routing_number, payout_account_number, payout_notes")
+      .select("full_name, company_name, payout_method, payout_email, payout_bank_name, payout_routing_number, payout_account_number, payout_notes")
       .eq("id", sellerId)
       .single();
     sellerProfile = data;
@@ -673,21 +673,21 @@ export async function handleMarketplacePurchaseCompleted(params: {
     try {
       const { sendMarketplacePayoutNotification } = await import("@/lib/marketplaceEmail");
       const saleAmount = Number(listing.price);
+      const { maskedPayoutIdentifier } = await import("@/lib/payouts/maskPayout");
       await sendMarketplacePayoutNotification({
+        purchaseId: purchase.id,
         listingTitle: listing.title,
         saleAmount,
         platformFee: saleAmount * 0.15,
         sellerPayout: saleAmount * 0.85,
-        sellerName: sellerProfile?.full_name || "Unknown Seller",
-        sellerEmail: sellerUser?.user?.email || "",
-        buyerEmail: buyerEmail || "",
-        payoutMethod: sellerProfile?.payout_method || null,
-        payoutEmail: sellerProfile?.payout_email || null,
-        payoutBankName: sellerProfile?.payout_bank_name || null,
-        payoutRoutingNumber: sellerProfile?.payout_routing_number || null,
-        payoutAccountNumber: sellerProfile?.payout_account_number || null,
-        payoutNotes: sellerProfile?.payout_notes || null,
-        purchaseId: purchase.id,
+        recipientBusinessName: sellerProfile?.company_name || sellerProfile?.full_name || "Unknown seller",
+        maskedAccount: maskedPayoutIdentifier({
+          method: sellerProfile?.payout_method,
+          bankName: sellerProfile?.payout_bank_name,
+          accountNumber: sellerProfile?.payout_account_number,
+          payoutEmail: sellerProfile?.payout_email,
+        }),
+        payoutStatus: "Pending (not yet paid)",
       });
     } catch (e) {
       console.error("[payment-handler] Failed to send admin payout notification:", e);

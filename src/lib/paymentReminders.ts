@@ -1,3 +1,4 @@
+import { createResend } from "@/lib/monitoring/resend";
 /**
  * Payment reminder engine — walks open + partially_paid + overdue invoices
  * and figures out the next reminder stage to send. Idempotent per invoice per
@@ -17,7 +18,6 @@
  * overdue_7 if it was inserted late).
  */
 
-import { Resend } from "resend";
 import { supabaseAdmin } from "./supabaseAdmin";
 import { writeAuditLog } from "./paymentLedger";
 
@@ -159,7 +159,7 @@ export async function runPaymentReminders(): Promise<ReminderRun> {
     summary.errors.push("RESEND_API_KEY not configured");
     return summary;
   }
-  const resend = new Resend(resendKey);
+  const resend = createResend(resendKey);
   const now = new Date();
 
   const { data: invoices } = await supabaseAdmin

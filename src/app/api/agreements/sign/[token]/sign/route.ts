@@ -1,6 +1,6 @@
+import { createResend } from "@/lib/monitoring/resend";
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
-import { Resend } from "resend";
 import { handleFullySignedAgreement } from "@/lib/generateAgreementPdf";
 
 import { getRequiredInitialKeys } from "@/lib/agreementInitials";
@@ -11,7 +11,7 @@ const FROM_EMAIL = process.env.FROM_EMAIL || "receipts@bytebitevending.com";
 const ALWAYS_CC = [...APEX_ADMIN_NOTIFY];
 
 function getResend() {
-  return new Resend(process.env.RESEND_API_KEY);
+  return createResend(process.env.RESEND_API_KEY);
 }
 
 /* ------------------------------------------------------------------ */

@@ -1,5 +1,5 @@
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
-import { isAdminByEmail } from "@/lib/adminAuth";
+import { isConfirmedAllowlistedAdmin } from "@/lib/adminAuth";
 
 /**
  * Verified administrator status for a signed-in user id, from
@@ -16,7 +16,7 @@ async function authRecordIsAdmin(userId: string): Promise<boolean> {
   const { data } = await supabaseAdmin.auth.admin.getUserById(userId);
   const user = data?.user;
   if (!user) return false;
-  if (user.email && (await isAdminByEmail(user.email))) return true;
+  if (isConfirmedAllowlistedAdmin(user)) return true;
   return (user.app_metadata as Record<string, unknown> | undefined)?.role === "admin";
 }
 

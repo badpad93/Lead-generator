@@ -1,3 +1,4 @@
+import { createResend } from "@/lib/monitoring/resend";
 /**
  * Send the QuickBooks invoice for an existing sales_order at the
  * moment its purchase agreement is marked signed.
@@ -28,7 +29,6 @@
  */
 
 import { supabaseAdmin } from "./supabaseAdmin";
-import { Resend } from "resend";
 import { buildOrderItemsFromAgreement } from "@/lib/agreements/toOrder";
 import { upsertInvoice } from "./paymentLedger";
 import { invoiceAlreadyExists } from "./invoiceIdempotency";
@@ -38,7 +38,7 @@ export { invoiceAlreadyExists };
 const FROM_EMAIL = process.env.FROM_EMAIL || "receipts@bytebitevending.com";
 
 function getResend() {
-  return new Resend(process.env.RESEND_API_KEY);
+  return createResend(process.env.RESEND_API_KEY);
 }
 
 interface AgreementLineItem {

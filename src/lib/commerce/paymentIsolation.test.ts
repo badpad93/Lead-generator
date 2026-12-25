@@ -46,17 +46,34 @@ export const EXISTING_PAYMENT_FILES = [
 ];
 /** Files changed on purpose after the baseline: git blob id of the reviewed content. */
 export const HARDENED_AFTER_BASELINE: Record<string, string> = {
-  "src/app/api/quickbooks/oauth/callback/route.ts": "4f95ca5ba7a475ac0038553bd8f4cf7607841604",
+  // Phase 0A SEC-12 + SEC-15 (reviewed): record-ownership check before any
+  // work, and the order/quote HTML stored in the private sales-documents
+  // bucket (path persisted, signed on read). Invoice creation and payment
+  // ledger calls are unchanged. OPS-01: Resend client built with the
+  // monitored createResend() factory (alerts on failed sends; same behaviour).
+  "src/app/api/sales/orders/[id]/send/route.ts": "9758a32d6b225f59d349f9b7d5b2c9530fbf343a",
+  // Phase 0A SEC-04: state bound to the admin session (httpOnly cookie),
+  // admin session required on callback, no silent company replacement.
+  "src/app/api/quickbooks/oauth/callback/route.ts": "83d7f21262714ace0fc29733a0767a76f581beec",
+  "src/app/api/quickbooks/oauth/route.ts": "3b39ea5c0f2c4af2acd1a746d2bac1ec840a5a2a",
   // New post-baseline payment route: direct smart-cooler checkout (QuickBooks invoice).
   "src/app/api/smart-coolers/machines/[id]/checkout/route.ts": "ab486c81c0b76d3464ae229ca99864c4a48a85c1",
   // New post-baseline payment lib: location-services weekly billing (QuickBooks invoices).
   "src/lib/locationServicesBilling.ts": "4eaa3ce230f14130056f259e9157b5bb9d46a498",
+  // Phase 0A SEC-13: QuickBooks webhook HMAC compared in constant time
+  // (safeEqual from @/lib/safeCompare); no other change to the module.
+  "src/lib/quickbooks.ts": "ea0a46bfdae207e209bf99bbee24f7b661384cf5",
+  // Phase 0A TXN-02: smart-cooler purchases marked paid from the verified
+  // QuickBooks payment webhook (settled invoice only, conditional write).
+  "src/app/api/webhooks/quickbooks/route.ts": "416e9952ebf5b4f32ebef12e43bf2a4e6bf53e48",
   // Stripe removal — customer payment routes collapsed to QuickBooks-only
   // (Stripe branches and the stripe dependency removed). Pinned to the
   // reviewed post-removal content so any further drift still fails here.
   "src/app/api/coffee/checkout/route.ts": "3a759a1d81901759ee13db70c70379aa79f21b39",
   "src/app/api/coffee/guest-checkout/route.ts": "b36053061341225a189b9b74fa2211164f17508d",
-  "src/app/api/machine-listings/[id]/checkout/route.ts": "10da4ce5b7193240e4f0bd1f97a2e778dec10b95",
+  // Phase 0A OPS-01 (reviewed): Resend client now from the monitored
+  // createResend() factory; checkout logic unchanged.
+  "src/app/api/machine-listings/[id]/checkout/route.ts": "2310fd07f7bacd8c42343723baba655f0c9d6a36",
   "src/app/api/agreements/token/[token]/checkout/route.ts": "985e31c346257c908f9110a7160949d08f56771b",
   "src/app/api/checkout/route.ts": "b7e3c539257c804107e616d3dcedab837d340e61",
 };

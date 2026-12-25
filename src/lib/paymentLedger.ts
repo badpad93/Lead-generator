@@ -94,7 +94,21 @@ export async function recordPaymentEvent(args: RecordPaymentEventArgs): Promise<
     })
     .select("id, provider, event_id, event_type, signature_verified, processed_at, received_at")
     .single();
-  if (error) throw error;
+  if (error) {
+    // Unique (provider, event_id) violation: a concurrent delivery of the
+    // same event inserted the row first and owns its processing. Report it
+    // as already handled so this delivery does not process it a second time.
+    if ((error as { code?: string }).code === "23505") {
+      const { data: winner } = await supabaseAdmin
+        .from("payment_events")
+        .select("id, provider, event_id, event_type, signature_verified, processed_at, received_at")
+        .eq("provider", args.provider)
+        .eq("event_id", args.eventId)
+        .maybeSingle();
+      if (winner) return { event: winner as PaymentEventRow, alreadyProcessed: true };
+    }
+    throw error;
+  }
   return { event: created as PaymentEventRow, alreadyProcessed: false };
 }
 

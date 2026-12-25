@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "node:crypto";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { withMonitoring } from "@/lib/monitoring";
 
 /**
  * POST /api/webhooks/dwolla
@@ -51,9 +52,14 @@ function verifySignature(rawBody: string, signature: string | null): boolean {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function monitoredPOST(req: NextRequest) {
   const raw = await req.text();
   const signature = req.headers.get("x-request-signature-sha-256");
+  if (!process.env.DWOLLA_WEBHOOK_SECRET) {
+    // Fail closed as a server misconfiguration (SEC-13): nothing is processed.
+    console.error("[dwolla-webhook] DWOLLA_WEBHOOK_SECRET not configured; refusing to process webhook");
+    return NextResponse.json({ error: "Webhook verification is not configured" }, { status: 500 });
+  }
   if (!verifySignature(raw, signature)) {
     return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
   }
@@ -91,12 +97,14 @@ export async function POST(req: NextRequest) {
       patch.dwolla_error = topic;
     }
 
-    const { data: updated } = await supabaseAdmin
+    // Idempotent: a duplicate "completed" delivery matches no row (already
+    // paid), so paid_at is not re-stamped and the partner is not re-notified.
+    let query = supabaseAdmin
       .from("marketplace_payouts")
       .update(patch)
-      .eq("dwolla_transfer_id", resourceId)
-      .select("id, status")
-      .maybeSingle();
+      .eq("dwolla_transfer_id", resourceId);
+    if (topic === "customer_transfer_completed") query = query.neq("status", "paid");
+    const { data: updated } = await query.select("id, status").maybeSingle();
 
     if (updated && updated.status === "paid") {
       try {
@@ -140,3 +148,6 @@ export async function POST(req: NextRequest) {
   // Unknown topic — acknowledge so Dwolla stops retrying
   return NextResponse.json({ ok: true, ignored: topic });
 }
+
+// OPS-01: report thrown errors and 5xx responses.
+export const POST = withMonitoring("webhook:dwolla", monitoredPOST);

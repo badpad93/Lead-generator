@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getSalesUser } from "@/lib/salesAuth";
+import { assertCanAccess } from "@/lib/sales/assertCanAccess";
 
 /**
  * PATCH  /api/sales/accounts/[id]/equipment/[equipmentId]
@@ -26,6 +27,8 @@ export async function PATCH(
   const user = await getSalesUser(req);
   if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id, equipmentId } = await params;
+  const denied = await assertCanAccess(user, "account", id);
+  if (denied) return denied;
 
   const body = await req.json().catch(() => ({}));
   const patch: Record<string, unknown> = {};
@@ -66,6 +69,8 @@ export async function DELETE(
   const user = await getSalesUser(req);
   if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id, equipmentId } = await params;
+  const denied = await assertCanAccess(user, "account", id);
+  if (denied) return denied;
 
   const { error } = await supabaseAdmin
     .from("account_equipment")

@@ -1,4 +1,4 @@
-import { Resend } from "resend";
+import { createResend } from "@/lib/monitoring/resend";
 
 /**
  * Transactional emails for Location Services: the purchase confirmation and
@@ -9,7 +9,7 @@ const FROM_EMAIL = process.env.FROM_EMAIL || "receipts@bytebitevending.com";
 const ADMIN_EMAIL = process.env.LOCATION_SERVICES_ADMIN_EMAIL || process.env.COFFEE_ADMIN_EMAIL || "james@apexaivending.com";
 
 function getResend() {
-  return new Resend(process.env.RESEND_API_KEY);
+  return createResend(process.env.RESEND_API_KEY);
 }
 
 const money = (cents: number) => `$${(cents / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

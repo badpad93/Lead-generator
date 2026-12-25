@@ -1,11 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSalesUser } from "@/lib/salesAuth";
+import { signStoredDocument, VIEW_LINK_TTL_SECONDS } from "@/lib/storage/privateDocuments";
 import { sendOrderReceipt, CustomReceiptItem } from "@/lib/sendOrderReceipt";
+import { assertCanAccess } from "@/lib/sales/assertCanAccess";
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await getSalesUser(req);
   if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id } = await params;
+  const denied = await assertCanAccess(user, "order", id);
+  if (denied) return denied;
 
   const body = await req.json().catch(() => ({}));
   const paymentType = body.payment_type === "deposit" ? "deposit" : "full";
@@ -57,5 +61,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: result.error || "Failed to send receipt" }, { status: 500 });
   }
 
-  return NextResponse.json({ success: true, recipient_email: result.recipientEmail, file_url: result.fileUrl });
+  return NextResponse.json({
+    success: true,
+    recipient_email: result.recipientEmail,
+    // SEC-15: the stored receipt is private; hand back a short-lived link.
+    file_url: result.fileUrl ? await signStoredDocument(result.fileUrl, VIEW_LINK_TTL_SECONDS) : result.fileUrl,
+  });
 }

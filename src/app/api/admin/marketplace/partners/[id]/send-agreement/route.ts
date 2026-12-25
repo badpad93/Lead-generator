@@ -1,5 +1,5 @@
+import { createResend } from "@/lib/monitoring/resend";
 import { NextRequest, NextResponse } from "next/server";
-import { Resend } from "resend";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getAdminUserId } from "@/lib/adminAuth";
 import { getOrStartAgreement } from "@/lib/placementAgreements";
@@ -41,7 +41,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const from = process.env.FROM_EMAIL || "receipts@bytebitevending.com";
 
   try {
-    const resend = new Resend(process.env.RESEND_API_KEY);
+    const resend = createResend(process.env.RESEND_API_KEY);
     await resend.emails.send({
       from,
       to: profile.email,

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { createClient } from "@supabase/supabase-js";
+import { resolveSignupRole, canSelfChangeRole } from "@/lib/auth/selfServiceRoles";
 
 /** GET /api/auth/me — get current user's profile */
 export async function GET(req: NextRequest) {
@@ -38,10 +39,11 @@ export async function GET(req: NextRequest) {
       user.email?.split("@")[0] ||
       "User";
 
-    const resolvedRole =
-      meta.role && meta.role !== "admin" && meta.role !== "sales"
-        ? meta.role
-        : "operator";
+    // SEC-09: user_metadata is writable by the user (auth.updateUser),
+    // so a metadata role is only honoured if it is a self-service role.
+    // Staff/partner roles (incl. director_of_sales, market_leader,
+    // sales_manager) can never be reached this way.
+    const resolvedRole = resolveSignupRole(meta.role);
 
     const newProfile: Record<string, unknown> = {
       id: user.id,
@@ -103,30 +105,28 @@ export async function PATCH(req: NextRequest) {
       "payout_method", "payout_email", "payout_bank_name",
       "payout_routing_number", "payout_account_number", "payout_notes",
     ];
-    // Privileged roles can ONLY be set by an admin via /api/admin/users.
-    // Self-service signup must never grant admin/sales access.
-    const PRIVILEGED_ROLES = new Set(["admin", "sales", "director_of_sales", "market_leader", "sales_manager"]);
-
-    // Fetch the current role so we can also protect elevated users from
-    // accidentally demoting themselves (e.g. an admin filling out
-    // /complete-profile picking accountType=operator would otherwise land
-    // as role=operator and lose CRM access).
+    // SEC-09: role changes use an ALLOWLIST, not a denylist. Only
+    // operator / locator / location_manager can be chosen here, and only
+    // by users who currently hold a self-service role. Staff, partner
+    // (placement_partner, manufacturer_partner) and storefront-customer
+    // roles are granted/changed only by staff via admin routes. This also
+    // keeps elevated users from accidentally demoting themselves (e.g. an
+    // admin filling out /complete-profile).
     const { data: currentProfile } = await supabaseAdmin
       .from("profiles")
       .select("role")
       .eq("id", user.id)
       .maybeSingle();
     const currentRole = currentProfile?.role || "";
-    const currentIsPrivileged = PRIVILEGED_ROLES.has(currentRole);
 
     const updates: Partial<Record<string, string | null>> = {};
     for (const field of allowedFields) {
       if (field in body) {
         if (field === "role") {
-          // Reject setting privileged roles from this endpoint.
-          if (PRIVILEGED_ROLES.has(body.role)) continue;
-          // Reject downgrading a privileged user via self-service.
-          if (currentIsPrivileged) continue;
+          // Silently ignore disallowed role changes (callers such as
+          // /complete-profile always send a role) so other fields still save.
+          if (body.role === currentRole) continue;
+          if (!canSelfChangeRole(currentRole, body.role)) continue;
         }
         updates[field] = body[field];
       }

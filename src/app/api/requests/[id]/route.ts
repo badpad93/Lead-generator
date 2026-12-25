@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getUserIdFromRequest } from "@/lib/apiAuth";
+import { teaserVendingRequest } from "@/lib/publicListingShapes";
 
 /** GET /api/requests/[id] — get a single vending request */
 export async function GET(
@@ -21,6 +22,7 @@ export async function GET(
     requesterRole = requesterProfile?.role ?? null;
   }
   const isOperator = requesterRole === "operator";
+  const isAdmin = requesterRole === "admin";
 
   // Increment view count (best-effort)
   try {
@@ -54,43 +56,45 @@ export async function GET(
     isBuyer = !!purchase;
   }
 
-  // Block access to purchased leads unless the viewer is the buyer or the owner
-  if (!data.is_public || data.status === "matched") {
-    const isOwner = requesterId && requesterId === data.created_by;
+  const isOwner = !!requesterId && requesterId === data.created_by;
 
-    if (!isOwner && !isBuyer) {
+  // Block access to private/purchased leads unless the viewer is the
+  // buyer, the owner or an admin
+  if (!data.is_public || data.status === "matched") {
+    if (!isOwner && !isBuyer && !isAdmin) {
       return NextResponse.json({ error: "Request not found" }, { status: 404 });
     }
   }
 
-  // Strip sensitive fields for anyone who has NOT purchased this lead
-  if (!isBuyer) {
-    // Remove business name from title (old format: "Type — BusinessName")
-    const safeTitle = typeof data.title === "string" && data.title.includes(" — ")
-      ? data.title.split(" — ")[0]
-      : data.title;
-
-    // Strip imported lead descriptions for all users
-    const safeDescription = typeof data.description === "string" &&
-      /Original seller|Imported lead/i.test(data.description)
-        ? null
-        : data.description;
-
-    return NextResponse.json({
-      ...data,
-      title: safeTitle,
-      description: isOperator ? null : safeDescription,
-      location_name: null,
-      address: null,
-      zip: null,
-      contact_preference: null,
-      profiles: null,
-      // Operators also lose city
-      ...(isOperator ? { city: null } : {}),
-    });
+  // SEC-14: anyone who is not the buyer, owner or an admin gets the
+  // allowlisted teaser — never contact phone/email, decision-maker name,
+  // seller name, business name, street address or zip.
+  if (!isBuyer && !isOwner && !isAdmin) {
+    return NextResponse.json(teaserVendingRequest(data as Record<string, unknown>, { isOperator }));
   }
 
   return NextResponse.json(data);
+}
+
+/**
+ * Owner check for mutations: 404 if the request does not exist, 403 if
+ * the caller is not its creator. Returns null when the caller may proceed.
+ * The subsequent update/delete also keeps `.eq("created_by", userId)` as a
+ * second guard.
+ */
+async function assertRequestOwner(id: string, userId: string): Promise<NextResponse | null> {
+  const { data: existing } = await supabaseAdmin
+    .from("vending_requests")
+    .select("id, created_by")
+    .eq("id", id)
+    .maybeSingle();
+  if (!existing) {
+    return NextResponse.json({ error: "Request not found" }, { status: 404 });
+  }
+  if (existing.created_by !== userId) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+  return null;
 }
 
 /** PATCH /api/requests/[id] — update request status (owner only) */
@@ -99,10 +103,14 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const userId = req.headers.get("x-user-id");
+  // SEC-05: identity from the verified session/Bearer token, never from
+  // the client-controlled `x-user-id` header.
+  const userId = await getUserIdFromRequest(req);
   if (!userId) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  const denied = await assertRequestOwner(id, userId);
+  if (denied) return denied;
 
   const body = await req.json();
   const { status } = body;
@@ -139,10 +147,13 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const userId = req.headers.get("x-user-id");
+  // SEC-05: identity from the verified session/Bearer token only.
+  const userId = await getUserIdFromRequest(req);
   if (!userId) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  const denied = await assertRequestOwner(id, userId);
+  if (denied) return denied;
 
   const { error } = await supabaseAdmin
     .from("vending_requests")

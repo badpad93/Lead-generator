@@ -1,3 +1,5 @@
+import { createResend } from "@/lib/monitoring/resend";
+import type { Resend } from "resend";
 /**
  * Phase 2.6 — Marketplace email notifications.
  *
@@ -10,7 +12,6 @@
  * render the HTML, and delegate to sendNotification.
  */
 
-import { Resend } from "resend";
 import { supabaseAdmin } from "./supabaseAdmin";
 import { isPartnerEligibleForContract } from "./marketplaceEligibility";
 import { sendSms } from "./marketplaceSms";
@@ -23,7 +24,7 @@ const RATE_LIMIT_MINUTES = 15;
 
 function getResend(): Resend | null {
   const key = process.env.RESEND_API_KEY;
-  return key ? new Resend(key) : null;
+  return key ? createResend(key) : null;
 }
 
 export type EventType =

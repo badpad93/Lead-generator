@@ -56,7 +56,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   if (uploadErr) return NextResponse.json({ error: `Upload failed: ${uploadErr.message}` }, { status: 500 });
 
-  const { data: urlData } = supabaseAdmin.storage.from("sales-documents").getPublicUrl(filePath);
+  // SEC-15: candidate documents are private — persist the storage path.
 
   const { data, error } = await supabaseAdmin
     .from("candidate_documents")
@@ -65,7 +65,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       step_key: stepKey,
       file_name: file.name,
       file_type: contentType,
-      file_url: urlData.publicUrl || filePath,
+      file_url: filePath,
       uploaded_by: user.id,
     })
     .select("*")

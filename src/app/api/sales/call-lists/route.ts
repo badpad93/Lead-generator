@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { signDocumentField } from "@/lib/storage/privateDocuments";
 import { getSalesUser, isElevatedRole } from "@/lib/salesAuth";
 
 /** GET /api/sales/call-lists?category=locations|operators */
@@ -41,7 +42,8 @@ export async function GET(req: NextRequest) {
     ...l,
     assigned_profile: l.assigned_to ? nameById[l.assigned_to] || null : null,
   }));
-  return NextResponse.json(hydrated);
+  // SEC-15: uploaded lists are private — sign stored paths on read.
+  return NextResponse.json(await signDocumentField(hydrated, "file_url"));
 }
 
 /** POST /api/sales/call-lists — admin only */

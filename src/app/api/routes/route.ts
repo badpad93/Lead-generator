@@ -4,6 +4,8 @@ import { createRouteSchema } from "@/lib/schemas";
 import { getUserIdFromRequest } from "@/lib/apiAuth";
 import { sanitizeSearch } from "@/lib/sanitizeSearch";
 import { sendFormConfirmationEmails } from "@/lib/confirmationEmail";
+import { publicRouteListing } from "@/lib/publicListingShapes";
+import { getRequesterContext } from "@/lib/requesterContext";
 
 const PAGE_SIZE = 12;
 
@@ -119,5 +121,12 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  return NextResponse.json({ routes: data || [], total: count || 0 });
+  // SEC-14: allowlisted public shape — never seller contact email/phone,
+  // created_by or seller identity. Owners and admins keep full rows.
+  const requester = await getRequesterContext(req);
+  const routes = ((data || []) as Record<string, unknown>[]).map((row) =>
+    requester && (requester.isAdmin || row.created_by === requester.id) ? row : publicRouteListing(row)
+  );
+
+  return NextResponse.json({ routes, total: count || 0 });
 }

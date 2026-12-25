@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
+import { archiveAndDelete } from "@/lib/archiveDelete";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getSalesUser } from "@/lib/salesAuth";
 import { computeLineTotal, normalizeItemType } from "@/lib/pricing/lineItems";
 import { resyncOrderTotals } from "@/lib/pricing/orderSync";
 import { refreshAgreementForOrder } from "@/lib/agreements/refresh";
+import { assertCanAccess } from "@/lib/sales/assertCanAccess";
 
 /**
  * PATCH /api/sales/orders/[id]/items/[itemId]
@@ -23,6 +25,8 @@ export async function PATCH(
   const user = await getSalesUser(req);
   if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id, itemId } = await params;
+  const denied = await assertCanAccess(user, "order", id);
+  if (denied) return denied;
   const body = await req.json();
 
   const { data: existing, error: fetchErr } = await supabaseAdmin
@@ -84,14 +88,21 @@ export async function DELETE(
   const user = await getSalesUser(req);
   if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id, itemId } = await params;
+  const denied = await assertCanAccess(user, "order", id);
+  if (denied) return denied;
 
-  const { error } = await supabaseAdmin
+  // The item must belong to the order in the URL before it is removed.
+  const { data: item } = await supabaseAdmin
     .from("order_items")
-    .delete()
+    .select("id")
     .eq("id", itemId)
-    .eq("order_id", id);
+    .eq("order_id", id)
+    .maybeSingle();
+  if (!item) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  // TXN-03: archived first, so a removed line can be restored.
+  const result = await archiveAndDelete("order_items", itemId, user.id, "Order line removed");
+  if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
 
   await resyncOrderTotals(id);
 

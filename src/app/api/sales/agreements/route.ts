@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getSalesUser } from "@/lib/salesAuth";
 import { createAgreementFromOrder, AgreementCreationError } from "@/lib/salesAgreements";
 import { DEFAULT_LOCATION_PRICE } from "@/lib/pricing/locationPricing";
+import { canAccessAgreement } from "@/lib/sales/accessRules";
 
 /* ------------------------------------------------------------------ */
 /*  GET — List all agreements (optionally filter by status)            */
@@ -20,7 +21,7 @@ export async function GET(req: NextRequest) {
   // what the sales team wants to see, not a bare UUID.
   let query = supabaseAdmin
     .from("purchase_agreements")
-    .select("*, sales_orders(order_number, document_type)")
+    .select("*, sales_orders(order_number, document_type, created_by, assigned_rep_id)")
     .order("created_at", { ascending: false });
 
   if (status && status !== "all") {
@@ -36,7 +37,18 @@ export async function GET(req: NextRequest) {
   if (error)
     return NextResponse.json({ error: error.message }, { status: 500 });
 
-  return NextResponse.json(agreements || []);
+  // SEC-12: a `sales` rep sees only agreements they created or whose source
+  // order they can access — the same rule assertCanAccess applies to
+  // /api/sales/agreements/[id]/*. Other sales roles see every agreement.
+  type Row = {
+    created_by?: string | null;
+    sales_orders?: { created_by?: string | null; assigned_rep_id?: string | null } | null;
+  };
+  const visible = ((agreements || []) as Row[]).filter((a) =>
+    canAccessAgreement({ created_by: a.created_by, order: a.sales_orders ?? null }, user),
+  );
+
+  return NextResponse.json(visible);
 }
 
 /* ------------------------------------------------------------------ */

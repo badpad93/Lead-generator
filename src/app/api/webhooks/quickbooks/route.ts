@@ -517,6 +517,22 @@ async function handleQBPayment(paymentId: string, realmId: string) {
       continue;
     }
 
+    // Check smart_cooler_purchases (direct smart-cooler checkout, TXN-02).
+    // Paid only when QuickBooks reports the invoice fully settled; the
+    // status write is conditional, so duplicate deliveries are no-ops.
+    const { findSmartCoolerPurchaseByInvoice, handleSmartCoolerPurchasePaid } = await import("@/lib/smartCoolerPayment");
+    if (await findSmartCoolerPurchaseByInvoice(invoiceId)) {
+      let invoiceBalance: number | null = null;
+      try {
+        const { getInvoice } = await import("@/lib/quickbooks");
+        invoiceBalance = Number((await getInvoice(invoiceId)).Balance);
+      } catch (e) {
+        console.error("[qb-webhook] smart-cooler invoice balance lookup failed:", e);
+      }
+      await handleSmartCoolerPurchasePaid({ qbInvoiceId: invoiceId, paymentId, invoiceBalance });
+      continue;
+    }
+
     // Check workflow balance invoices (created via /api/account/workflows/[id]/pay-balance).
     try {
       const { syncWorkflowFromBalanceInvoicePaid } = await import("@/lib/workflows/paymentSync");

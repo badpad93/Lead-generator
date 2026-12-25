@@ -14,6 +14,7 @@ import {
   ensureSignedOut,
 } from "@/lib/auth";
 import { createBrowserClient } from "@/lib/supabase";
+import { safeRedirectPath } from "@/lib/safeRedirect";
 import { US_STATES } from "@/lib/types";
 import type { AuthBrand } from "@/lib/storefrontAuthContext";
 
@@ -55,7 +56,7 @@ export default function SignupClient({ initialBrand }: { initialBrand: AuthBrand
 
 function SignupContent({ initialBrand }: { initialBrand: AuthBrand | null }) {
   const searchParams = useSearchParams();
-  const redirectTo = searchParams.get("redirect") || "/dashboard";
+  const redirectTo = safeRedirectPath(searchParams.get("redirect"));
   const roleParam = searchParams.get("role");
   // Storefront invitation flow (Option B). When a signed-out visitor
   // hits Accept on /coffee/invite/{token} they land here with

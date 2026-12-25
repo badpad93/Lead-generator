@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireCron } from "@/lib/cronAuth";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { dispatchNotification } from "@/lib/workflows/notifications";
+import { withMonitoring } from "@/lib/monitoring";
 
 /**
  * GET /api/cron/workflows/due-soon
@@ -16,10 +18,9 @@ import { dispatchNotification } from "@/lib/workflows/notifications";
  * Auth: same shared CRON_SECRET header pattern used by other crons in
  * this app.
  */
-export async function GET(req: NextRequest) {
-  if (!isAuthorizedCron(req)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+async function monitoredGET(req: NextRequest) {
+  const denied = requireCron(req);
+  if (denied) return denied;
 
   const soonDays = Number(process.env.WORKFLOWS_DUE_SOON_DAYS ?? 7);
   const nowIso = new Date().toISOString();
@@ -76,9 +77,5 @@ export async function GET(req: NextRequest) {
   });
 }
 
-function isAuthorizedCron(req: NextRequest): boolean {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) return true; // no gate configured → allow (dev)
-  const provided = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim() ?? req.nextUrl.searchParams.get("secret");
-  return provided === secret;
-}
+// OPS-01: report thrown errors and 5xx responses.
+export const GET = withMonitoring("cron:workflows-due-soon", monitoredGET);

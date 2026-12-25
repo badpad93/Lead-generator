@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { archiveAndDelete } from "@/lib/archiveDelete";
 import { getAdminUserId } from "@/lib/adminAuth";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { writeAuditLog } from "@/lib/paymentLedger";
@@ -78,7 +79,9 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     return NextResponse.json({ error: "Cannot delete the default rule — deactivate or edit instead." }, { status: 400 });
   }
 
-  await supabaseAdmin.from("commission_rules").delete().eq("id", id);
+  // TXN-03: archived (with any rows it would cascade to) before deletion.
+  const result = await archiveAndDelete("commission_rules", id, adminId, "Commission rule deleted");
+  if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
 
   await writeAuditLog({
     actorId: adminId,

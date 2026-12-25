@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getAdminUserId } from "@/lib/adminAuth";
+import { maskSellerPayout } from "@/lib/payouts/maskPayout";
 
 export async function GET(req: NextRequest) {
   const adminId = await getAdminUserId(req);
@@ -21,7 +22,13 @@ export async function GET(req: NextRequest) {
   const { data, error } = await query;
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-  return NextResponse.json({ payouts: data || [] });
+  // Phase 0A: list views carry only a masked payout identifier. Full bank
+  // details are revealed one payout at a time via ./[id]/bank-info (audited).
+  const payouts = (data || []).map((row: Record<string, unknown>) => ({
+    ...row,
+    seller: maskSellerPayout(row.seller as Record<string, unknown> | null),
+  }));
+  return NextResponse.json({ payouts });
 }
 
 export async function PATCH(req: NextRequest) {

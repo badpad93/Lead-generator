@@ -158,7 +158,7 @@ describe("DELETE /api/sales/orders/[id] — enforces the guard before deleting",
 
   it("gathers invoice/agreement evidence BEFORE any delete call", () => {
     const guardIdx = src.indexOf("assessOrderDeletable");
-    const deleteIdx = src.indexOf('.from("sales_orders").delete()');
+    const deleteIdx = src.indexOf('archiveAndDelete("sales_orders"');
     expect(guardIdx).toBeGreaterThan(-1);
     expect(deleteIdx).toBeGreaterThan(-1);
     // The assessment must run before the destructive delete.

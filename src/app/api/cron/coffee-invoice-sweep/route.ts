@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isCronAuthorized } from "@/lib/cronAuth";
 import { runInvoiceRetrySweep } from "@/lib/coffeeInvoiceRetry";
+import { withMonitoring } from "@/lib/monitoring";
 
 /**
  * Coffee invoice recovery sweep.
@@ -12,13 +14,6 @@ import { runInvoiceRetrySweep } from "@/lib/coffeeInvoiceRetry";
  * strategy — the risk in this whole feature is a duplicate bill, so
  * the safety belt is there and this file is just the transport.
  */
-function isCronAuthorized(req: NextRequest): boolean {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) return false;
-  const auth = req.headers.get("authorization") || "";
-  return auth === `Bearer ${secret}`;
-}
-
 async function isAdminAuthorized(req: NextRequest): Promise<boolean> {
   const { getAdminUserId } = await import("@/lib/adminAuth");
   const adminId = await getAdminUserId(req);
@@ -37,9 +32,13 @@ async function handle(req: NextRequest): Promise<NextResponse> {
   return NextResponse.json(summary);
 }
 
-export async function GET(req: NextRequest) {
+async function monitoredGET(req: NextRequest) {
   return handle(req);
 }
-export async function POST(req: NextRequest) {
+async function monitoredPOST(req: NextRequest) {
   return handle(req);
 }
+
+// OPS-01: report thrown errors and 5xx responses.
+export const GET = withMonitoring("cron:coffee-invoice-sweep", monitoredGET);
+export const POST = withMonitoring("cron:coffee-invoice-sweep", monitoredPOST);

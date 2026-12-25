@@ -54,7 +54,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
     return NextResponse.json({ error: `Upload failed: ${uploadErr.message}` }, { status: 500 });
   }
 
-  const { data: urlData } = supabaseAdmin.storage.from("sales-documents").getPublicUrl(filePath);
+  // SEC-15: candidate documents are private — persist the storage path.
 
   // Remove any previous upload for this template (replace, don't duplicate)
   await supabaseAdmin
@@ -71,7 +71,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
       step_key: ct.step_key,
       file_name: file.name,
       file_type: contentType,
-      file_url: urlData.publicUrl || filePath,
+      file_url: filePath,
       document_template_id: documentTemplateId,
       candidate_token_id: ct.id,
       completed: true,

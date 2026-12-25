@@ -201,8 +201,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       // main purchase-confirmation flow runs on the payment webhook, so
       // this "we captured your info" nudge fills the pre-payment gap.
       try {
-        const { Resend } = await import("resend");
-        const resend = new Resend(process.env.RESEND_API_KEY);
+        const { createResend } = await import("@/lib/monitoring/resend");
+        const resend = createResend(process.env.RESEND_API_KEY);
         const claimUrl = `${origin}/coffee/claim/${passwordToken}`;
         await resend.emails.send({
           from: process.env.FROM_EMAIL || "receipts@bytebitevending.com",

@@ -1,43 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { sanitizeSearch } from "@/lib/sanitizeSearch";
+import { PUBLIC_PROFILE_SELECT, publicOperatorProfile } from "@/lib/publicProfileShape";
 
 const PAGE_SIZE = 12;
 
-function isFeaturedOperator(profile: Record<string, unknown> | null): boolean {
-  return profile?.featured === true;
-}
-
 /**
- * Strip operator profile data.
- * Non-featured operators: only show city, state, zip, verified status.
- * Featured operators ($29.99/mo subscription): show full profile info.
+ * Strip operator profile data to the public allowlist (SEC-03).
+ * Non-featured operators: only city, state, zip, verified status, rating.
+ * Featured operators ($29.99/mo subscription): full *public* profile —
+ * never payout/bank/Stripe columns. See src/lib/publicProfileShape.ts.
  */
 function stripOperatorProfile(
-  profile: Record<string, unknown> | null,
-  isFeatured: boolean
+  profile: Record<string, unknown> | null
 ): Record<string, unknown> | null {
-  if (!profile) return null;
-  const { stripe_subscription_id: _sid, stripe_customer_id: _cid, ...clean } = profile as Record<string, unknown>;
-  if (isFeatured) return { ...clean, featured: true };
-  return {
-    id: profile.id,
-    city: profile.city ?? null,
-    zip: profile.zip ?? null,
-    state: profile.state ?? null,
-    verified: profile.verified ?? false,
-    rating: profile.rating ?? 0,
-    review_count: profile.review_count ?? 0,
-    role: profile.role ?? "operator",
-    created_at: profile.created_at ?? null,
-    full_name: "Operator",
-    company_name: null,
-    email: null,
-    phone: null,
-    website: null,
-    bio: null,
-    address: null,
-  };
+  return publicOperatorProfile(profile);
 }
 
 /** GET /api/operators — list operator listings or operator profiles */
@@ -58,7 +35,7 @@ export async function GET(req: NextRequest) {
   if (mode === "profiles") {
     let query = supabaseAdmin
       .from("profiles")
-      .select("*", { count: "exact" })
+      .select(PUBLIC_PROFILE_SELECT, { count: "exact" })
       .eq("role", "operator");
 
     if (search) {
@@ -79,8 +56,8 @@ export async function GET(req: NextRequest) {
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-    const operators = (data || []).map((op: Record<string, unknown>) =>
-      stripOperatorProfile(op, isFeaturedOperator(op))
+    const operators = ((data || []) as unknown as Record<string, unknown>[]).map((op) =>
+      stripOperatorProfile(op)
     );
 
     return NextResponse.json({ operators, total: count || 0 });
@@ -126,7 +103,7 @@ export async function GET(req: NextRequest) {
 
     const listings = combined.map((listing: Record<string, unknown>) => {
       const profile = listing.profiles as Record<string, unknown> | null;
-      return { ...listing, profiles: stripOperatorProfile(profile, isFeaturedOperator(profile)) };
+      return { ...listing, profiles: stripOperatorProfile(profile) };
     });
 
     return NextResponse.json({ listings, total: listings.length });
@@ -167,10 +144,9 @@ export async function GET(req: NextRequest) {
 
   const listings = (data || []).map((listing: Record<string, unknown>) => {
     const profile = listing.profiles as Record<string, unknown> | null;
-    const isFeatured = isFeaturedOperator(profile);
     return {
       ...listing,
-      profiles: stripOperatorProfile(profile, isFeatured),
+      profiles: stripOperatorProfile(profile),
     };
   });
 

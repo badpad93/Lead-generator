@@ -1594,7 +1594,7 @@ export default function PipelineItemDetailPage() {
                     <div className="flex items-center gap-2">
                       {uploadedDoc?.file_url && (
                         <a
-                          href={uploadedDoc.file_url.startsWith("http") ? uploadedDoc.file_url : `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/sales-documents/${uploadedDoc.file_url}`}
+                          href={uploadedDoc.file_url /* SEC-15: signed by /api/pipeline-items/[id] */}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="flex items-center gap-1 text-xs text-blue-600 hover:text-blue-700"

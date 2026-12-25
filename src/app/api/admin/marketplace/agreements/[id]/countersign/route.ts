@@ -1,5 +1,5 @@
+import { createResend } from "@/lib/monitoring/resend";
 import { NextRequest, NextResponse } from "next/server";
-import { Resend } from "resend";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getAdminUserId } from "@/lib/adminAuth";
 import { countersignAsAdmin, getUserAgreement, getActiveTemplate, renderExecutedHtml, persistExecutedDocument } from "@/lib/placementAgreements";
@@ -101,7 +101,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         const providerAgreement = await getUserAgreement(updated.user_id, updated.agreement_type);
         const recipient = providerAgreement?.provider_email_snapshot;
         if (recipient) {
-          const resend = new Resend(process.env.RESEND_API_KEY);
+          const resend = createResend(process.env.RESEND_API_KEY);
           const from = process.env.FROM_EMAIL || "receipts@bytebitevending.com";
           const isCoffee = updated.agreement_type === "coffee_supply";
           await resend.emails.send({
