@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { canViewWorkflow, getWorkflowActor, hasPermission, isStaff } from "@/lib/workflows/permissions";
+import { canConfirmManualPayment } from "@/lib/orders/manualPaymentAudit";
 
 /**
  * GET /api/workflows/[id]
@@ -313,6 +314,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     isStaffView: staffView,
     isOwner,
     canDelete: hasPermission(actor, "workflows.delete"),
+    // B1: only administrators may set a manual "paid" / "partial" status.
+    canConfirmManualPayment: canConfirmManualPayment(actor.role),
     // Exposed so the Assignees panel can decide whether the current
     // viewer's own assignment needs an "Accept" button.
     viewerId: actor.id,

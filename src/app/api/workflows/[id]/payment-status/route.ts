@@ -3,6 +3,11 @@ import { z } from "zod";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getWorkflowActor, hasPermission } from "@/lib/workflows/permissions";
 import { recordEvent, recomputeWorkflowRollup } from "@/lib/workflows/service";
+import {
+  MANUAL_PAYMENT_DENIED_MESSAGE,
+  PAYMENT_RECEIVED_STATUSES,
+  canConfirmManualPayment,
+} from "@/lib/orders/manualPaymentAudit";
 
 /**
  * PATCH /api/workflows/[id]/payment-status
@@ -13,7 +18,9 @@ import { recordEvent, recomputeWorkflowRollup } from "@/lib/workflows/service";
  * account, etc.) and staff need to flip the workflow without a matching
  * source event.
  *
- * Requires workflows.edit_status (admin, DOS, market_leader).
+ * Requires workflows.edit_status (admin, DOS, market_leader). Setting
+ * 'paid' or 'partial' confirms money was received, which only an
+ * administrator may do (owner decision B1).
  */
 const bodySchema = z.object({
   payment_status: z.enum(["unpaid", "partial", "paid", "refunded", "na"]),
@@ -34,6 +41,9 @@ export async function PATCH(
   const parsed = bodySchema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) {
     return NextResponse.json({ error: "Invalid input", details: parsed.error.format() }, { status: 400 });
+  }
+  if (PAYMENT_RECEIVED_STATUSES.has(parsed.data.payment_status) && !canConfirmManualPayment(actor.role)) {
+    return NextResponse.json({ error: MANUAL_PAYMENT_DENIED_MESSAGE }, { status: 403 });
   }
 
   const { data: workflow } = await supabaseAdmin

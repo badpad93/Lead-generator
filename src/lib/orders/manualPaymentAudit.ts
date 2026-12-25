@@ -8,13 +8,8 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
  */
 export const MANUAL_PAYMENT_ACTIONS = new Set(["mark_paid", "mark_deposit_paid"]);
 
-/** Owner decision B1 (Phase 0B): only administrators may confirm a manual payment. */
-export function canConfirmManualPayment(role: string | null | undefined): boolean {
-  return role === "admin";
-}
-
-export const MANUAL_PAYMENT_DENIED_MESSAGE =
-  "Only an administrator can confirm a manual payment. Ask an administrator to verify the payment and record it.";
+// B1 rule lives in a dependency-free module so client pages can use it.
+export { MANUAL_PAYMENT_DENIED_MESSAGE, PAYMENT_RECEIVED_STATUSES, canConfirmManualPayment } from "./manualPaymentPolicy";
 
 export async function readPaymentState(orderId: string): Promise<Record<string, unknown> | null> {
   const { data } = await supabaseAdmin
