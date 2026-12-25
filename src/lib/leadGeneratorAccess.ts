@@ -7,8 +7,11 @@ import { supabaseAdmin } from "./supabaseAdmin";
  * this — do not re-implement the business rule anywhere else.
  *
  * Rule summary:
- *   FREE (no payment) — admin, sales-family, placement_partner, locator,
- *     or any user with an active placement_partners row.
+ *   FREE (no payment) — admin, sales-family, placement_partner, APPROVED
+ *     locator, or any user with an active placement_partners row.
+ *   Locators awaiting (or refused) approval have no access until an admin
+ *     approves them (owner decision B4, Phase 0B). An admin override still
+ *     grants access.
  *   PAID ($9.99/mo QB Recurring) — operator (no PP row), location_manager,
  *     requestor.
  *   HIDDEN — everyone else (admin can grant via admin_override entitlement).
@@ -24,6 +27,7 @@ export type LGReason =
   | "role_sales_family"
   | "role_placement_partner"
   | "role_locator"
+  | "locator_not_approved"
   | "placement_partner_row"
   | "admin_override_granted"
   | "admin_override_revoked"
@@ -78,6 +82,7 @@ export interface LeadGeneratorAccess {
 interface ProfileRow {
   id: string;
   role: string;
+  locator_status?: string | null;
 }
 
 interface EntitlementRow {
@@ -103,7 +108,7 @@ export async function getLeadGeneratorAccess(
   const [{ data: profile }, { data: entitlement }, { data: sub }, ppRow] = await Promise.all([
     supabaseAdmin
       .from("profiles")
-      .select("id, role")
+      .select("id, role, locator_status")
       .eq("id", userId)
       .maybeSingle() as unknown as Promise<{ data: ProfileRow | null }>,
     supabaseAdmin
@@ -157,6 +162,11 @@ export async function getLeadGeneratorAccess(
         subscription: null,
       };
     }
+  }
+
+  // B4: the free tool is for approved locators only.
+  if (role === "locator" && profile?.locator_status !== "approved" && !ppRow) {
+    return baseline(canCRM, "locator_not_approved", isPP);
   }
 
   // Free-role access.
@@ -242,5 +252,6 @@ export async function requireLeadGeneratorOrRedirect(
   const access = await getLeadGeneratorAccess(userId);
   if (access.canAccessLeadGenerator) return { ok: true, access };
   if (access.shouldShowPaymentGate) return { ok: false, redirect: "/tools/lead-generator/subscribe", access };
+  if (access.reason === "locator_not_approved") return { ok: false, redirect: "/dashboard", access };
   return { ok: false, redirect: "/", access };
 }

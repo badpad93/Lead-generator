@@ -61,7 +61,8 @@ export default function ToolsLeadGeneratorPage() {
         if (body.shouldShowPaymentGate) {
           router.replace("/tools/lead-generator/subscribe");
         } else {
-          router.replace("/");
+          // B4: unapproved locators go to their dashboard, which explains the approval status.
+          router.replace(body.reason === "locator_not_approved" ? "/dashboard" : "/");
         }
         return;
       }
