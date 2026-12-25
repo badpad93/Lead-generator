@@ -1,7 +1,7 @@
 # Phase 0A: Remediation Status (sanitized)
 
 **Branch:** `claude/phase-0a-remediation` (pull request #836).
-**Deployment status: NOT DEPLOYED.** No production database, configuration or credential has been changed. Every "fixed" below means fixed in code and verified locally with synthetic data. **Production must not be considered secure** until the deployment plan's verification steps pass.
+**Deployment status (updated 2026-12-25): merged to `main`, and the hosting provider reports a completed production deployment. Production verification has NOT been done,** and the database updates are unconfirmed (see PHASE-0B-RELEASE-READINESS.md). This document was written before the merge. Every "fixed" below means fixed in code and verified locally with synthetic data. **Production must not be considered secure** until the deployment plan's verification steps pass.
 
 The detailed technical report, with exact locations, verification queries and the credential inventory, is restricted (see README.md).
 
@@ -62,7 +62,7 @@ Deployment dependencies:
 | SEC-08 | Login could redirect to another site | Redirects limited to this site | 24 unit tests | — | — | Code | Code rollback | Fixed and locally verified |
 | SEC-09 | Users could change their own role | Role changes limited to self-service roles; database backstop | Route tests; harness | — | Locator free-tool timing | Code; M1 | Code rollback | Fixed and locally verified |
 | SEC-10 | Managers could create higher-privilege staff | Only admins create elevated staff | Route tests | Review staff accounts | — | Code | Code rollback | Fixed and locally verified |
-| SEC-11 | Legacy signup path and hard-coded admin list | Legacy path removed; admin list requires a confirmed email | Route tests | Confirm owner's database role | When to remove the list | Code | Code rollback | Partially resolved |
+| SEC-11 | Legacy signup path and hard-coded admin list | Legacy path removed; admin list requires a confirmed email. Phase 0B (not yet merged): off switch and staged retirement | Route tests | Confirm owner's database role | Decided (B2): retire after role verification | Code | Code rollback | Partially resolved |
 | SEC-12 | Sales staff could act on any record | Record-ownership checks on every sales record route | Rules, route and coverage tests | — | Whether accounts/deals should also be per-rep | Code | Code rollback | Fixed and locally verified |
 | SEC-13 | Integration notifications accepted unsigned requests | Fail closed on missing secret; signature checks; payment amounts re-verified | Unit tests with constructed signatures | Set E2–E5; confirm e-signature scheme | — | Code; E2–E5 | Set secret; never remove check | Fixed, awaiting verification |
 | SEC-14 | Public listings exposed paid details and contacts | Public responses reduced to teaser fields | Route tests | — | — | Code | Add fields to the allowlist, not revert | Fixed and locally verified |
@@ -70,7 +70,7 @@ Deployment dependencies:
 | SEC-16 | Anonymous document uploads | Signed-in, record-scoped staff uploads only | Route tests | — | — | Code | Code rollback | Fixed and locally verified |
 | SEC-18 | Scheduled jobs ran without authentication | Fail closed on missing secret; header-only secret | Unit tests | Set E1 **before** deploy | — | Code; E1 | Set secret; never remove check | Fixed, awaiting verification |
 | SEC-19 | Staff passwords sent by email | No passwords in email; one-time setup link | Tests (email provider mocked) | **Change passwords previously emailed** | — | Code | Code rollback | Fixed and locally verified |
-| TXN-01 | Staff could set payment state directly | Money fields admin-only with reason and audit; manual "mark paid" audited | Route and audit tests | — | **Who may mark paid by hand** | Code | Code rollback | Partially resolved |
+| TXN-01 | Staff could set payment state directly | Money fields admin-only with reason and audit; manual "mark paid" audited. Phase 0B (not yet merged): manual confirmation administrator-only, including workflows | Route and audit tests | — | Decided (B1): administrators only | Code | Code rollback | Partially resolved |
 | TXN-02 | Some purchases never marked paid; duplicate processing | Verified payment marks purchase paid once; duplicate events ignored | Webhook and idempotency tests | — | — | Code | Code rollback | Fixed and locally verified |
 | TXN-03 | Unsafe multi-step writes and permanent deletes | Atomic duplicate merge; every remaining financial delete archived first, restorably | Route tests; two local Postgres harnesses (incl. restore); delete scan | Apply M2 and M4 | Full soft delete is Phase 1 | M2; M4; Code | Archive table allows restore; never fall back to plain deletes | Production action required |
 | OPS-01 | No error monitoring or alerting | Alerts for server errors, scheduled jobs, notifications and failed emails | Unit and coverage tests | Optional alert destination; confirm alerts in logs | Error-tracking provider (later) | Code | Code rollback (additive) | Fixed, awaiting verification |
