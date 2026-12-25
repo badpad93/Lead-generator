@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSalesUser, isElevatedRole } from "@/lib/salesAuth";
+import { canConfirmManualPayment } from "@/lib/orders/manualPaymentAudit";
 
 /**
  * GET /api/sales/me — who is looking at this page.
@@ -18,5 +19,7 @@ export async function GET(req: NextRequest) {
     email: user.email,
     role: user.role,
     elevated: isElevatedRole(user.role),
+    // B1: only administrators may confirm a manual payment.
+    can_confirm_manual_payment: canConfirmManualPayment(user.role),
   });
 }

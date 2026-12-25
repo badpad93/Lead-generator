@@ -4,7 +4,13 @@ import { getSalesUser } from "@/lib/salesAuth";
 import { sendOrderReceipt } from "@/lib/sendOrderReceipt";
 import { upsertPayment } from "@/lib/paymentLedger";
 import { assertCanAccess } from "@/lib/sales/assertCanAccess";
-import { MANUAL_PAYMENT_ACTIONS, auditManualPayment, readPaymentState } from "@/lib/orders/manualPaymentAudit";
+import {
+  MANUAL_PAYMENT_ACTIONS,
+  MANUAL_PAYMENT_DENIED_MESSAGE,
+  auditManualPayment,
+  canConfirmManualPayment,
+  readPaymentState,
+} from "@/lib/orders/manualPaymentAudit";
 
 const STATUS_ACTIONS: Record<string, { order_status?: string; payment_status?: string; invoice_status?: string; agreement_status?: string; fulfillment_status?: string; next_action?: string | null }> = {
   send_invoice: { invoice_status: "sent", order_status: "invoice_sent", next_action: "Follow up on payment" },
@@ -32,6 +38,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   if (!STATUS_ACTIONS[action]) {
     return NextResponse.json({ error: "Invalid action" }, { status: 400 });
+  }
+  // B1: a manual payment confirmation is an administrator action.
+  if (MANUAL_PAYMENT_ACTIONS.has(action) && !canConfirmManualPayment(user.role)) {
+    return NextResponse.json({ error: MANUAL_PAYMENT_DENIED_MESSAGE }, { status: 403 });
   }
 
   // Promote mark_deposit_paid → mark_paid when there's no deposit
