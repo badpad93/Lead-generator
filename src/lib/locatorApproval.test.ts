@@ -40,8 +40,13 @@ describe("locatorApprovalNotice", () => {
 describe("B4 screens", () => {
   const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 
-  it("the dashboard banner and Lead Generator card use the shared guidance", () => {
-    const d = read("src/app/dashboard/page.tsx");
+  it("the new home shows the shared locator guidance", () => {
+    expect(read("src/lib/experience/homeData.ts")).toContain("locatorStatusNotice(");
+    expect(read("src/app/dashboard/home/LocatorHome.tsx")).toContain('data-testid="locator-status" data-state={notice.kind}');
+  });
+
+  it("the legacy dashboard banner and Lead Generator card use the shared guidance", () => {
+    const d = read("src/app/dashboard/LegacyDashboard.tsx");
     expect(d).toContain("<LocatorApprovalBanner notice={locatorStatusNotice(profile.role, profile.locator_status, profile, profile.locator_review_note)} />");
     expect(d).toContain("<LeadGeneratorCard role={profile.role} locatorStatus={profile.locator_status} />");
     expect(d).not.toContain('profile.role === "locator" && profile.locator_status !== "approved" && (');

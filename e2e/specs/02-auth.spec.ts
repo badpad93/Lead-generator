@@ -14,9 +14,12 @@ test("established operator signs in and reaches the dashboard", async ({ page, b
   await expect(page).toHaveURL(/\/dashboard/);
 });
 
-test("new operator with an incomplete profile is asked to complete it", async ({ page, blockedRequests: _blocked }) => {
+// Sprint 2: contact details are collected when a step needs them, not by a
+// global gate, so an account without an address reaches its home.
+test("new operator without an address reaches their home, not a profile gate", async ({ page, blockedRequests: _blocked }) => {
   await signIn(page, "newOperator");
-  await expect(page).toHaveURL(/\/complete-profile/);
+  await expect(page).toHaveURL(/\/dashboard/);
+  await expect(page.getByTestId("personal-home")).toHaveAttribute("data-kind", "operator");
 });
 
 test("password recovery requests a reset email for that address only (captured, never sent)", async ({ page, request, blockedRequests: _blocked }) => {

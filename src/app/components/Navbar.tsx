@@ -74,21 +74,6 @@ interface SessionUser {
   name: string;
 }
 
-const SKIP_PROFILE_CHECK_PATHS = [
-  "/complete-profile",
-  "/login",
-  "/signup",
-  "/auth/callback",
-  "/auth",
-  "/how-it-works",
-  "/pricing",
-  "/careers",
-];
-
-function profileIncomplete(p: Profile): boolean {
-  return !p.phone || !p.address || !p.city || !p.state || !p.zip;
-}
-
 export default function Navbar() {
   const router = useRouter();
   const pathname = usePathname();
@@ -223,14 +208,6 @@ export default function Navbar() {
           if (profileRes.ok) {
             const data = await profileRes.json();
             setProfile(data);
-            if (
-              !userIsAdmin &&
-              profileIncomplete(data) &&
-              !SKIP_PROFILE_CHECK_PATHS.some((p) => window.location.pathname.startsWith(p))
-            ) {
-              window.location.href = "/complete-profile";
-              return;
-            }
           }
           // Fetch storefront nav-context so the Services dropdown
           // can add "My Storefront" (owner) and/or "Order from
@@ -279,14 +256,6 @@ export default function Navbar() {
             if (profileRes.ok) {
               const data = await profileRes.json();
               setProfile(data);
-              if (
-                !userIsAdmin &&
-                profileIncomplete(data) &&
-                !SKIP_PROFILE_CHECK_PATHS.some((p) => window.location.pathname.startsWith(p))
-              ) {
-                window.location.href = "/complete-profile";
-                return;
-              }
             }
           } catch {
             // ignore

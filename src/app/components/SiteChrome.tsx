@@ -3,6 +3,8 @@
 import { usePathname } from "next/navigation";
 import { isAppShellPath } from "@/lib/storefrontCtxCookie";
 import Navbar from "./Navbar";
+import PrimaryNav from "./experience/PrimaryNav";
+import { EXPERIENCE_V2 } from "@/lib/experience/flag";
 import FinancingFab from "./FinancingFab";
 
 /**
@@ -21,7 +23,7 @@ export default function SiteChrome({ children, footer }: { children: React.React
   if (isAppShellPath(pathname ?? "")) return <>{children}</>;
   return (
     <>
-      <Navbar />
+      {EXPERIENCE_V2 ? <PrimaryNav /> : <Navbar />}
       {children}
       {footer}
       <FinancingFab />

@@ -1,20 +1,20 @@
 import type { Metadata } from "next";
-import HomePageClient from "./HomePageClient";
+import HomePage from "./HomePage";
 
 export const metadata: Metadata = {
-  title: "Vending Connector | Machines, Financing, Locations & Vending Growth Services",
+  title: "Vending Connector | Equipment, Financing, Locations & Coffee for Vending",
   description:
-    "Grow your vending business with Vending Connector. Explore vending machines, long-term financing, location services, free coffee programs, websites and placement opportunities.",
+    "One free account for your vending business: smart coolers and vending equipment, equipment financing, location acquisition, a location marketplace and commercial coffee programs.",
   alternates: { canonical: "/" },
   openGraph: {
-    title: "Vending Connector | The Growth Platform for Modern Vending",
+    title: "Vending Connector | Everything your vending business needs",
     description:
-      "Machines, financing, coffee, locations, websites and a Placement Provider marketplace — all through Vending Connector.",
+      "Equipment, financing, locations and coffee programs for operators, plus vending and coffee service for businesses.",
     url: "/",
     type: "website",
   },
 };
 
-export default function HomePage() {
-  return <HomePageClient />;
+export default function Page() {
+  return <HomePage />;
 }

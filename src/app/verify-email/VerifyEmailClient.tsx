@@ -18,9 +18,12 @@ function VerifyEmailContent({ initialBrand }: { initialBrand: AuthBrand | null }
   const storefrontSlug = searchParams.get("storefront") || initialBrand?.slug || null;
   const liveBrand = useStorefrontBrand(searchParams.get("storefront"));
   const brand = liveBrand ?? initialBrand;
+  // Sprint 2: after verifying, a new account signs in and answers "What
+  // brings you to Vending Connector?" (its signup intent is on the account).
   const loginHref = storefrontSlug
     ? `/login?storefront=${encodeURIComponent(storefrontSlug)}`
     : "/login";
+  const continueHref = storefrontSlug ? loginHref : "/login?redirect=%2Fwelcome";
 
   useEffect(() => {
     const token = searchParams.get("token");
@@ -83,11 +86,11 @@ function VerifyEmailContent({ initialBrand }: { initialBrand: AuthBrand | null }
               <p className="text-sm text-black-primary/60 mb-6">
                 {brand
                   ? `Your email has been verified. Sign in to start ordering from ${brand.display_name}.`
-                  : "Your email has been verified. You can now sign in to your account."}
+                  : "Your email is verified. Sign in to finish setting up your account."}
               </p>
               <Link
-                href={loginHref}
-                className={`block w-full py-3 px-4 font-semibold rounded-xl transition-colors ${brand ? "" : "bg-green-primary hover:bg-green-hover text-white"}`}
+                href={continueHref}
+                className={`block w-full py-3 px-4 font-semibold rounded-xl transition-colors ${brand ? "" : "bg-green-primary hover:bg-green-hover text-navy"}`}
                 style={brand ? { background: brand.primary_color, color: brand.accent_color } : undefined}
               >
                 Sign In

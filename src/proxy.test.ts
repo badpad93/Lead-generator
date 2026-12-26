@@ -163,3 +163,15 @@ describe("REG-06: emailed token pages load signed out and are never indexed", ()
     }
   });
 });
+
+describe("signed-out homepage (Sprint 2)", () => {
+  it("serves the platform homepage at / and the service journeys publicly", async () => {
+    const home = await proxy(req("/", "vendingconnector.com"));
+    expect(home.headers.get("x-middleware-rewrite")).toBeNull();
+    expect(home.headers.get("location")).toBeNull();
+    for (const p of ["/services/coffee", "/services/financing"]) {
+      const res = await proxy(req(p, "vendingconnector.com"));
+      expect(res.headers.get("location")).toBeNull();
+    }
+  });
+});

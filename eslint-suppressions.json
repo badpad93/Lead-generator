@@ -28,11 +28,6 @@
       "count": 1
     }
   },
-  "src/app/HomePageClient.tsx": {
-    "max-lines": {
-      "count": 1
-    }
-  },
   "src/app/account/agreements/[id]/page.tsx": {
     "@typescript-eslint/no-unused-vars": {
       "count": 2
@@ -2076,7 +2071,7 @@
   },
   "src/app/auth/callback/CallbackClient.tsx": {
     "@next/next/no-location-assign-relative-destination": {
-      "count": 9
+      "count": 8
     },
     "complexity": {
       "count": 1
@@ -2436,14 +2431,11 @@
     }
   },
   "src/app/components/Navbar.tsx": {
-    "@next/next/no-location-assign-relative-destination": {
-      "count": 2
-    },
     "complexity": {
       "count": 4
     },
     "max-depth": {
-      "count": 3
+      "count": 1
     },
     "max-lines": {
       "count": 1
@@ -2518,9 +2510,9 @@
       "count": 1
     }
   },
-  "src/app/dashboard/page.tsx": {
+  "src/app/dashboard/LegacyDashboard.tsx": {
     "@next/next/no-location-assign-relative-destination": {
-      "count": 3
+      "count": 2
     },
     "@typescript-eslint/no-unused-vars": {
       "count": 3
@@ -2602,14 +2594,8 @@
     }
   },
   "src/app/login/LoginClient.tsx": {
-    "@next/next/no-location-assign-relative-destination": {
-      "count": 2
-    },
     "complexity": {
-      "count": 3
-    },
-    "max-depth": {
-      "count": 1
+      "count": 2
     },
     "react-hooks/set-state-in-effect": {
       "count": 1
@@ -3541,19 +3527,7 @@
     }
   },
   "src/app/signup/SignupClient.tsx": {
-    "@next/next/no-location-assign-relative-destination": {
-      "count": 1
-    },
     "complexity": {
-      "count": 2
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 4
-    },
-    "react-hooks/set-state-in-effect": {
       "count": 1
     }
   },

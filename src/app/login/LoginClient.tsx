@@ -1,5 +1,6 @@
 "use client";
 import { safeRedirectPath } from "@/lib/safeRedirect";
+import { afterSignIn } from "@/lib/experience/onboardingGate";
 
 import { Suspense, useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
@@ -136,22 +137,12 @@ function LoginContent({ initialBrand }: { initialBrand: AuthBrand | null }) {
           const res = await fetch("/api/auth/me", {
             headers: { Authorization: `Bearer ${session.access_token}` },
           });
-          if (res.ok) {
-            const profile = await res.json();
-            // Storefront customers skip the completeness gate —
-            // their shipping info is collected at checkout, and
-            // /complete-profile would strand them away from the
-            // shop they were invited to.
-            const isStorefrontCustomer =
-              profile.role === "customer" || !!profile.storefront_tenant_id;
-            if (
-              !isStorefrontCustomer &&
-              (!profile.phone || !profile.address || !profile.city || !profile.state || !profile.zip)
-            ) {
-              window.location.href = "/complete-profile";
-              return;
-            }
-          }
+          // Sprint 2: no profile-completeness gate. A brand-new account
+          // answers "What brings you here?" first; everyone else goes
+          // straight to where they were headed.
+          const profile = res.ok ? await res.json() : null;
+          window.location.href = afterSignIn(session.user, profile, safeRedirectPath(searchParams.get("redirect")));
+          return;
         } catch {}
         const redirect = safeRedirectPath(searchParams.get("redirect"));
         window.location.href = redirect;
@@ -246,22 +237,9 @@ function LoginContent({ initialBrand }: { initialBrand: AuthBrand | null }) {
         return;
       }
 
-      if (profile) {
-        // Storefront customers skip the completeness gate — see the
-        // session-restore check above for the reasoning.
-        const isStorefrontCustomer =
-          profile.role === "customer" || !!profile.storefront_tenant_id;
-        if (
-          !isStorefrontCustomer &&
-          (!profile.phone || !profile.address || !profile.city || !profile.state || !profile.zip)
-        ) {
-          window.location.href = "/complete-profile";
-          return;
-        }
-      }
-
-      const redirect = safeRedirectPath(searchParams.get("redirect"));
-      window.location.href = redirect;
+      // Sprint 2: no profile-completeness gate (see the session-restore
+      // path above); new accounts see the interest step first.
+      window.location.href = afterSignIn(data.session.user, profile, safeRedirectPath(searchParams.get("redirect")));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Sign in failed");
       setLoading(null);

@@ -7,6 +7,8 @@ import { Loader2 } from "lucide-react";
 import { createBrowserClient } from "@/lib/supabase";
 import { consumeSignupRole, consumeRedirectAfterLogin, consumeAuthFlow, consumeSignupLead, consumeInviteToken } from "@/lib/auth";
 import AuthBrandHeader from "@/app/components/AuthBrandHeader";
+import { consumeStoredIntent } from "@/lib/experience/returnPath";
+import { shouldOnboard, welcomeHref } from "@/lib/experience/onboardingGate";
 import type { AuthBrand } from "@/lib/storefrontAuthContext";
 
 function CallbackContent({ initialBrand }: { initialBrand: AuthBrand | null }) {
@@ -255,18 +257,9 @@ function CallbackContent({ initialBrand }: { initialBrand: AuthBrand | null }) {
           headers: { Authorization: `Bearer ${session.access_token}` },
         });
         if (profileRes.ok) {
-          const profile = await profileRes.json();
-          profileForInvite = profile;
-          const isStorefrontCustomer =
-            profile.role === "customer" || !!profile.storefront_tenant_id;
-          if (
-            !inviteToken &&
-            !isStorefrontCustomer &&
-            (!profile.phone || !profile.address || !profile.city || !profile.state || !profile.zip)
-          ) {
-            window.location.href = "/complete-profile";
-            return;
-          }
+          // Sprint 2: no profile-completeness gate here any more; details
+          // are collected where a step needs them.
+          profileForInvite = await profileRes.json();
         }
       } catch {}
 
@@ -327,7 +320,13 @@ function CallbackContent({ initialBrand }: { initialBrand: AuthBrand | null }) {
       }
 
       const savedRedirect = consumeRedirectAfterLogin();
-      window.location.href = savedRedirect || (isEmployeeSignup ? "/sales" : "/dashboard");
+      // Sprint 2: a new account answers "What brings you here?" first, with
+      // the entry point's intent and return destination carried through.
+      const stored = consumeStoredIntent();
+      const destination = savedRedirect || stored.next || (isEmployeeSignup ? "/sales" : "/dashboard");
+      window.location.href = shouldOnboard(session.user, profileForInvite)
+        ? welcomeHref(destination, stored.intent)
+        : destination;
     }
 
     handleCallback();
