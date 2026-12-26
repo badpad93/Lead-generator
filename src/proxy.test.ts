@@ -19,6 +19,7 @@ vi.mock("@supabase/supabase-js", () => ({
 
 import { proxy } from "./proxy";
 import { TOKEN_PAGE_PREFIXES } from "@/lib/tokenPages";
+import { USE_CASES } from "@/lib/experience/useCases";
 
 const PREVIEW_HOST = "lead-generator-git-claude-v-030322-jamespadden93-9369s-projects.vercel.app";
 const saved: Record<string, string | undefined> = {};
@@ -173,5 +174,21 @@ describe("signed-out homepage (Sprint 2)", () => {
       const res = await proxy(req(p, "vendingconnector.com"));
       expect(res.headers.get("location")).toBeNull();
     }
+  });
+});
+
+describe("How It Works is public", () => {
+  it("serves /how-it-works to signed-out visitors", async () => {
+    const res = await proxy(req("/how-it-works", "vendingconnector.com"));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("location")).toBeNull();
+  });
+
+  // The page links public destinations directly and sends everything else
+  // through signup and back; that choice must match the real auth gate.
+  it.each(USE_CASES.map((u) => [u.id, u.start.href, u.start.public] as const))("%s start link (%s) public=%s matches the gate", async (_id, href, isPublic) => {
+    const res = await proxy(req(href, "vendingconnector.com"));
+    if (isPublic) expect(res.headers.get("location")).toBeNull();
+    else expect(res.headers.get("location")).toContain("/login?redirect=");
   });
 });
