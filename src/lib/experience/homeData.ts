@@ -151,6 +151,7 @@ export async function loadHomeSummary(user: User): Promise<HomeSummary> {
     interests: sanitizeInterests(meta.interests),
     onboarded: !!meta.onboarding_completed_at,
     locatorNotice: noticeFor(user, r),
+    featured: r.profile?.featured === true,
     ...Object.assign({}, ...sections),
   };
 }

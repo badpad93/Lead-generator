@@ -12,6 +12,10 @@ const HIDDEN_PREFIXES = [
   "/signup", "/login", "/complete-profile", "/check-email", "/verify-email",
 ];
 
+/** The homepage and service journeys keep one call to action: the free account. */
+const SINGLE_CTA_PAGES = ["/", "/services"];
+
 export function hideFinancingFab(pathname: string): boolean {
-  return isAppShellPath(pathname) || HIDDEN_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  if (isAppShellPath(pathname) || SINGLE_CTA_PAGES.includes(pathname) || pathname.startsWith("/services/")) return true;
+  return HIDDEN_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }

@@ -14,6 +14,7 @@ vi.mock("next/headers", () => ({ headers: async () => ({ get: (k: string) => hea
 vi.mock("next/navigation", () => ({ usePathname: () => nav.pathname }));
 vi.mock("./globals.css", () => ({}));
 vi.mock("./components/Navbar", () => ({ default: () => createElement("nav", { "data-testid": "site-nav" }) }));
+vi.mock("./components/experience/PrimaryNav", () => ({ default: () => createElement("nav", { "data-testid": "site-nav" }) }));
 vi.mock("./components/Footer", () => ({ default: () => createElement("footer", { "data-testid": "site-footer" }) }));
 vi.mock("./components/FinancingFab", () => ({ default: () => createElement("div", { "data-testid": "financing-fab" }) }));
 vi.mock("./components/MagicLinkHashCatcher", () => ({ default: () => null }));

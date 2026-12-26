@@ -23,11 +23,12 @@ export interface CapabilityProfile {
   city: string | null;
   state: string | null;
   zip: string | null;
+  featured: boolean | null;
   created_at: string | null;
 }
 
 const PROFILE_COLUMNS =
-  "id, role, full_name, email, locator_status, coffee_access_enabled, storefront_tenant_id, phone, address, city, state, zip, created_at";
+  "id, role, full_name, email, locator_status, coffee_access_enabled, storefront_tenant_id, phone, address, city, state, zip, featured, created_at";
 
 async function maybe<T>(q: PromiseLike<{ data: T | null }>): Promise<T | null> {
   try {

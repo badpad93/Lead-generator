@@ -67,11 +67,11 @@ function Body({ h }: { h: HomeSummary }) {
 
 function OnboardingPrompt() {
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-green-200 bg-green-50 p-5 sm:flex-row sm:items-center sm:justify-between">
-      <p className="text-sm text-navy">
-        <strong>Tell us what brings you here</strong> and we&apos;ll tailor your home to it.
+    <div className="flex flex-col gap-3 rounded-2xl border border-gray-100 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+      <p className="text-sm text-gray-700">
+        <strong className="text-navy">Tell us what brings you here</strong> and we&apos;ll tailor your home to it.
       </p>
-      <Link href="/welcome" className="shrink-0 rounded-xl bg-green-primary px-4 py-2 text-center text-sm font-semibold text-navy hover:bg-green-hover">
+      <Link href="/welcome" className="shrink-0 rounded-xl border border-navy-100 px-4 py-2 text-center text-sm font-semibold text-navy hover:bg-navy-50">
         Choose my goals
       </Link>
     </div>

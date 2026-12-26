@@ -58,6 +58,8 @@ export interface HomeSummary {
   interests: InterestKey[];
   onboarded: boolean;
   locatorNotice: LocatorNotice | null;
+  /** REV-02: featured placement is arranged by the team; shown, never sold. */
+  featured: boolean;
   operator?: OperatorHome;
   coffee?: CoffeeHome;
   locator?: LocatorHome;

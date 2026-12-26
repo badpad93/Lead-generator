@@ -11,6 +11,7 @@ import {
 } from "@/lib/storefrontCtxCookie";
 import { canonicalRedirectTarget } from "@/lib/canonicalHost";
 import { isTokenPage, TOKEN_PAGE_PREFIXES, TOKEN_PAGE_ROBOTS } from "@/lib/tokenPages";
+import { EXPERIENCE_V2 } from "@/lib/experience/flag";
 
 /**
  * Auth model: allowlist-based.
@@ -367,8 +368,9 @@ export async function proxy(req: NextRequest) {
     return stampLock(NextResponse.redirect(dashboardUrl));
   }
 
-  // Signed-out root: serve /smart-coolers at "/".
-  if (pathname === "/" && !user) return stampLock(NextResponse.rewrite(new URL("/smart-coolers", req.url)));
+  // Signed-out root: Sprint 2 serves the platform homepage at "/"; with the
+  // experience kill switch off, "/" is the smart-coolers landing as before.
+  if (pathname === "/" && !user && !EXPERIENCE_V2) return stampLock(NextResponse.rewrite(new URL("/smart-coolers", req.url)));
 
   // LOCK: enrolled customers only get the customer allowlist. Their
   // storefront itself (/coffee/o/…) is a public path and never reaches

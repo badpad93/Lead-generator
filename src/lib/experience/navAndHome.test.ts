@@ -34,7 +34,11 @@ describe("guest navigation", () => {
 describe("financing button placement", () => {
   it("stays off operational screens and on public pages", () => {
     for (const p of ["/dashboard", "/coffee/orders", "/placement/contracts", "/admin", "/sales/leads", "/welcome", "/signup"]) expect(hideFinancingFab(p)).toBe(true);
-    for (const p of ["/", "/machines-for-sale", "/services/financing", "/smart-coolers"]) expect(hideFinancingFab(p)).toBe(false);
+    for (const p of ["/machines-for-sale", "/smart-coolers", "/browse-requests"]) expect(hideFinancingFab(p)).toBe(false);
+  });
+
+  it("stays off the homepage and service journeys, which keep one call to action", () => {
+    for (const p of ["/", "/services/financing", "/services/coffee"]) expect(hideFinancingFab(p)).toBe(true);
   });
 });
 

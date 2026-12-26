@@ -30,15 +30,20 @@ function Brand({ home }: { home: string }) {
   );
 }
 
-function GuestActions() {
+/** On the sign-in and sign-up pages the header doesn't repeat the page's own action. */
+function GuestActions({ pathname }: { pathname: string }) {
   return (
     <div className="hidden items-center gap-2 xl:flex">
-      <Link href="/login" className="rounded-lg px-3 py-2 text-sm font-semibold text-navy hover:bg-navy-50">
-        Sign in
-      </Link>
-      <Link href="/signup" className="rounded-lg bg-green-primary px-4 py-2 text-sm font-semibold text-navy hover:bg-green-hover">
-        Create Free Account
-      </Link>
+      {!pathname.startsWith("/login") && (
+        <Link href="/login" className="rounded-lg px-3 py-2 text-sm font-semibold text-navy hover:bg-navy-50">
+          Sign in
+        </Link>
+      )}
+      {!pathname.startsWith("/signup") && (
+        <Link href="/signup" className="rounded-lg bg-green-primary px-4 py-2 text-sm font-semibold text-navy hover:bg-green-hover">
+          Create Free Account
+        </Link>
+      )}
     </div>
   );
 }
@@ -79,7 +84,7 @@ export default function PrimaryNav() {
           </div>
           <DesktopGroups groups={v.groups} />
           <div className="flex items-center gap-2">
-            {state.status === "guest" && <GuestActions />}
+            {state.status === "guest" && <GuestActions pathname={pathname} />}
             {v.signedIn && <div className="hidden xl:block"><AccountMenu name={v.name || "Account"} email={v.email} items={v.secondary} /></div>}
             <button type="button" onClick={() => setDrawerPath(pathname)} className="rounded-lg p-2 text-navy hover:bg-gray-100 xl:hidden" aria-label="Open menu">
               <Menu className="h-6 w-6" />

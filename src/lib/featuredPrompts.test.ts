@@ -6,7 +6,10 @@ import { join } from "node:path";
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 
 describe("featured subscription prompts are gone", () => {
-  it.each(["src/app/dashboard/page.tsx", "src/app/browse-operators/page.tsx", "src/app/become-featured/page.tsx"])("%s has no purchase prompt", (file) => {
+  it.each([
+    "src/app/dashboard/page.tsx", "src/app/dashboard/LegacyDashboard.tsx", "src/app/dashboard/home/OperatorHome.tsx",
+    "src/app/browse-operators/page.tsx", "src/app/become-featured/page.tsx",
+  ])("%s has no purchase prompt", (file) => {
     const src = read(file);
     expect(src).not.toMatch(/\$29\.99/);
     // At most the status lookup (GET); no subscribe/cancel calls.
@@ -18,7 +21,8 @@ describe("featured subscription prompts are gone", () => {
     expect(read("src/app/become-featured/page.tsx")).toContain('permanentRedirect("/browse-operators")');
   });
 
-  it("featured operators still see their status", () => {
-    expect(read("src/app/dashboard/page.tsx")).toContain("Featured Operator");
+  it("featured operators still see their status (new home and the legacy dashboard)", () => {
+    expect(read("src/app/dashboard/home/OperatorHome.tsx")).toContain("Featured Operator");
+    expect(read("src/app/dashboard/LegacyDashboard.tsx")).toContain("Featured Operator");
   });
 });

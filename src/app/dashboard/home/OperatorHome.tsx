@@ -1,3 +1,4 @@
+import { Crown } from "lucide-react";
 import { launchSteps, isEstablishedOperator, statusLabel, type HomeSummary, type OperatorHome as Op } from "@/lib/experience/home";
 import { Empty, Items, NextSteps, QuickLinks, Section, Stats } from "./ui";
 import { OperatorCoffee } from "./CoffeeSection";
@@ -79,6 +80,19 @@ function EstablishedOperator({ op }: { op: Op }) {
   );
 }
 
+/** REV-02: status only; featured placement is arranged by the team. */
+function FeaturedStatus() {
+  return (
+    <div className="flex items-start gap-3 rounded-2xl border border-green-200 bg-green-50 p-5" data-testid="featured-status">
+      <Crown className="mt-0.5 h-5 w-5 shrink-0 text-amber-500" aria-hidden="true" />
+      <div>
+        <p className="font-bold text-navy">Featured Operator</p>
+        <p className="mt-1 text-sm text-gray-700">Your full profile is visible to all visitors in the operator directory.</p>
+      </div>
+    </div>
+  );
+}
+
 export default function OperatorHomeView({ h }: { h: HomeSummary }) {
   const op = h.operator;
   if (!op) return null;
@@ -86,6 +100,7 @@ export default function OperatorHomeView({ h }: { h: HomeSummary }) {
   const showCoffee = !!h.coffee && (h.capabilities.includes("coffee_program") || h.capabilities.includes("storefront_owner"));
   return (
     <div className="space-y-6">
+      {h.featured && <FeaturedStatus />}
       {established ? <EstablishedOperator op={op} /> : <NewOperator h={h} op={op} />}
       {showCoffee && h.coffee && <OperatorCoffee coffee={h.coffee} hasProgram={h.capabilities.includes("coffee_program")} />}
     </div>

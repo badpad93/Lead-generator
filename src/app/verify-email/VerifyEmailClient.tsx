@@ -90,7 +90,7 @@ function VerifyEmailContent({ initialBrand }: { initialBrand: AuthBrand | null }
               </p>
               <Link
                 href={continueHref}
-                className={`block w-full py-3 px-4 font-semibold rounded-xl transition-colors ${brand ? "" : "bg-green-primary hover:bg-green-hover text-white"}`}
+                className={`block w-full py-3 px-4 font-semibold rounded-xl transition-colors ${brand ? "" : "bg-green-primary hover:bg-green-hover text-navy"}`}
                 style={brand ? { background: brand.primary_color, color: brand.accent_color } : undefined}
               >
                 Sign In
