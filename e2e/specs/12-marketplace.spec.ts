@@ -56,7 +56,8 @@ test("explore shows every category, and listings stay behind sign-in", async ({ 
   // A signed-out visitor who picks a listing is asked to sign in, and the
   // listing they chose is kept as the destination.
   await page.getByTestId("preview-machine").click();
-  await expect(page).toHaveURL(new RegExp(`redirect=%2Fmachines-for-sale%2F${MARKETPLACE_IDS.machine}`));
+  // (the login bounce, or the contextual /join prompt once that ships).
+  await expect(page).toHaveURL(new RegExp(`(redirect|next)=%2Fmachines-for-sale%2F${MARKETPLACE_IDS.machine}`));
 
 });
 

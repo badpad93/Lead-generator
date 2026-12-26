@@ -206,13 +206,13 @@ describe("Marketplace discovery is public", () => {
   it.each(MARKETPLACE_CATEGORIES.map((c) => [c.id, c.href] as const))("%s links to %s behind the expected gate", async (id, href) => {
     const res = await proxy(req(href, "vendingconnector.com"));
     const gated = ["locations", "machines", "routes"].includes(id);
-    if (gated) expect(res.headers.get("location")).toContain("/login?redirect=");
+    if (gated) expect(res.headers.get("location")).toMatch(/\/(login\?redirect|join\?next)=/);
     else expect(res.headers.get("location")).toBeNull();
   });
 
   it.each(["/requests/abc", "/machines-for-sale/abc", "/routes-for-sale/abc"])("listing detail %s stays behind sign-in", async (path) => {
     const res = await proxy(req(path, "vendingconnector.com"));
-    expect(res.headers.get("location")).toContain("/login?redirect=");
+    expect(res.headers.get("location")).toMatch(/\/(login\?redirect|join\?next)=/);
   });
 });
 
