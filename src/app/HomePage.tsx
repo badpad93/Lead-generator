@@ -6,6 +6,7 @@ import TrackedLink from "@/app/components/experience/TrackedLink";
 import ServiceIcon from "@/app/components/experience/ServiceIcon";
 import SignedInRedirect from "@/app/components/experience/SignedInRedirect";
 import { TEN_TEN_TEN } from "@/lib/experience/offers";
+import { AUDIENCES as GROUPS, GETTING_STARTED as STEPS } from "@/lib/experience/useCases";
 
 /**
  * Public homepage. It leads with the 10/10/10 offer and a direct link to
@@ -13,18 +14,6 @@ import { TEN_TEN_TEN } from "@/lib/experience/offers";
  * came for and create a free account. Offer wording lives in
  * src/lib/experience/offers.ts; there are no statistics or testimonials.
  */
-
-const GROUPS: Array<{ id: Service["audience"]; title: string; lead: string }> = [
-  { id: "operators", title: "Run a vending business", lead: "Equipment, money, locations and new revenue, in one account." },
-  { id: "businesses", title: "Bring vending to your business", lead: "Vending machines and coffee for your location or workplace." },
-  { id: "partners", title: "Partner with Vending Connector", lead: "Earn by finding locations or supplying equipment." },
-];
-
-const STEPS = [
-  { title: "Create your free account", body: "Your name, email and a password. That's it." },
-  { title: "Tell us what you need", body: "Pick what brings you here. You can choose more than one." },
-  { title: "Get a home built around it", body: "See only what's relevant to you, with the next step always clear." },
-];
 
 const CTA_STYLES = {
   solid: "bg-green-primary text-navy shadow-sm hover:bg-green-hover",

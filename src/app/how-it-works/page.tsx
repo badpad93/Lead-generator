@@ -1,263 +1,226 @@
-"use client";
-
 import Link from "next/link";
-import {
-  ClipboardList,
-  Search,
-  MessageSquare,
-  CheckCircle2,
-  Truck,
-  Building2,
-  MapPin,
-  UserPlus,
-  ChevronDown,
-  ChevronUp,
-  ArrowRight,
-} from "lucide-react";
-import { useState } from "react";
+import { ArrowRight, Check, Info } from "lucide-react";
+import { AUDIENCES, GETTING_STARTED, HOW_IT_WORKS_FAQ, casesForAudience, type UseCase } from "@/lib/experience/useCases";
+import { TEN_TEN_TEN } from "@/lib/experience/offers";
+import ServiceIcon from "@/app/components/experience/ServiceIcon";
+import TrackedLink from "@/app/components/experience/TrackedLink";
+import StartLink from "./StartLink";
 
-const STEPS = [
-  {
-    icon: ClipboardList,
-    title: "Post Your Location or Listing",
-    desc: "Describe your space, foot traffic, and what type of vending machine you need — or list your available machines as an operator.",
-  },
-  {
-    icon: Search,
-    title: "Get Discovered",
-    desc: "Operators browse open requests. Location managers browse operator profiles. Our matching helps connect the right people.",
-  },
-  {
-    icon: MessageSquare,
-    title: "Purchase & Contact",
-    desc: "Buy a lead to unlock full contact details. Reach out directly to discuss commission terms, machine types, installation timelines, and more.",
-  },
-  {
-    icon: CheckCircle2,
-    title: "Machine Gets Installed",
-    desc: "Finalize the deal, schedule installation, and start generating revenue. Leave a review to help the community.",
-  },
-];
+/**
+ * Public reference for every way to use Vending Connector: who each use
+ * case is for, the steps as the product runs them, what the team reviews,
+ * and a link to start. Content lives in src/lib/experience/useCases.ts.
+ */
 
-const ROLES = [
-  {
-    icon: Truck,
-    title: "Vending Operators",
-    color: "bg-green-50 text-green-primary",
-    items: [
-      "Browse hundreds of open location requests",
-      "Filter by city, state, location type, and traffic",
-      "Apply directly to locations that match your service area",
-      "Manage all your applications in one dashboard",
-      "Get verified to stand out from competitors",
-      "Receive messages and negotiate terms",
-    ],
-  },
-  {
-    icon: MapPin,
-    title: "Locators",
-    color: "bg-emerald-50 text-emerald-600",
-    items: [
-      "Scout and find great vending locations",
-      "Create listings with location details and photos",
-      "Sell leads to operators on the marketplace",
-      "Earn money for every lead purchased",
-      "Track your listings and sales from your dashboard",
-      "Build a reputation with ratings and reviews",
-    ],
-  },
-  {
-    icon: Building2,
-    title: "Location Managers",
-    color: "bg-blue-50 text-blue-600",
-    items: [
-      "Post a detailed request for your property",
-      "Specify machine types, traffic, and commission terms",
-      "Receive applications from verified operators",
-      "Review operator profiles, ratings, and reviews",
-      "Accept the best match for your location",
-      "Track everything from your dashboard",
-    ],
-  },
-  {
-    icon: UserPlus,
-    title: "Location Requests",
-    color: "bg-emerald-50 text-emerald-600",
-    items: [
-      "Request a vending machine for any location you frequent",
-      "Office break rooms, gyms, apartment lobbies — anywhere",
-      "Operators see your request and respond",
-      "Help bring vending to underserved locations",
-      "No commitment required — just submit and wait",
-      "Get notified when an operator is interested",
-    ],
-  },
-];
-
-const FAQ = [
-  {
-    q: "How much does Vending Connector cost?",
-    a: "Browsing locations and operators is completely free. You can view city, state, and industry for every listing. To unlock full details like contact info and addresses, you purchase individual leads.",
-  },
-  {
-    q: "How does the matching process work?",
-    a: "When you post a request, operators can browse it by city, state, and industry. Operators purchase the lead to unlock full details, or contact the admin to get connected with you.",
-  },
-  {
-    q: "Do I need to be a verified operator?",
-    a: "No, but verified operators get a badge that helps build trust. Verification involves confirming your business details.",
-  },
-  {
-    q: "What types of vending machines are supported?",
-    a: "All types — snack, beverage, combo, healthy, coffee, frozen, fresh food, personal care, electronics, and custom/specialty machines.",
-  },
-  {
-    q: "How do commissions work?",
-    a: "Commission terms are negotiated directly between operators and location managers. Some locations offer commission; others don't. It's all transparent in the request details.",
-  },
-  {
-    q: "Can I post multiple requests?",
-    a: "Absolutely. Location accounts can post as many requests as they need.",
-  },
-];
-
-export default function HowItWorksPage() {
-  const [openFaq, setOpenFaq] = useState<number | null>(null);
-
+function Hero() {
   return (
-    <div>
-      {/* Hero */}
-      <section className="bg-gradient-to-b from-light-warm to-light py-16 px-4">
-        <div className="max-w-4xl mx-auto text-center">
-          <h1 className="text-2xl font-bold text-black-primary mb-4 sm:text-4xl">
-            How Vending Connector Works
-          </h1>
-          <p className="text-lg text-slate-600 max-w-2xl mx-auto">
-            Whether you&apos;re looking for a vending machine or looking to place
-            one, Vending Connector makes it simple.
-          </p>
-        </div>
-      </section>
-
-      {/* Steps */}
-      <section className="max-w-5xl mx-auto px-4 py-16">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
-          {STEPS.map((step, i) => {
-            const Icon = step.icon;
-            return (
-              <div key={i} className="text-center">
-                <div className="w-16 h-16 rounded-2xl bg-green-50 flex items-center justify-center mx-auto mb-4 relative">
-                  <Icon className="w-7 h-7 text-green-primary" />
-                  <span className="absolute -top-2 -right-2 w-7 h-7 rounded-full bg-green-primary text-white text-sm font-bold flex items-center justify-center">
-                    {i + 1}
-                  </span>
-                </div>
-                <h3 className="font-semibold text-black-primary mb-2">{step.title}</h3>
-                <p className="text-sm text-slate-500">{step.desc}</p>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* For Each Role */}
-      <section className="bg-white py-16 px-4">
-        <div className="max-w-5xl mx-auto">
-          <h2 className="text-2xl font-bold text-black-primary text-center mb-12">
-            Built for Every Role
-          </h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            {ROLES.map((role) => {
-              const Icon = role.icon;
-              return (
-                <div
-                  key={role.title}
-                  className="bg-light rounded-xl p-6 border border-slate-100"
-                >
-                  <div
-                    className={`w-12 h-12 rounded-xl ${role.color} flex items-center justify-center mb-4`}
-                  >
-                    <Icon className="w-6 h-6" />
-                  </div>
-                  <h3 className="font-semibold text-black-primary text-lg mb-4">
-                    {role.title}
-                  </h3>
-                  <ul className="space-y-2.5">
-                    {role.items.map((item, i) => (
-                      <li
-                        key={i}
-                        className="flex items-start gap-2 text-sm text-slate-600"
-                      >
-                        <CheckCircle2 className="w-4 h-4 text-emerald-500 mt-0.5 shrink-0" />
-                        {item}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* FAQ */}
-      <section className="max-w-3xl mx-auto px-4 py-16">
-        <h2 className="text-2xl font-bold text-black-primary text-center mb-8">
-          Frequently Asked Questions
-        </h2>
-        <div className="space-y-3">
-          {FAQ.map((item, i) => (
-            <div
-              key={i}
-              className="bg-white rounded-xl border border-slate-200 overflow-hidden"
-            >
-              <button
-                onClick={() => setOpenFaq(openFaq === i ? null : i)}
-                className="w-full flex items-center justify-between p-5 text-left"
-              >
-                <span className="font-medium text-black-primary">{item.q}</span>
-                {openFaq === i ? (
-                  <ChevronUp className="w-5 h-5 text-slate-400 shrink-0" />
-                ) : (
-                  <ChevronDown className="w-5 h-5 text-slate-400 shrink-0" />
-                )}
-              </button>
-              {openFaq === i && (
-                <div className="px-5 pb-5 pt-0 text-sm text-slate-600 border-t border-slate-100 mt-0 pt-4">
-                  {item.a}
-                </div>
-              )}
+    <section className="bg-navy text-white">
+      <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 md:py-20 lg:px-8">
+        <p className="text-sm font-semibold uppercase tracking-wider text-green-primary">How it works</p>
+        <h1 className="mt-4 max-w-3xl text-4xl font-bold leading-tight tracking-tight sm:text-5xl">Every way to use Vending Connector</h1>
+        <p className="mt-5 max-w-2xl text-lg leading-relaxed text-navy-100">
+          Find what you came for, see exactly how it works, and start when you&apos;re ready. Look around freely: you only need a free account to get going.
+        </p>
+        <nav aria-label="Use cases" className="mt-10 grid gap-6 md:grid-cols-3">
+          {AUDIENCES.map((a) => (
+            <div key={a.id}>
+              <a href={`#${a.id}`} className="text-sm font-semibold uppercase tracking-wider text-navy-100 hover:text-white">{a.title}</a>
+              <ul className="mt-3 flex flex-wrap gap-2">
+                {casesForAudience(a.id).map((u) => (
+                  <li key={u.id}>
+                    <a
+                      href={`#${u.id}`}
+                      className={`inline-flex rounded-full px-3 py-1.5 text-sm font-medium ring-1 transition-colors ${u.featured ? "bg-green-primary text-navy ring-green-primary hover:bg-green-hover" : "text-white ring-white/25 hover:bg-white/10"}`}
+                    >
+                      {u.short}
+                    </a>
+                  </li>
+                ))}
+              </ul>
             </div>
           ))}
-        </div>
-      </section>
+        </nav>
+      </div>
+    </section>
+  );
+}
 
-      {/* CTA */}
-      <section className="bg-black-primary py-16 px-4">
-        <div className="max-w-3xl mx-auto text-center">
-          <h2 className="text-3xl font-bold text-white mb-4">
-            Ready to Get Started?
-          </h2>
-          <p className="text-slate-300 mb-8">
-            Join hundreds of operators and locations already using Vending Connector.
-          </p>
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Link
-              href="/post-request"
-              className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-green-primary text-white rounded-xl font-semibold hover:bg-green-hover transition-colors"
-            >
-              Post a Request
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-            <Link
-              href="/browse-operators"
-              className="inline-flex items-center justify-center gap-2 px-6 py-3 border-2 border-white text-white rounded-xl font-semibold hover:bg-white hover:text-black-primary transition-colors"
-            >
-              Browse Operators
-            </Link>
-          </div>
-        </div>
-      </section>
+function GettingStarted() {
+  return (
+    <section className="border-b border-gray-100 bg-light">
+      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+        <h2 className="text-2xl font-bold tracking-tight text-navy">Getting started is the same for everyone</h2>
+        <ol className="mt-8 grid gap-8 md:grid-cols-3">
+          {GETTING_STARTED.map((step, i) => (
+            <li key={step.title} className="flex gap-4">
+              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-navy text-sm font-bold text-white">{i + 1}</span>
+              <div>
+                <h3 className="font-semibold text-navy">{step.title}</h3>
+                <p className="mt-1 text-sm leading-relaxed text-gray-600">{step.body}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
+  );
+}
+
+function Steps({ steps }: { steps: string[] }) {
+  return (
+    <ol className="mt-3 space-y-3">
+      {steps.map((step, i) => (
+        <li key={step} className="flex gap-3 text-gray-700">
+          <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-green-50 text-xs font-bold text-green-dark">{i + 1}</span>
+          <span className="leading-relaxed">{step}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Notes({ notes }: { notes: string[] }) {
+  if (!notes.length) return null;
+  return (
+    <div>
+      <h4 className="text-sm font-semibold uppercase tracking-wider text-gray-500">Good to know</h4>
+      <ul className="mt-3 space-y-2">
+        {notes.map((n) => (
+          <li key={n} className="flex gap-2 text-sm leading-relaxed text-gray-600">
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-gray-400" aria-hidden="true" />
+            {n}
+          </li>
+        ))}
+      </ul>
     </div>
+  );
+}
+
+function Actions({ u }: { u: UseCase }) {
+  return (
+    <div className="flex flex-col items-start gap-3">
+      <StartLink
+        id={u.id}
+        href={u.start.href}
+        isPublic={u.start.public}
+        service={u.service}
+        className="inline-flex items-center justify-center gap-2 rounded-xl bg-green-primary px-5 py-3 font-semibold text-navy transition-colors hover:bg-green-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-primary"
+      >
+        {u.start.label}
+        <ArrowRight className="h-4 w-4" aria-hidden="true" />
+      </StartLink>
+      {!u.start.public && <p className="text-xs text-gray-500">Free account required.</p>}
+      {u.service && (
+        <Link href={`/services/${u.service}`} className="text-sm font-semibold text-green-dark hover:underline">More about this service</Link>
+      )}
+    </div>
+  );
+}
+
+function UseCaseCard({ u }: { u: UseCase }) {
+  const frame = u.featured ? "border-green-primary ring-2 ring-green-primary/30" : "border-gray-200";
+  return (
+    <article id={u.id} data-testid="use-case" className={`scroll-mt-24 rounded-2xl border bg-white p-6 shadow-sm sm:p-8 ${frame}`}>
+      {u.featured && <p className="mb-4 inline-flex rounded-full bg-green-primary px-3 py-1 text-xs font-bold uppercase tracking-wider text-navy">Featured program</p>}
+      <div className="flex items-start gap-4">
+        <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-green-50 text-green-dark">
+          <ServiceIcon slug={u.id} className="h-5 w-5" />
+        </span>
+        <div>
+          <h3 className="text-xl font-bold text-navy">{u.title}</h3>
+          <p className="mt-1 text-sm font-medium text-gray-500">For {u.who.charAt(0).toLowerCase() + u.who.slice(1)}</p>
+        </div>
+      </div>
+      <p className="mt-4 text-gray-700">{u.description}</p>
+      <div className="mt-6 grid gap-8 lg:grid-cols-[3fr_2fr]">
+        <div>
+          <h4 className="text-sm font-semibold uppercase tracking-wider text-gray-500">How it works</h4>
+          <Steps steps={u.steps} />
+        </div>
+        <div className="space-y-6">
+          <Notes notes={u.notes} />
+          <Actions u={u} />
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function AudienceSection({ id, title, lead, alt }: { id: UseCase["audience"]; title: string; lead: string; alt: boolean }) {
+  return (
+    <section id={id} className={`scroll-mt-20 ${alt ? "bg-light" : "bg-white"}`}>
+      <div className="mx-auto max-w-5xl px-4 py-14 sm:px-6 md:py-20">
+        <h2 className="text-3xl font-bold tracking-tight text-navy">{title}</h2>
+        <p className="mt-2 text-gray-600">{lead}</p>
+        <div className="mt-8 space-y-6">
+          {casesForAudience(id).map((u) => (
+            <UseCaseCard key={u.id} u={u} />
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Faq() {
+  return (
+    <section className="border-t border-gray-100 bg-light">
+      <div className="mx-auto max-w-3xl px-4 py-14 sm:px-6 md:py-20">
+        <h2 className="text-3xl font-bold tracking-tight text-navy">Common questions</h2>
+        <div className="mt-8 space-y-3">
+          {HOW_IT_WORKS_FAQ.map((f) => (
+            <details key={f.q} className="group rounded-xl border border-gray-200 bg-white">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 p-5 font-medium text-navy">
+                {f.q}
+                <ArrowRight className="h-4 w-4 shrink-0 text-gray-400 transition-transform group-open:rotate-90" aria-hidden="true" />
+              </summary>
+              <p className="border-t border-gray-100 px-5 pb-5 pt-4 text-sm leading-relaxed text-gray-600">{f.a}</p>
+            </details>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function ClosingCta() {
+  return (
+    <section className="bg-navy">
+      <div className="mx-auto flex max-w-7xl flex-col items-start gap-6 px-4 py-14 sm:px-6 md:flex-row md:items-center md:justify-between lg:px-8">
+        <div>
+          <h2 className="text-2xl font-bold text-white sm:text-3xl">Ready to start?</h2>
+          <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-sm text-navy-100">
+            {["Free to join", "No credit card", "One account for everything"].map((t) => (
+              <li key={t} className="flex items-center gap-1.5">
+                <Check className="h-4 w-4 text-green-primary" aria-hidden="true" />
+                {t}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center">
+          <TrackedLink href="/signup" event="how_it_works_signup_click" className="inline-flex items-center justify-center gap-2 rounded-xl bg-green-primary px-6 py-3.5 font-semibold text-navy transition-colors hover:bg-green-hover">
+            Create Your Free Account <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </TrackedLink>
+          <TrackedLink href={TEN_TEN_TEN.applyHref} event="how_it_works_sba_apply_click" className="inline-flex items-center justify-center rounded-xl border border-white/30 px-6 py-3.5 font-semibold text-white transition-colors hover:bg-white/10">
+            {TEN_TEN_TEN.applyLabel}
+          </TrackedLink>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export default function HowItWorksPage() {
+  return (
+    <>
+      <Hero />
+      <GettingStarted />
+      {AUDIENCES.map((a, i) => (
+        <AudienceSection key={a.id} id={a.id} title={a.title} lead={a.lead} alt={i % 2 === 1} />
+      ))}
+      <Faq />
+      <ClosingCta />
+    </>
   );
 }

@@ -79,6 +79,24 @@ test.describe("guest", () => {
     await expect(meta("twitter:title")).toHaveAttribute("content", "Vending Connector | Everything your vending business needs");
   });
 
+  test("How It Works is public and explains every use case", async ({ page, blockedRequests: _blocked }) => {
+    await page.goto("/how-it-works");
+    await expect(page).toHaveURL(/\/how-it-works$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Every way to use Vending Connector");
+    const cards = page.getByTestId("use-case");
+    await expect(cards).toHaveCount(14);
+    await expect(cards.first()).toContainText("10/10/10");
+    await expect(cards.first()).toContainText("No credit check to apply");
+    for (const slug of SERVICE_SLUGS) await expect(page.locator(`[data-testid="use-case"] a[href="/services/${slug}"]`).first()).toBeAttached();
+    // Public destinations are linked directly; the rest go through signup and come back.
+    await expect(page.getByTestId("start-ten-ten-ten")).toHaveAttribute("href", "/financing");
+    await expect(page.getByTestId("start-location-marketplace")).toHaveAttribute("href", "/signup?intent=location-marketplace&next=%2Fbrowse-requests");
+    await expect(page.getByTestId("start-routes")).toHaveAttribute("href", "/signup?next=%2Froutes-for-sale");
+    await page.getByRole("navigation", { name: "Use cases" }).getByRole("link", { name: "Workplace coffee" }).click();
+    await expect(page).toHaveURL(/#workplace-coffee$/);
+    await expect(page.locator("#workplace-coffee")).toBeInViewport();
+  });
+
   test("the personalized APIs refuse signed-out callers", async ({ request, blockedRequests: _blocked }) => {
     expect((await request.get("/api/account/experience")).status()).toBe(401);
     expect((await request.get("/api/account/home")).status()).toBe(401);
@@ -211,6 +229,17 @@ const HOME_CASES: Array<{ key: PersonaKey; kind: string; testId: string }> = [
   { key: "approvedSupplier", kind: "supplier", testId: "home-supplier" },
   { key: "admin", kind: "admin", testId: "home-staff" },
 ];
+
+test.describe("How It Works when signed in", () => {
+  test.use({ viewport: DESKTOP });
+
+  test("start links go straight to the destination", async ({ page, blockedRequests: _blocked }) => {
+    await signIn(page, "operator");
+    await page.goto("/how-it-works");
+    await expect(page.getByTestId("start-location-marketplace")).toHaveAttribute("href", "/browse-requests");
+    await expect(page.getByTestId("start-ten-ten-ten")).toHaveAttribute("href", "/financing");
+  });
+});
 
 test.describe("personalized homes", () => {
   test.use({ viewport: DESKTOP });

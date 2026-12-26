@@ -46,6 +46,7 @@ const PUBLIC_EXACT = new Set<string>([
   "/smart-coolers",          // public machine-focused marketing landing page
   "/locators",               // public "hire a locator" location-services page
   "/services",               // service index (redirects to the homepage list)
+  "/how-it-works",           // public reference for every use case (marketing, lead to signup)
   "/assistant",              // AI assistant — anonymous exploration allowed; the page 404s while assistant.enabled is off
   // Root static assets.
   "/favicon.ico",
