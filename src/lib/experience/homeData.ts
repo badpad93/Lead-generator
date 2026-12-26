@@ -9,6 +9,7 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getCapabilities } from "@/lib/capabilities/server";
 import { has, type ResolvedCapabilities } from "@/lib/capabilities/model";
 import { sanitizeInterests } from "./interests";
+import { locatorStatusNotice } from "@/lib/locatorApproval";
 import type { BusinessHome, CoffeeHome, HomeSummary, LocatorHome, OperatorHome, RecentItem, SupplierHome } from "./home";
 
 type Row = Record<string, unknown>;
@@ -129,11 +130,18 @@ function sectionLoaders(user: User, r: ResolvedCapabilities): Array<Promise<Sect
   return table.filter(([on]) => on).map(([, load]) => load());
 }
 
+function noticeFor(user: User, r: Awaited<ReturnType<typeof getCapabilities>>) {
+  const note = (user.app_metadata ?? {}).locator_review_note;
+  const p = r.profile;
+  return locatorStatusNotice(p?.role, p?.locator_status, p, typeof note === "string" ? note : null);
+}
+
 export async function loadHomeSummary(user: User): Promise<HomeSummary> {
   const r = await getCapabilities(user);
   const sections = await Promise.all(sectionLoaders(user, r));
   const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
   const name = str(r.profile?.full_name) || str(meta.full_name);
+
   return {
     kind: r.kind,
     capabilities: r.capabilities,
@@ -142,6 +150,7 @@ export async function loadHomeSummary(user: User): Promise<HomeSummary> {
     firstName: name.split(" ")[0] || "there",
     interests: sanitizeInterests(meta.interests),
     onboarded: !!meta.onboarding_completed_at,
+    locatorNotice: noticeFor(user, r),
     ...Object.assign({}, ...sections),
   };
 }

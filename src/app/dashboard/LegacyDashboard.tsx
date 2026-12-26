@@ -222,7 +222,7 @@ function LeadGeneratorCard({ role, locatorStatus }: { role: string; locatorStatu
   );
 }
 
-export default function DashboardPage() {
+export default function LegacyDashboard() {
   /* ---- Auth ---- */
   const [profile, setProfile] = useState<Profile | null>(null);
   const [token, setToken] = useState<string>("");

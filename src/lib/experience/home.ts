@@ -5,6 +5,7 @@
  */
 import type { AccountKind, Capability, ResolvedCapabilities } from "@/lib/capabilities/model";
 import type { InterestKey } from "./interests";
+import type { LocatorNotice } from "@/lib/locatorApproval";
 
 export interface RecentItem {
   id: string;
@@ -56,6 +57,7 @@ export interface HomeSummary {
   firstName: string;
   interests: InterestKey[];
   onboarded: boolean;
+  locatorNotice: LocatorNotice | null;
   operator?: OperatorHome;
   coffee?: CoffeeHome;
   locator?: LocatorHome;
@@ -111,4 +113,70 @@ const STATUS_LABELS: Record<string, string> = {
 export function statusLabel(s: string | null | undefined): string {
   if (!s) return "";
   return STATUS_LABELS[s] ?? s.charAt(0).toUpperCase() + s.slice(1).replace(/_/g, " ");
+}
+
+export interface Recommendation {
+  key: string;
+  title: string;
+  body: string;
+  href: string;
+  cta: string;
+}
+
+type RecRule = { key: string; when: (h: HomeSummary, caps: Set<Capability>) => boolean; rec: Omit<Recommendation, "key"> };
+
+const has = (h: HomeSummary, i: InterestKey) => h.interests.includes(i);
+
+/**
+ * Contextual next steps: something the person said they want that their
+ * account does not do yet. No promotions; nothing shown without a reason.
+ */
+const REC_RULES: RecRule[] = [
+  {
+    key: "coffee",
+    when: (h, c) => has(h, "offer_coffee") && c.has("operator_tools") && !c.has("coffee_program"),
+    rec: { title: "Add a coffee program", body: "You said you want to offer coffee. Enroll to order coffee and set up a storefront for your customers.", href: "/coffee/apply", cta: "Enroll in the coffee program" },
+  },
+  {
+    key: "storefront",
+    when: (_h, c) => c.has("coffee_program") && c.has("storefront_setup"),
+    rec: { title: "Give your customers a storefront", body: "Your own branded page where your coffee customers reorder.", href: "/coffee/storefront", cta: "Set up my storefront" },
+  },
+  {
+    key: "locating",
+    when: (h, c) => has(h, "sell_locations") && c.has("operator_tools") && !c.has("locator_tools"),
+    rec: { title: "Earn from the locations you find", body: "Become a placement provider to fill operator requests and get paid.", href: "/placement/onboarding", cta: "Start the placement provider application" },
+  },
+  {
+    key: "location-services",
+    when: (h, c) => has(h, "find_locations") && c.has("operator_tools") && (h.operator?.placementContracts ?? 0) === 0,
+    rec: { title: "Let our team find locations", body: "Tell us your market and machine types and a locator works on placements for you.", href: "/request-location", cta: "Request location services" },
+  },
+  {
+    key: "supplier",
+    when: (h, c) => has(h, "sell_products") && !c.has("supplier") && !c.has("supplier_applicant"),
+    rec: { title: "Apply as a supplier", body: "Manufacturers and wholesalers can list equipment and fulfill orders through Vending Connector.", href: "/manufacturer/apply", cta: "Start the supplier application" },
+  },
+  {
+    key: "workplace-coffee",
+    when: (h, c) => has(h, "workplace_coffee") && !c.has("coffee_ordering"),
+    rec: { title: "Coffee for your workplace", body: "Enroll to order commercial coffee for your office or business.", href: "/coffee/apply", cta: "Get started with coffee" },
+  },
+  {
+    key: "vending",
+    when: (h, c) => has(h, "business_vending") && c.has("business") && (h.business?.requests.length ?? 0) === 0,
+    rec: { title: "Request vending for your location", body: "Describe your location and operators who serve your area can respond.", href: "/post-request", cta: "Post a vending request" },
+  },
+];
+
+export function recommendations(h: HomeSummary, max = 2): Recommendation[] {
+  const caps = new Set(h.capabilities);
+  return REC_RULES.filter((r) => r.when(h, caps)).slice(0, max).map((r) => ({ key: r.key, ...r.rec }));
+}
+
+/** Things waiting on the person, from their own records. */
+export function attentionItems(h: Pick<HomeSummary, "operator" | "coffee" | "locator">): RecentItem[] {
+  const waiting = (h.operator?.activeOrders ?? []).filter((o) => o.status === "waiting_on_customer" || o.status === "pending_payment");
+  const unpaid = (h.coffee?.recentOrders ?? []).filter((o) => o.status === "awaiting_payment");
+  return [...waiting, ...unpaid];
 }

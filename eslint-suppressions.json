@@ -2510,7 +2510,7 @@
       "count": 1
     }
   },
-  "src/app/dashboard/page.tsx": {
+  "src/app/dashboard/LegacyDashboard.tsx": {
     "@next/next/no-location-assign-relative-destination": {
       "count": 2
     },
