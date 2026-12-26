@@ -40,7 +40,8 @@ function verify(token) {
 function publicUser(u) {
   return {
     id: u.id, aud: "authenticated", role: "authenticated", email: u.email,
-    email_confirmed_at: u.email_confirmed_at, phone: "", app_metadata: { provider: "email" },
+    email_confirmed_at: u.email_confirmed_at, phone: "",
+    app_metadata: { provider: "email", ...(u.app_metadata ?? {}) },
     user_metadata: u.user_metadata ?? {}, created_at: u.created_at, updated_at: u.created_at,
   };
 }
@@ -117,6 +118,27 @@ function adminCreateUser(res, body) {
   const u = { id: crypto.randomUUID(), email, created_at: new Date().toISOString(), email_confirmed_at: null, user_metadata: body.user_metadata ?? {} };
   db.auth_users.push(u);
   return send(res, 200, publicUser(u));
+}
+
+function adminUser(req, res, url) {
+  const id = url.pathname.split("/").pop();
+  const u = db.auth_users.find((x) => x.id === id);
+  if (!u) return send(res, 404, { msg: "User not found" });
+  if (req.method === "GET") return send(res, 200, publicUser(u));
+  return readBody(req).then((body) => {
+    if (body.app_metadata) u.app_metadata = body.app_metadata;
+    if (body.user_metadata) u.user_metadata = body.user_metadata;
+    if (body.email_confirm) u.email_confirmed_at = new Date().toISOString();
+    return send(res, 200, publicUser(u));
+  });
+}
+
+// Captured instead of sent: the app's email provider points here in tests.
+async function resendEmail(req, res) {
+  const body = await readBody(req);
+  const to = Array.isArray(body.to) ? body.to : [body.to];
+  for (const addr of to) outbox.push({ kind: "email", to: String(addr).toLowerCase(), subject: body.subject ?? "", html: body.html ?? "" });
+  return send(res, 200, { id: crypto.randomUUID() });
 }
 
 const AUTH_ROUTES = {
@@ -218,6 +240,8 @@ async function route(req, res) {
   const auth = AUTH_ROUTES[`${req.method} ${url.pathname}`];
   if (auth) return auth(req, res, url);
   if (url.pathname.startsWith("/__mock/")) return control(req, res, url);
+  if (url.pathname === "/resend/emails" && req.method === "POST") return resendEmail(req, res);
+  if (/^\/auth\/v1\/admin\/users\/[\w-]+$/.test(url.pathname)) return adminUser(req, res, url);
   if (url.pathname.startsWith("/storage/v1/")) return storage(req, res, url);
   return rest(req, res, url);
 }

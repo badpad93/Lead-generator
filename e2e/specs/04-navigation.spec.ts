@@ -24,3 +24,10 @@ for (const key of ["operator", "supplier"] as const) {
     await expect(page).not.toHaveURL(/\/sales(\/|$)/);
   });
 }
+
+// REV-02: the old "become featured" page cannot sell anything any more.
+test("old featured-subscription links land on the operator directory", async ({ page, blockedRequests: _blocked }) => {
+  await signIn(page, "operator", "/become-featured");
+  await expect(page).toHaveURL(/\/browse-operators/);
+  await expect(page.locator("body")).not.toContainText("$29.99");
+});

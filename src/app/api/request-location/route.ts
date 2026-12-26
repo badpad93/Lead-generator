@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { sendLocationRequestConfirmation } from "@/lib/intakeEmail";
 import { APEX_ADMIN_NOTIFY } from "@/lib/adminNotifyRecipients";
+import { attributionFromCookieHeader, attributionSummary } from "@/lib/attribution";
 
 /**
  * Location services intake. No deposit is collected — the submission creates a
@@ -117,6 +118,12 @@ function buildLeadRow(p: Parsed, owner: Owner): Record<string, unknown> {
   };
 }
 
+/** ANA-01: record where this visitor first came from on the lead. */
+function withAttribution(row: Record<string, unknown>, req: Request): Record<string, unknown> {
+  const a = attributionFromCookieHeader(req.headers.get("cookie"));
+  return a ? { ...row, notes: `${row.notes} Source: ${attributionSummary(a)}` } : row;
+}
+
 function stripOptional(row: Record<string, unknown>): Record<string, unknown> {
   const { travel_radius_miles: _t, excluded_industries: _e, meeting_availability: _m, ...rest } = row;
   void _t; void _e; void _m;
@@ -152,7 +159,12 @@ async function spawnWorkflow(leadId: string, p: Parsed, owner: Owner): Promise<v
     const customerId = await resolveWorkflowCustomer(p.email, owner.rep);
     if (!customerId) return;
     const { spawnFromLocationRequest } = await import("@/lib/workflows/hooks");
-    await spawnFromLocationRequest(leadId, { customerId, quantity: p.machine_count });
+    const workflow = await spawnFromLocationRequest(leadId, { customerId, quantity: p.machine_count });
+    // REV-03: on the marketplace at intake, only when the platform flag is on.
+    if (workflow?.id) {
+      const { autoPublishLocationRequest } = await import("@/lib/marketplace/publishLocationRequest");
+      await autoPublishLocationRequest(workflow.id);
+    }
   } catch (e) {
     console.error("[request-location] workflow spawn failed:", e);
   }
@@ -180,7 +192,7 @@ export async function POST(req: Request) {
   const p = parsed.data;
 
   const owner = await resolveOwner(p.ref);
-  const leadId = await insertLead(buildLeadRow(p, owner), p.machine_type);
+  const leadId = await insertLead(withAttribution(buildLeadRow(p, owner), req), p.machine_type);
   if (!leadId) return NextResponse.json({ error: "Failed to save request" }, { status: 500 });
 
   await createAccount(p, owner);

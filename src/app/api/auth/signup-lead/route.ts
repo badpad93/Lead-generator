@@ -1,126 +1,51 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
-import { sendWelcomeEmail } from "@/lib/welcomeEmail";
+import { attributionFromCookieHeader } from "@/lib/attribution";
+import { captureSignupLead, notifyLocatorApplication, sendWelcomeOnce } from "@/lib/signupLead";
 
-const DEFAULT_ASSIGNEE_EMAIL = "james@apexaivending.com";
-
-async function getDefaultAssigneeId(): Promise<string | null> {
-  const { data } = await supabaseAdmin
-    .from("profiles")
-    .select("id")
-    .eq("email", DEFAULT_ASSIGNEE_EMAIL)
-    .single();
-  return data?.id ?? null;
-}
-
+/**
+ * POST /api/auth/signup-lead — called once by the OAuth callback (Google,
+ * Microsoft, Yahoo) after a provider signup. Email/password signups do the
+ * same work inside /api/auth/signup-email.
+ *
+ * Idempotent: the lead is deduplicated by normalized email and the welcome
+ * email is sent at most once per account, so a retried or repeated call
+ * never creates a second lead or email. No business name is required.
+ */
 export async function POST(req: NextRequest) {
-  const authHeader = req.headers.get("authorization");
-  const token = authHeader?.replace("Bearer ", "");
-  if (!token) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const token = req.headers.get("authorization")?.replace("Bearer ", "");
+  if (!token) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { data: { user }, error: authError } = await supabaseAdmin.auth.getUser(token);
+  if (authError || !user?.email) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const {
-    data: { user },
-    error: authError,
-  } = await supabaseAdmin.auth.getUser(token);
-  if (authError || !user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const body = await req.json();
-  const {
-    business_name,
-    contact_name,
-    phone,
-    email,
-    address,
-    city,
-    state,
-    zip,
-    entity_type,
-    immediate_need,
-  } = body;
-
-  if (!business_name) {
-    return NextResponse.json(
-      { error: "business_name required" },
-      { status: 400 }
-    );
-  }
-
-  const { data: existingLead } = await supabaseAdmin
-    .from("sales_leads")
-    .select("id")
-    .eq("business_name", business_name)
-    .limit(1)
+  const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+  const { data: profile } = await supabaseAdmin
+    .from("profiles")
+    .select("full_name, phone, address, city, state, zip, company_name, role")
+    .eq("id", user.id)
     .maybeSingle();
 
-  if (existingLead) {
-    return NextResponse.json({ ok: true, existing: true }, { status: 200 });
-  }
+  const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
+  const role = String(profile?.role || "operator");
+  const fullName = text(profile?.full_name) || text(body.contact_name) || "";
+  const provider = String(user.app_metadata?.provider || "oauth");
+  const channel = (["google", "microsoft", "yahoo"].includes(provider) ? provider : "oauth") as "google" | "microsoft" | "yahoo" | "oauth";
 
-  const assigneeId = await getDefaultAssigneeId();
+  const lead = await captureSignupLead({
+    email: user.email,
+    fullName,
+    phone: text(profile?.phone) || text(body.phone),
+    address: text(profile?.address) || text(body.address),
+    city: text(profile?.city) || text(body.city),
+    state: text(profile?.state) || text(body.state),
+    zip: text(profile?.zip) || text(body.zip),
+    companyName: text(profile?.company_name) || text(body.business_name),
+    role,
+    channel,
+    attribution: attributionFromCookieHeader(req.headers.get("cookie")),
+  });
+  if (lead.created && role === "locator") await notifyLocatorApplication(fullName || user.email, user.email);
+  const welcomed = await sendWelcomeOnce(user.id);
 
-  const { findOrCreateSalesAccount } = await import("@/lib/salesAccountResolver");
-  let account: { id: string };
-  try {
-    const resolved = await findOrCreateSalesAccount({
-      business_name,
-      contact_name,
-      phone,
-      email: email || user.email || null,
-      address,
-      entity_type,
-      assigned_to: assigneeId,
-      created_by: assigneeId,
-    });
-    account = { id: resolved.id };
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : "unknown";
-    return NextResponse.json(
-      { error: `Account create failed: ${msg}` },
-      { status: 500 }
-    );
-  }
-
-  const { data, error } = await supabaseAdmin
-    .from("sales_leads")
-    .insert({
-      business_name,
-      contact_name: contact_name || null,
-      phone: phone || null,
-      email: email || user.email || null,
-      address: address || null,
-      city: city || null,
-      state: state || null,
-      zip: zip || null,
-      source: "website_signup",
-      entity_type: entity_type || null,
-      immediate_need: immediate_need || null,
-      account_id: account.id,
-      assigned_to: assigneeId,
-      created_by: assigneeId,
-    })
-    .select("*")
-    .single();
-
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
-
-  // Send welcome email (best-effort)
-  try {
-    const firstName = (contact_name || "").split(" ")[0] || "there";
-    const role = entity_type === "operator" ? "operator" : entity_type === "locator" ? "locator" : "location_manager";
-    await sendWelcomeEmail({
-      to: email || user.email || "",
-      firstName,
-      role: role as "operator" | "locator" | "location_manager",
-    });
-  } catch {
-    // Welcome email is best-effort
-  }
-
-  return NextResponse.json(data, { status: 201 });
+  return NextResponse.json({ ok: true, lead_id: lead.leadId, created: lead.created, welcomed }, { status: lead.created ? 201 : 200 });
 }

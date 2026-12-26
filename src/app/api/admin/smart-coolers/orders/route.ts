@@ -1,11 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getAdminUserId } from "@/lib/adminAuth";
+import { reconcile } from "@/lib/smartCoolerReconciliation";
+import { recordedPaymentsByInvoice } from "@/lib/smartCoolerLedger";
 
 /**
  * GET /api/admin/smart-coolers/orders — machine purchases for the admin
  * "Machine Orders" tab: contact, delivery address + options + itemized fees,
- * status, QB invoice id, and any attached coffee-service lead. Read-only.
+ * status, QB invoice id, any attached coffee-service lead, and how the
+ * order reconciles with recorded QuickBooks payments (TXN-02). Read-only.
  */
 
 interface CoffeeLead {
@@ -35,6 +38,10 @@ export async function GET(req: NextRequest) {
 
   const ids = (purchases || []).map((p) => String(p.id));
   const leadByPurchase = await loadCoffeeLeads(ids);
+  // TXN-02: compare with recorded QuickBooks payments (read-only).
+  const recorded = await recordedPaymentsByInvoice(
+    (purchases || []).map((p) => p.qb_invoice_id as string | null).filter((v): v is string => !!v),
+  );
 
   const orders = (purchases || []).map((p) => {
     const machine = p.smart_cooler_machines as { name?: string } | null;
@@ -42,6 +49,7 @@ export async function GET(req: NextRequest) {
       ...p,
       machine_name: machine?.name ?? null,
       coffee_lead: leadByPurchase[String(p.id)] ?? null,
+      reconciliation: reconcile(p, recorded[String(p.qb_invoice_id)] ?? 0),
     };
   });
 

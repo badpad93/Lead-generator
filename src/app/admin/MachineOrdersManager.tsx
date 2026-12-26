@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, ChevronDown, ChevronRight, Coffee, Truck, ExternalLink } from "lucide-react";
+import { RECONCILIATION_LABELS, type Reconciliation } from "@/lib/smartCoolerReconciliation";
 
 interface CoffeeItem { product_id: string; name: string; quantity: number; unit_price: number }
 interface CoffeeLead {
@@ -42,6 +43,7 @@ interface Order {
   qb_invoice_id: string | null;
   created_at: string;
   coffee_lead: CoffeeLead | null;
+  reconciliation?: Reconciliation;
 }
 
 const money = (cents: number | null | undefined) => `$${Math.round((cents || 0) / 100).toLocaleString()}`;
@@ -89,6 +91,7 @@ export default function MachineOrdersManager({ token }: { token: string }) {
           Smart-cooler purchases with delivery details, add-on fees, and coffee-service leads. Expand a row for the full order.
         </p>
       </div>
+      <AttentionSummary orders={orders} />
       {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}
       {orders.length === 0 ? (
         <p className="text-sm text-gray-400">No machine orders yet.</p>
@@ -118,6 +121,26 @@ export default function MachineOrdersManager({ token }: { token: string }) {
   );
 }
 
+/* TXN-02: orders whose recorded payments do not match their status. */
+function AttentionSummary({ orders }: { orders: Order[] }) {
+  const flagged = orders.filter((o) => o.reconciliation?.needs_attention);
+  if (flagged.length === 0) return null;
+  return (
+    <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800" data-testid="reconciliation-attention">
+      {flagged.length} order{flagged.length === 1 ? "" : "s"} need{flagged.length === 1 ? "s" : ""} payment review: a payment was recorded in QuickBooks but the order is not marked paid, or it was only partly paid. Check the invoice in QuickBooks.
+    </div>
+  );
+}
+
+function ReconciliationNote({ r }: { r?: Reconciliation }) {
+  if (!r || !r.needs_attention) return null;
+  return (
+    <span className="mt-1 block text-xs font-medium text-amber-700">
+      {RECONCILIATION_LABELS[r.state]} ({money(r.recorded_cents)} of {money(r.due_cents)})
+    </span>
+  );
+}
+
 function OrderRows({ order, expanded, onToggle }: { order: Order; expanded: boolean; onToggle: () => void }) {
   return (
     <>
@@ -128,7 +151,7 @@ function OrderRows({ order, expanded, onToggle }: { order: Order; expanded: bool
         <td className="px-3 py-2 text-gray-600">{order.full_name || "—"}<br /><span className="text-xs text-gray-400">{order.email}</span></td>
         <td className="px-3 py-2">{order.coffee_requested ? <Coffee className="h-4 w-4 text-green-600" /> : <span className="text-gray-300">—</span>}</td>
         <td className="px-3 py-2 font-semibold text-gray-900">{money(order.total_cents ?? order.amount_cents)}</td>
-        <td className="px-3 py-2"><span className={`rounded-full px-2 py-0.5 text-xs font-medium capitalize ${statusClass(order.status)}`}>{order.status || "pending"}</span></td>
+        <td className="px-3 py-2"><span className={`rounded-full px-2 py-0.5 text-xs font-medium capitalize ${statusClass(order.status)}`}>{order.status || "pending"}</span><ReconciliationNote r={order.reconciliation} /></td>
       </tr>
       {expanded && (
         <tr className="bg-gray-50/60">

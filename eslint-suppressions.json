@@ -416,7 +416,7 @@
       "count": 1
     },
     "no-nested-ternary": {
-      "count": 13
+      "count": 11
     },
     "react-hooks/set-state-in-effect": {
       "count": 9
@@ -911,7 +911,7 @@
       "count": 2
     },
     "max-depth": {
-      "count": 2
+      "count": 1
     }
   },
   "src/app/api/admin/users/route.ts": {
@@ -1010,9 +1010,6 @@
   },
   "src/app/api/auth/signup-lead/route.ts": {
     "complexity": {
-      "count": 1
-    },
-    "no-nested-ternary": {
       "count": 1
     }
   },
@@ -2085,14 +2082,6 @@
       "count": 1
     }
   },
-  "src/app/become-featured/page.tsx": {
-    "complexity": {
-      "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 4
-    }
-  },
   "src/app/browse-operators/page.tsx": {
     "@typescript-eslint/no-unused-vars": {
       "count": 2
@@ -2537,7 +2526,7 @@
       "count": 3
     },
     "complexity": {
-      "count": 5
+      "count": 4
     },
     "max-depth": {
       "count": 1
@@ -2546,7 +2535,7 @@
       "count": 1
     },
     "no-nested-ternary": {
-      "count": 7
+      "count": 6
     },
     "react-hooks/preserve-manual-memoization": {
       "count": 1

@@ -49,7 +49,10 @@ export type PlatformFlagKey =
   | "assistant.enabled"
   | "assistant.write_tools_enabled"
   | "assistant.checkout_enabled"
-  | "assistant.checkout_public_enabled";
+  | "assistant.checkout_public_enabled"
+  // REV-03: publish new location requests to the placement marketplace at
+  // intake. Off unless an admin turns it on (decision pending).
+  | "marketplace.publish_location_requests";
 
 /** Back-compat alias — existing storefront callers keep compiling. */
 export type StorefrontFlagKey = PlatformFlagKey;

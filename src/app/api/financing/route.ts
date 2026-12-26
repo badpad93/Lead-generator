@@ -4,6 +4,7 @@ import path from "node:path";
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getUserIdFromRequest } from "@/lib/apiAuth";
+import { attributionFromCookieHeader, attributionSummary } from "@/lib/attribution";
 import { sendFormConfirmationEmails } from "@/lib/confirmationEmail";
 import { linkQuoteToApplication } from "@/lib/commerce/financingLinkage";
 import { linkPlanToApplication } from "@/lib/businessPlan/financingRef";
@@ -175,6 +176,8 @@ export async function POST(req: NextRequest) {
 
         const notes = [
           `Source: SBA Financing Application`,
+          // ANA-01: where this applicant first came from.
+          `First touch: ${attributionSummary(attributionFromCookieHeader(req.headers.get("cookie")))}`,
           `Credit Score: ${body.credit_score_range || "Not provided"}`,
           `Net Worth: ${body.net_worth_range || "Not provided"}`,
           `Annual Income: ${body.annual_income || "Not provided"}`,

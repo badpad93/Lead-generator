@@ -1,6 +1,8 @@
 // Reusable SYNTHETIC test personas for the local end-to-end suite.
 // Every address uses the reserved example.test domain; nothing here is real.
 export const PASSWORD = "E2e-Local-Only-1!";
+/** Emailed non-circumvention link token for the synthetic agreement. */
+export const NCA_TOKEN = "e2e0nca0token0000000000000000000000000000000000000000000000000001";
 
 const ADDRESS = { phone: "555-0100", address: "1 Test Way", city: "Austin", state: "TX", zip: "78701", country: "US" };
 
@@ -56,6 +58,11 @@ export function seed() {
     auth_users: keys.map((k) => ({ id: personaId(k), email: personaEmail(k), created_at: "2026-12-01T00:00:00.000Z", email_confirmed_at: "2026-12-01T00:00:00.000Z", user_metadata: {} })),
     profiles: keys.map(profileFor),
     ...salesFixtures(),
+    non_circumvention_agreements: [{
+      id: "30000000-0000-4000-8000-000000000001", token: NCA_TOKEN, status: "pending",
+      business_name: "Synthetic Cafe", contact_name: "Guest Signer", email: "e2e+signer@example.test",
+      created_at: "2026-12-04T00:00:00.000Z",
+    }],
     rpc_calls: [],
     signed_urls: [],
   };

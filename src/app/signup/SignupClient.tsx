@@ -256,24 +256,7 @@ function SignupContent({ initialBrand }: { initialBrand: AuthBrand | null }) {
 
       storeSignupRole(role);
       storeLead();
-      // Best-effort: stash a minimal lead record (no required fields, so
-      // failures are OK). Skipped for storefront customers — not leads.
-      if (!storefrontMode) {
-        try {
-          await fetch("/api/auth/signup-lead", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              first_name: firstName,
-              last_name: lastName,
-              business_name: companyName,
-              email,
-              role,
-            }),
-          });
-        } catch {}
-      }
-
+      // The CRM lead and welcome email are created server-side (REG-07).
       window.location.href = `/check-email?email=${encodeURIComponent(email.trim().toLowerCase())}${storefront ? `&storefront=${encodeURIComponent(storefront.slug)}` : ""}`;
     } catch {
       setError("Failed to create account. Please try again.");

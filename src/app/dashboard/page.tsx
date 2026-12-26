@@ -6,7 +6,6 @@ import {
   Search,
   Plus,
   ChevronRight,
-  Loader2,
   LogIn,
   UserPlus,
   ArrowRight,
@@ -48,7 +47,7 @@ import LocatorOnboarding from "@/app/components/LocatorOnboarding";
 import ListingPipeline from "@/app/components/ListingPipeline";
 import MarketingGondola from "@/app/components/marketing/MarketingGondola";
 import AnimatedHeroBanner from "@/app/components/AnimatedHeroBanner";
-import { leadGeneratorLockedText, locatorApprovalNotice, type LocatorNotice } from "@/lib/locatorApproval";
+import { leadGeneratorLockedText, locatorApprovalNotice, locatorStatusNotice, type LocatorNotice } from "@/lib/locatorApproval";
 
 /* ------------------------------------------------------------------ */
 /*  Helpers                                                            */
@@ -98,8 +97,6 @@ function FeaturedOperatorWidget({ token }: { token: string }) {
     has_subscription: boolean;
   } | null>(null);
   const [loading, setLoading] = useState(true);
-  const [subscribing, setSubscribing] = useState(false);
-  const [cancelling, setCancelling] = useState(false);
 
   useEffect(() => {
     fetch("/api/featured-subscription", {
@@ -110,48 +107,6 @@ function FeaturedOperatorWidget({ token }: { token: string }) {
       .catch(() => {})
       .finally(() => setLoading(false));
   }, [token]);
-
-  async function handleSubscribe() {
-    setSubscribing(true);
-    try {
-      const res = await fetch("/api/featured-subscription", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const data = await res.json();
-      if (data.url) {
-        window.location.href = data.url;
-      } else {
-        alert(data.error || "Something went wrong");
-      }
-    } catch {
-      alert("Network error. Please try again.");
-    } finally {
-      setSubscribing(false);
-    }
-  }
-
-  async function handleCancel() {
-    if (!confirm("Cancel your featured subscription? It will remain active until the end of your billing period.")) return;
-    setCancelling(true);
-    try {
-      const res = await fetch("/api/featured-subscription", {
-        method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const data = await res.json();
-      if (data.ok) {
-        alert("Your subscription will cancel at the end of the billing period.");
-        setFeaturedData((prev) => prev ? { ...prev, has_subscription: false } : prev);
-      } else {
-        alert(data.error || "Something went wrong");
-      }
-    } catch {
-      alert("Network error. Please try again.");
-    } finally {
-      setCancelling(false);
-    }
-  }
 
   if (loading || !featuredData) return null;
 
@@ -165,62 +120,13 @@ function FeaturedOperatorWidget({ token }: { token: string }) {
         <p className="text-sm text-gray-600">
           Your full profile is visible to all visitors. Your name, company, contact info, and bio are displayed on your listing.
         </p>
-        {featuredData.has_subscription && (
-          <button
-            onClick={handleCancel}
-            disabled={cancelling}
-            className="mt-3 text-xs text-gray-400 hover:text-red-500 transition-colors cursor-pointer"
-          >
-            {cancelling ? "Cancelling..." : "Cancel subscription"}
-          </button>
-        )}
       </div>
     );
   }
 
-  return (
-    <div className="rounded-2xl border border-amber-200 bg-gradient-to-r from-amber-50 to-yellow-50 p-5">
-      <div className="flex items-center gap-2 mb-2">
-        <Crown className="h-5 w-5 text-amber-500" />
-        <h3 className="font-bold text-black-primary">Become a Featured Operator</h3>
-      </div>
-      <p className="text-sm text-gray-600 mb-1">
-        Show your full profile — name, company, contact info, and bio — to all visitors.
-        Get priority placement in search results.
-      </p>
-      <p className="text-xs text-gray-500 mb-3">
-        $29.99/month {featuredData.state && `• ${featuredData.slots_available} spot${featuredData.slots_available !== 1 ? "s" : ""} left in ${featuredData.state}`}
-        {!featuredData.state && "• Set your state in your profile first"}
-      </p>
-      <div className="flex items-center gap-3">
-        <button
-          onClick={handleSubscribe}
-          disabled={subscribing || featuredData.slots_available === 0 || !featuredData.state}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-amber-600 disabled:opacity-50 cursor-pointer"
-        >
-          {subscribing ? (
-            <>
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Redirecting...
-            </>
-          ) : featuredData.slots_available === 0 ? (
-            "No spots available"
-          ) : (
-            <>
-              <Crown className="h-4 w-4" />
-              Subscribe — $29.99/mo
-            </>
-          )}
-        </button>
-        <Link
-          href="/become-featured"
-          className="text-sm font-medium text-amber-600 hover:text-amber-700 transition-colors"
-        >
-          Learn more →
-        </Link>
-      </div>
-    </div>
-  );
+  // REV-02: featured placement is arranged by the team; there is no
+  // self-serve purchase, so non-featured operators see no prompt.
+  return null;
 }
 
 /* ------------------------------------------------------------------ */
@@ -236,18 +142,37 @@ interface OperatorWithProfile extends OperatorListing {
 /* ------------------------------------------------------------------ */
 
 /** B4: guidance for locators who are pending or were not approved. */
+const LOCATOR_BANNER_TONE: Record<LocatorNotice["kind"], { box: string; icon: string }> = {
+  incomplete: { box: "border-amber-200 bg-gradient-to-r from-amber-50 to-yellow-50", icon: "text-amber-500" },
+  pending: { box: "border-amber-200 bg-gradient-to-r from-amber-50 to-yellow-50", icon: "text-amber-500" },
+  changes_requested: { box: "border-orange-200 bg-orange-50", icon: "text-orange-500" },
+  approved: { box: "border-green-200 bg-green-50", icon: "text-green-600" },
+  rejected: { box: "border-gray-200 bg-gray-50", icon: "text-gray-500" },
+};
+
+/* ONB-01: every locator sees exactly one of five statuses and its next step. */
 function LocatorApprovalBanner({ notice }: { notice: LocatorNotice | null }) {
   if (!notice) return null;
-  const tone = notice.kind === "rejected"
-    ? "border-gray-200 bg-gray-50"
-    : "border-amber-200 bg-gradient-to-r from-amber-50 to-yellow-50";
+  const tone = LOCATOR_BANNER_TONE[notice.kind];
   return (
-    <div className={`rounded-2xl border p-5 ${tone}`}>
+    <div className={`rounded-2xl border p-5 ${tone.box}`} data-testid="locator-status" data-state={notice.kind}>
       <div className="flex items-center gap-2 mb-2">
-        <Clock className={`h-5 w-5 ${notice.kind === "rejected" ? "text-gray-500" : "text-amber-500"}`} />
+        <Clock className={`h-5 w-5 ${tone.icon}`} />
         <h3 className="font-bold text-black-primary">{notice.title}</h3>
+        <span className="ml-auto rounded-full bg-white/80 px-2.5 py-0.5 text-xs font-semibold text-black-primary/70 ring-1 ring-black/5">
+          {notice.label}
+        </span>
       </div>
       <p className="text-sm text-gray-600">{notice.body}</p>
+      {notice.actions.length > 0 && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {notice.actions.map((a) => (
+            <Link key={a.href} href={a.href} className="rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-green-700 ring-1 ring-green-200 hover:bg-green-100">
+              {a.label} →
+            </Link>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -670,7 +595,7 @@ export default function DashboardPage() {
         )}
 
         {/* ------- LOCATOR NOT YET APPROVED (B4) ------- */}
-        <LocatorApprovalBanner notice={locatorApprovalNotice(profile.role, profile.locator_status)} />
+        <LocatorApprovalBanner notice={locatorStatusNotice(profile.role, profile.locator_status, profile, profile.locator_review_note)} />
 
         {/* ------- LOCATOR ONBOARDING ------- */}
         {profile.role === "locator" && profile.locator_status === "approved" && (

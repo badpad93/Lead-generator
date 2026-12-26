@@ -15,6 +15,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { createBrowserClient } from "@/lib/supabase";
+import { resumeSignInHref, saveDraft, takeDraft, type FinancingDraft } from "@/lib/financingDraft";
 
 function HearthWidget() {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -131,6 +132,9 @@ export default function FinancingPage() {
   const [applicationId, setApplicationId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"sba" | "hearth">("sba");
+  // ONB-06: existing-account applicants sign in and come back to their answers.
+  const [signInHref, setSignInHref] = useState<string | null>(null);
+  const [restored, setRestored] = useState(false);
 
   // Applicant
   const [fullName, setFullName] = useState("");
@@ -168,6 +172,15 @@ export default function FinancingPage() {
           const meta = user.user_metadata || {};
           setFullName(meta.full_name || meta.name || "");
           setPhone(meta.phone || "");
+          const draft = takeDraft();
+          const setters: Record<keyof FinancingDraft, (v: string) => void> = {
+            fullName: setFullName, email: setEmail, phone: setPhone, citizenship: setCitizenship,
+            creditRange: setCreditRange, netWorthRange: setNetWorthRange, annualIncome: setAnnualIncome,
+            verifiableIncome: setVerifiableIncome, taxLiens: setTaxLiens, bankruptcy: setBankruptcy,
+            judgments: setJudgments, felony: setFelony, legalActions: setLegalActions, federalDebt: setFederalDebt,
+          };
+          Object.entries(draft ?? {}).forEach(([k, v]) => v && setters[k as keyof FinancingDraft]?.(v));
+          setRestored(!!draft);
         }
       } catch {
         // ignore
@@ -175,6 +188,14 @@ export default function FinancingPage() {
     }
     prefill();
   }, []);
+
+  function keepDraftForSignIn() {
+    saveDraft({
+      fullName, email, phone, citizenship, creditRange, netWorthRange, annualIncome,
+      verifiableIncome, taxLiens, bankruptcy, judgments, felony, legalActions, federalDebt,
+    });
+    setSignInHref(resumeSignInHref(window.location.search));
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -231,7 +252,12 @@ export default function FinancingPage() {
         setSubmitted(true);
       } else {
         const data = await res.json().catch(() => ({}));
-        setError(data.error || "Failed to submit. Please try again.");
+        if (data.requires_sign_in) {
+          keepDraftForSignIn();
+          setError("You already have an account with this email. Sign in and your answers will be waiting for you.");
+        } else {
+          setError(data.error || "Failed to submit. Please try again.");
+        }
       }
     } catch {
       setError("Network error. Please try again.");
@@ -580,6 +606,16 @@ export default function FinancingPage() {
               {error && (
                 <div className="rounded-lg bg-red-50 border border-red-200 px-4 py-3 mb-4">
                   <p className="text-sm text-red-700">{error}</p>
+                  {signInHref && (
+                    <a href={signInHref} className="mt-2 inline-block text-sm font-semibold text-green-700 underline">
+                      Sign in to finish your application →
+                    </a>
+                  )}
+                </div>
+              )}
+              {restored && !error && (
+                <div className="rounded-lg bg-green-50 border border-green-200 px-4 py-3 mb-4" data-testid="financing-restored">
+                  <p className="text-sm text-green-800">Welcome back. We kept your answers; add your date of birth, review, and submit.</p>
                 </div>
               )}
 

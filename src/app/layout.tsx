@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import "./globals.css";
 import Footer from "./components/Footer";
 import MagicLinkHashCatcher from "./components/MagicLinkHashCatcher";
+import AttributionCapture from "./components/AttributionCapture";
 import SiteChrome from "./components/SiteChrome";
 import { CUSTOMER_SHELL_HEADER } from "@/lib/storefrontCtxCookie";
 
@@ -63,6 +64,7 @@ export default async function RootLayout({
     <html lang="en">
       <body className="bg-light min-h-screen flex flex-col antialiased">
         <MagicLinkHashCatcher />
+        <AttributionCapture />
         {customerShell ? (
           <main className="flex-1">{children}</main>
         ) : (

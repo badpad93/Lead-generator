@@ -39,6 +39,8 @@ import SmartCoolersManager from "./SmartCoolersManager";
 import VendingBrandsManager from "./VendingBrandsManager";
 import MachineOrdersManager from "./MachineOrdersManager";
 import LocationServicesManager from "./LocationServicesManager";
+import LocatorReviewCell from "./LocatorReviewCell";
+import ConversionsManager from "./ConversionsManager";
 import Link from "next/link";
 import { createBrowserClient } from "@/lib/supabase";
 import {
@@ -68,6 +70,7 @@ type Tab =
   | "vending_brands"
   | "machine_orders"
   | "location_services"
+  | "conversions"
   | "settings";
 
 const inputClass =
@@ -589,52 +592,11 @@ function UsersManager({ token, onSuccess }: { token: string; onSuccess: (msg: st
                   </td>
                   <td className="px-4 py-3">
                     {user.role === "locator" ? (
-                      user.locator_status === "approved" ? (
-                        <span className="inline-flex items-center rounded-full bg-green-50 px-2 py-0.5 text-xs font-medium text-green-700 ring-1 ring-inset ring-green-200">
-                          Approved
-                        </span>
-                      ) : user.locator_status === "rejected" ? (
-                        <span className="inline-flex items-center rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700 ring-1 ring-inset ring-red-200">
-                          Rejected
-                        </span>
-                      ) : (
-                        <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              try {
-                                const res = await fetch(`/api/admin/users/${user.id}`, {
-                                  method: "PATCH",
-                                  headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-                                  body: JSON.stringify({ locator_status: "approved" }),
-                                });
-                                if (res.ok) { onSuccess(`${user.full_name || "Locator"} approved`); fetchUsers(); }
-                              } catch {}
-                            }}
-                            className="rounded-lg px-2 py-1 text-xs font-medium text-green-700 bg-green-50 hover:bg-green-100 transition-colors cursor-pointer"
-                            title="Approve locator"
-                          >
-                            Approve
-                          </button>
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              try {
-                                const res = await fetch(`/api/admin/users/${user.id}`, {
-                                  method: "PATCH",
-                                  headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-                                  body: JSON.stringify({ locator_status: "rejected" }),
-                                });
-                                if (res.ok) { onSuccess(`${user.full_name || "Locator"} rejected`); fetchUsers(); }
-                              } catch {}
-                            }}
-                            className="rounded-lg px-2 py-1 text-xs font-medium text-red-700 bg-red-50 hover:bg-red-100 transition-colors cursor-pointer"
-                            title="Reject locator"
-                          >
-                            Reject
-                          </button>
-                        </div>
-                      )
+                      <LocatorReviewCell
+                        user={user}
+                        token={token}
+                        onDone={(msg) => { onSuccess(msg); fetchUsers(); }}
+                      />
                     ) : (
                       <span className="text-black-primary/20 text-xs">—</span>
                     )}
@@ -4699,6 +4661,7 @@ export default function AdminPage() {
     { key: "vending_brands", label: "AI Brands", icon: Tag },
     { key: "machine_orders", label: "Machine Orders", icon: Truck },
     { key: "location_services", label: "Locators", icon: Users },
+    { key: "conversions", label: "Conversions", icon: TrendingUp },
     { key: "settings", label: "Settings", icon: Shield },
   ];
 
@@ -4864,6 +4827,7 @@ export default function AdminPage() {
           {activeTab === "location_services" && (
             <LocationServicesManager token={token} />
           )}
+          {activeTab === "conversions" && <ConversionsManager token={token} />}
           {activeTab === "settings" && (
             <SettingsManager token={token} />
           )}
