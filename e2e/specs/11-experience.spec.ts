@@ -31,13 +31,25 @@ async function experience(request: APIRequestContext, key: PersonaKey) {
 test.describe("guest", () => {
   test.use({ viewport: DESKTOP });
 
-  test("homepage leads with one free-account call to action and easy sign in", async ({ page, blockedRequests: _blocked }) => {
+  test("homepage leads with the 10/10/10 offer and links straight to the SBA application", async ({ page, blockedRequests: _blocked }) => {
     await page.goto("/");
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("One account");
-    const cta = page.getByRole("link", { name: "Create Your Free Account" }).first();
-    await expect(cta).toHaveAttribute("href", "/signup");
-    await expect(page.getByRole("link", { name: "Explore Vending Connector" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Sign in" }).first()).toBeVisible();
+    const hero = page.getByTestId("home-offer");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("10 machines. 10 locations. 10-year financing.");
+    await expect(hero.getByTestId("home-offer-terms")).toContainText("$0 down");
+    await expect(hero.getByTestId("home-offer-terms")).toContainText("No credit check to apply");
+    const apply = hero.getByTestId("home-apply-financing");
+    await expect(apply).toHaveText(/Start Your SBA Application/);
+    await expect(apply).toHaveAttribute("href", "/financing");
+    await expect(hero.getByRole("link", { name: "Create Your Free Account" })).toHaveAttribute("href", "/signup");
+    await expect(hero.getByRole("link", { name: /Sign in/ })).toBeVisible();
+
+    await apply.click();
+    await expect(page).toHaveURL(/\/financing$/);
+    await expect(page.locator("form")).toBeVisible();
+  });
+
+  test("the rest of the homepage still introduces every service", async ({ page, blockedRequests: _blocked }) => {
+    await page.goto("/");
     const nav = await primaryNav(page);
     await expect(nav).toContainText("Services");
     await expect(nav).not.toContainText("CRM");
