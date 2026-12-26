@@ -48,7 +48,9 @@ export default defineConfig({
       env: { MOCK_SUPABASE_PORT: String(MOCK_PORT) },
     },
     {
-      command: `node node_modules/next/dist/bin/next start -p ${APP_PORT} -H 127.0.0.1`,
+      // Drop cached server data (e.g. marketplace previews) from earlier runs
+      // so every run reads the fresh synthetic seed.
+      command: `node -e "require('node:fs').rmSync('.next/cache/fetch-cache',{recursive:true,force:true})" && node node_modules/next/dist/bin/next start -p ${APP_PORT} -H 127.0.0.1`,
       url: `http://127.0.0.1:${APP_PORT}/`,
       reuseExistingServer: false,
       timeout: 120_000,

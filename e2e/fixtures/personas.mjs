@@ -71,6 +71,69 @@ function experienceFixtures() {
   };
 }
 
+/**
+ * Sprint 3: synthetic marketplace listings behind the public previews.
+ * Every restricted field holds a SENTINEL value so tests can prove none of
+ * it reaches an anonymous visitor.
+ */
+export const SENTINELS = {
+  contactEmail: "e2e+restricted-contact@example.test",
+  contactPhone: "555-0199",
+  address: "77 Restricted Way",
+  businessName: "Sentinel Business Name",
+  decisionMaker: "Sentinel Decision Maker",
+  sellerTitle: "Sentinel Seller Title",
+  sellerText: "Sentinel seller description",
+  operatorName: "Sentinel Operator LLC",
+  zip: "78799",
+  leadPrice: 71717,
+  askingPrice: 82828,
+  monthlyRevenue: 93939,
+  payout: 64646,
+};
+
+export const MARKETPLACE_IDS = {
+  request: "80000000-0000-4000-8000-000000000001",
+  machine: "81000000-0000-4000-8000-000000000001",
+  route: "82000000-0000-4000-8000-000000000001",
+  contract: "83000000-0000-4000-8000-000000000001",
+};
+
+function marketplaceFixtures() {
+  const S = SENTINELS;
+  const restricted = { contact_email: S.contactEmail, contact_phone: S.contactPhone, created_by: personaId("operator") };
+  const req = (n, extra) => ({
+    id: `80000000-0000-4000-8000-00000000000${n}`, title: `${S.sellerTitle} ${n}`, description: S.sellerText, location_name: S.businessName,
+    address: S.address, zip: S.zip, decision_maker_name: S.decisionMaker, price: S.leadPrice, city: "Austin", state: "TX",
+    location_type: "office", machine_types_wanted: ["snack", "beverage"], urgency: "flexible", status: "open", is_public: true,
+    created_at: `2026-12-2${n}T00:00:00.000Z`, ...restricted, ...extra,
+  });
+  return {
+    vending_requests: [
+      req(1, { urgency: "asap" }),
+      req(2, { location_type: "gym", state: "CA", city: "San Diego", machine_types_wanted: ["healthy"] }),
+      req(3, { location_type: "hospital", state: "FL", city: "Tampa" }),
+      req(4, { is_public: false, location_type: "school" }),
+    ],
+    machine_listings: [{
+      id: MARKETPLACE_IDS.machine, title: S.sellerTitle, description: S.sellerText, machine_make: "Synthetic", machine_model: "Combo 5000",
+      machine_type: "combo", condition: "used", city: "Austin", state: "TX", asking_price: S.askingPrice, buy_now_price: S.askingPrice,
+      wholesale_price_cents: S.payout, image_medium_url: "/videos/smart-coolers-hero-poster.jpg", status: "active",
+      created_at: "2026-12-20T00:00:00.000Z", ...restricted,
+    }],
+    route_listings: [{
+      id: MARKETPLACE_IDS.route, title: S.sellerTitle, description: S.sellerText, city: "Dallas", state: "TX", num_machines: 12, num_locations: 9,
+      monthly_revenue: S.monthlyRevenue, asking_price: S.askingPrice, machine_types: ["snack", "combo"], includes_equipment: true,
+      includes_contracts: true, status: "active", created_at: "2026-12-19T00:00:00.000Z", ...restricted,
+    }],
+    placement_contracts: [{
+      id: MARKETPLACE_IDS.contract, title: S.sellerTitle, tier: 2, operator_price: S.askingPrice, partner_payout: S.payout, platform_fee: 100,
+      market_state: "TX", market_city: "Houston", machine_type: "snack", contract_type: "multi", locations_needed: 5, locations_filled: 2,
+      operator_business_name: S.operatorName, notes: S.sellerText, status: "open", created_at: "2026-12-18T00:00:00.000Z",
+    }],
+  };
+}
+
 /** Fresh in-memory database for the mock backend. */
 export function seed() {
   const keys = Object.keys(PERSONAS);
@@ -79,6 +142,7 @@ export function seed() {
     profiles: keys.map(profileFor),
     ...salesFixtures(),
     ...experienceFixtures(),
+    ...marketplaceFixtures(),
     non_circumvention_agreements: [{
       id: "30000000-0000-4000-8000-000000000001", token: NCA_TOKEN, status: "pending",
       business_name: "Synthetic Cafe", contact_name: "Guest Signer", email: "e2e+signer@example.test",

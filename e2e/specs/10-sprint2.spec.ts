@@ -88,13 +88,14 @@ test("Lead Generator usage report is admin-only", async ({ request, blockedReque
 
 // REV-03: a location request reaches the placement marketplace only when an admin publishes it (flag off by default).
 test("admins publish a location request to the marketplace, once", async ({ request, blockedRequests: _blocked }) => {
+  const seeded = (await mockState(request, "placement_contracts")).length;
   await request.post("/api/request-location", {
     data: { business_name: "Marketplace Cafe", contact_name: "Synthetic Owner", phone: "512-555-0170", email: email("operator"),
       address: "5 Test Way", state: "TX", zip_code: "78701", machine_count: 2, machine_type: "Combo" },
   });
   const workflows = (await mockState<{ id: string; workflow_type: string }>(request, "workflows")).filter((w) => w.workflow_type === "location_services");
   expect(workflows.length, "intake spawns a location services workflow").toBeGreaterThan(0);
-  expect(await mockState(request, "placement_contracts"), "nothing published automatically").toHaveLength(0);
+  expect(await mockState(request, "placement_contracts"), "nothing published automatically").toHaveLength(seeded);
 
   const wf = workflows[0].id;
   const operator = await tokenFor(request, "operator");
@@ -105,5 +106,5 @@ test("admins publish a location request to the marketplace, once", async ({ requ
   expect(first.status(), await first.text()).toBe(200);
   const again = await request.post(`/api/workflows/${wf}/publish-marketplace`, { headers: { Authorization: `Bearer ${admin}` } });
   expect((await again.json()).created).toBe(false);
-  expect(await mockState(request, "placement_contracts")).toHaveLength(1);
+  expect(await mockState(request, "placement_contracts")).toHaveLength(seeded + 1);
 });

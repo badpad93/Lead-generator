@@ -19,6 +19,7 @@ vi.mock("@supabase/supabase-js", () => ({
 
 import { proxy } from "./proxy";
 import { TOKEN_PAGE_PREFIXES } from "@/lib/tokenPages";
+import { MARKETPLACE_CATEGORIES } from "@/lib/discovery/categories";
 import { USE_CASES } from "@/lib/experience/useCases";
 
 const PREVIEW_HOST = "lead-generator-git-claude-v-030322-jamespadden93-9369s-projects.vercel.app";
@@ -192,3 +193,26 @@ describe("How It Works is public", () => {
     else expect(res.headers.get("location")).toContain("/login?redirect=");
   });
 });
+
+describe("Marketplace discovery is public", () => {
+  it("serves /explore to signed-out visitors", async () => {
+    const res = await proxy(req("/explore", "vendingconnector.com"));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("location")).toBeNull();
+  });
+
+  // Preview cards and category CTAs link to the real pages; public ones must
+  // stay public and gated ones must stay gated (previews never open them up).
+  it.each(MARKETPLACE_CATEGORIES.map((c) => [c.id, c.href] as const))("%s links to %s behind the expected gate", async (id, href) => {
+    const res = await proxy(req(href, "vendingconnector.com"));
+    const gated = ["locations", "machines", "routes"].includes(id);
+    if (gated) expect(res.headers.get("location")).toContain("/login?redirect=");
+    else expect(res.headers.get("location")).toBeNull();
+  });
+
+  it.each(["/requests/abc", "/machines-for-sale/abc", "/routes-for-sale/abc"])("listing detail %s stays behind sign-in", async (path) => {
+    const res = await proxy(req(path, "vendingconnector.com"));
+    expect(res.headers.get("location")).toContain("/login?redirect=");
+  });
+});
+
