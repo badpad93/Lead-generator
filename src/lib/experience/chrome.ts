@@ -9,7 +9,7 @@ import { isAppShellPath } from "@/lib/storefrontCtxCookie";
 const HIDDEN_PREFIXES = [
   "/financing", "/sales", "/admin", "/dashboard", "/welcome", "/account", "/coffee", "/placement",
   "/operator", "/manufacturer", "/my-listings", "/your-leads", "/saved-requests", "/tools",
-  "/signup", "/login", "/complete-profile", "/check-email", "/verify-email",
+  "/signup", "/login", "/join", "/complete-profile", "/check-email", "/verify-email",
 ];
 
 /** The homepage and service journeys keep one call to action: the free account. */

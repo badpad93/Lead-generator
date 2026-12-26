@@ -9,6 +9,16 @@ describe("first-touch attribution", () => {
     expect(a).toEqual({ utm_source: "google", utm_medium: "cpc", gclid: "abc", referrer: "www.google.com", landing: "/financing", at: NOW.toISOString() });
   });
 
+  it("records the gated page, not the /join bounce, as the landing page", () => {
+    const a = captureFromLanding(
+      "https://vendingconnector.com/join?utm_source=newsletter&next=%2Fbrowse-requests%3Fstate%3DTX%26utm_source%3Dnewsletter",
+      "",
+      NOW,
+    );
+    expect(a).toMatchObject({ utm_source: "newsletter", landing: "/browse-requests" });
+    expect(captureFromLanding("https://vendingconnector.com/join?next=%2F%2Fevil.test", "", NOW)).toMatchObject({ landing: "/join" });
+  });
+
   it("records a direct visit when there is no campaign or external referrer", () => {
     const a = captureFromLanding("https://vendingconnector.com/", "https://vendingconnector.com/pricing", NOW);
     expect(a).toMatchObject({ referrer: "direct", landing: "/" });

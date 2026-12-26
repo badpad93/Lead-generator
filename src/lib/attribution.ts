@@ -66,12 +66,23 @@ function externalReferrer(referrer: string, ownHost: string): string | undefined
 
 const CAMPAIGN_KEYS = KEYS.filter((k) => k.startsWith("utm_") || k === "gclid");
 
+/**
+ * The page the visitor actually landed on. A signed-out visit to a gated
+ * marketplace page is bounced to /join?next=<page>; record that page, not
+ * the bounce (path only, same-origin only).
+ */
+function landingPath(url: URL): string {
+  const next = url.pathname === "/join" ? url.searchParams.get("next") : null;
+  if (next && next.startsWith("/") && !next.startsWith("//")) return next.split(/[?#]/)[0];
+  return url.pathname;
+}
+
 /** Build the first-touch record from the landing URL ("direct" when there is no source). */
 export function captureFromLanding(href: string, referrer: string, now = new Date()): Attribution | null {
   const url = new URL(href);
   const raw: Record<string, string | undefined> = {
     referrer: externalReferrer(referrer, url.host),
-    landing: url.pathname,
+    landing: landingPath(url),
     at: now.toISOString(),
   };
   for (const k of CAMPAIGN_KEYS) raw[k] = url.searchParams.get(k) ?? undefined;

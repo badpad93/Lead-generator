@@ -33,7 +33,7 @@ describe("guest navigation", () => {
 
 describe("financing button placement", () => {
   it("stays off operational screens and on public pages", () => {
-    for (const p of ["/dashboard", "/coffee/orders", "/placement/contracts", "/admin", "/sales/leads", "/welcome", "/signup"]) expect(hideFinancingFab(p)).toBe(true);
+    for (const p of ["/dashboard", "/coffee/orders", "/placement/contracts", "/admin", "/sales/leads", "/welcome", "/signup", "/join"]) expect(hideFinancingFab(p)).toBe(true);
     for (const p of ["/machines-for-sale", "/smart-coolers", "/browse-requests"]) expect(hideFinancingFab(p)).toBe(false);
   });
 
