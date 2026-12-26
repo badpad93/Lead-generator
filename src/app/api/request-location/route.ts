@@ -159,7 +159,12 @@ async function spawnWorkflow(leadId: string, p: Parsed, owner: Owner): Promise<v
     const customerId = await resolveWorkflowCustomer(p.email, owner.rep);
     if (!customerId) return;
     const { spawnFromLocationRequest } = await import("@/lib/workflows/hooks");
-    await spawnFromLocationRequest(leadId, { customerId, quantity: p.machine_count });
+    const workflow = await spawnFromLocationRequest(leadId, { customerId, quantity: p.machine_count });
+    // REV-03: on the marketplace at intake, only when the platform flag is on.
+    if (workflow?.id) {
+      const { autoPublishLocationRequest } = await import("@/lib/marketplace/publishLocationRequest");
+      await autoPublishLocationRequest(workflow.id);
+    }
   } catch (e) {
     console.error("[request-location] workflow spawn failed:", e);
   }

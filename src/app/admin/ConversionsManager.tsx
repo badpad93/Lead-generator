@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import type { ConversionReport } from "@/lib/conversionMetrics";
 import { LOCATOR_STATE_LABELS } from "@/lib/locatorApproval";
+import LeadGeneratorUsage from "./LeadGeneratorUsage";
 
 /* ANA-01: where registrations and leads come from, and how far they get. */
 
@@ -99,6 +100,7 @@ export default function ConversionsManager({ token }: { token: string }) {
             <Breakdown title="Registrations by account type" data={report.registrations.byRole} />
             <Breakdown title="Locator applications" data={report.locators} label={(k) => LOCATOR_LABEL[k] ?? k} />
           </div>
+          <LeadGeneratorUsage token={token} days={days} />
         </>
       )}
     </div>

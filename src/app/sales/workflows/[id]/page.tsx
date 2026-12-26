@@ -28,6 +28,7 @@ import {
   X,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
+import PublishToMarketplaceButton from "./PublishToMarketplaceButton";
 
 interface Stage {
   id: string;
@@ -444,6 +445,9 @@ export default function WorkflowDetailPage({ params }: { params: Promise<{ id: s
           />
         </div>
 
+        {!data.placementSummary && data.isStaffView && w.workflow_type === "location_services" && (
+          <PublishToMarketplaceButton workflowId={id} onDone={load} />
+        )}
         {data.placementSummary && (
           <div className="mt-4 rounded-lg border border-emerald-100 bg-emerald-50 p-3 text-sm">
             <div className="font-medium text-emerald-900">

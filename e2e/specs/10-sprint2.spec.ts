@@ -73,4 +73,37 @@ test("admins can open the Conversions tab", async ({ page, blockedRequests: _blo
   await signIn(page, "admin", "/admin");
   await page.getByRole("button", { name: "Conversions" }).click();
   await expect(page.getByTestId("conversions")).toContainText("Leads by first-touch channel");
+  await expect(page.getByTestId("lead-generator-usage")).toContainText("Lead Generator usage");
+});
+
+// REV-01: usage report is read-only and admin-only.
+test("Lead Generator usage report is admin-only", async ({ request, blockedRequests: _blocked }) => {
+  const operator = await tokenFor(request, "operator");
+  expect((await request.get("/api/admin/lead-generator/usage", { headers: { Authorization: `Bearer ${operator}` } })).status()).toBe(403);
+  const admin = await tokenFor(request, "admin");
+  const res = await request.get("/api/admin/lead-generator/usage?days=7", { headers: { Authorization: `Bearer ${admin}` } });
+  expect(res.status()).toBe(200);
+  expect(await res.json()).toMatchObject({ days: 7, totals: { runs: expect.any(Number) } });
+});
+
+// REV-03: a location request reaches the placement marketplace only when an admin publishes it (flag off by default).
+test("admins publish a location request to the marketplace, once", async ({ request, blockedRequests: _blocked }) => {
+  await request.post("/api/request-location", {
+    data: { business_name: "Marketplace Cafe", contact_name: "Synthetic Owner", phone: "512-555-0170", email: email("operator"),
+      address: "5 Test Way", state: "TX", zip_code: "78701", machine_count: 2, machine_type: "Combo" },
+  });
+  const workflows = (await mockState<{ id: string; workflow_type: string }>(request, "workflows")).filter((w) => w.workflow_type === "location_services");
+  expect(workflows.length, "intake spawns a location services workflow").toBeGreaterThan(0);
+  expect(await mockState(request, "placement_contracts"), "nothing published automatically").toHaveLength(0);
+
+  const wf = workflows[0].id;
+  const operator = await tokenFor(request, "operator");
+  expect((await request.post(`/api/workflows/${wf}/publish-marketplace`, { headers: { Authorization: `Bearer ${operator}` } })).status()).toBe(403);
+
+  const admin = await tokenFor(request, "admin");
+  const first = await request.post(`/api/workflows/${wf}/publish-marketplace`, { headers: { Authorization: `Bearer ${admin}` } });
+  expect(first.status(), await first.text()).toBe(200);
+  const again = await request.post(`/api/workflows/${wf}/publish-marketplace`, { headers: { Authorization: `Bearer ${admin}` } });
+  expect((await again.json()).created).toBe(false);
+  expect(await mockState(request, "placement_contracts")).toHaveLength(1);
 });
