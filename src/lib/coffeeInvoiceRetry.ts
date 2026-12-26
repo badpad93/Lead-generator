@@ -81,17 +81,20 @@ async function loadOrder(orderId: string): Promise<CandidateOrder | null> {
   return (data as CandidateOrder | null) ?? null;
 }
 
+// Shipping is billed from coffee_orders.shipping_estimate; the line table has
+// no shipping column (selecting one made every load fail and the sweep treat
+// every order as empty). A read error is reported, never treated as "no lines".
 async function loadOrderItems(orderId: string) {
-  const { data } = await supabaseAdmin
+  const { data, error } = await supabaseAdmin
     .from("coffee_order_items")
-    .select("product_name, product_sku, quantity, unit_price, shipping_cost")
+    .select("product_name, product_sku, quantity, unit_price")
     .eq("order_id", orderId);
+  if (error) throw new Error(`Could not load line items: ${error.message}`);
   return (data ?? []) as Array<{
     product_name: string;
     product_sku: string;
     quantity: number;
     unit_price: number;
-    shipping_cost: number | null;
   }>;
 }
 
@@ -165,9 +168,15 @@ export async function attemptInvoiceForOrder(
   }
 
   const operator = await loadOperator(order.operator_id);
-  const items = await loadOrderItems(order.id);
+  let items: Awaited<ReturnType<typeof loadOrderItems>>;
+  try {
+    items = await loadOrderItems(order.id);
+  } catch (err) {
+    return failWithoutInvoice(order.id, err instanceof Error ? err.message : String(err));
+  }
   if (items.length === 0) {
-    return { outcome: "failed_other", reason: "No line items on order" };
+    // Counted against the retry cap so an empty order is not retried forever.
+    return failWithoutInvoice(order.id, "No line items on order");
   }
 
   await stampAttempt(order.id);
@@ -279,6 +288,12 @@ async function tryFetchInvoiceLink(invoiceId: string): Promise<string | null> {
   } catch {
     return null;
   }
+}
+
+async function failWithoutInvoice(orderId: string, reason: string): Promise<AttemptOutcome> {
+  await stampAttempt(orderId);
+  await recordFailure(orderId, reason);
+  return { outcome: "failed_other", reason };
 }
 
 async function recordFailure(orderId: string, reason: string): Promise<void> {

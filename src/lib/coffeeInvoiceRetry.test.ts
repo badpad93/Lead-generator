@@ -44,7 +44,6 @@ interface OrderItem {
   product_sku: string;
   quantity: number;
   unit_price: number;
-  shipping_cost: number | null;
 }
 // Hoisted so the vi.mock factory (which is itself hoisted above
 // imports) can share the same object references the tests mutate.
@@ -57,14 +56,24 @@ const state = vi.hoisted(() => ({
   profiles: [] as Array<{ id: string; full_name: string | null; email: string | null }>,
 }));
 
+// Columns that exist in production (read from the catalog, 2026-12-26).
+// Selecting any other column fails like PostgREST does (42703), so a query
+// naming a column the live table lacks can no longer pass these tests.
+const LIVE_COLUMNS: Record<string, string[]> = {
+  coffee_order_items: ["id", "order_id", "product_id", "product_name", "product_sku", "quantity",
+    "unit_price", "line_total", "pricing_tier_id"],
+};
+const failure = vi.hoisted(() => ({ itemsReadError: null as string | null }));
+
 function makeChain(table: string) {
   const s = state as unknown as Record<string, unknown[]>;
+  let selectError: { code: string; message: string } | null = null;
   const rows = s[table] ?? [];
   const filter = [...rows];
   let update: Record<string, unknown> | null = null;
   const eqs: Array<{ col: string; val: unknown }> = [];
   const api: {
-    select: () => typeof api;
+    select: (cols?: string) => typeof api;
     update: (u: Record<string, unknown>) => typeof api;
     eq: (col: string, val: unknown) => typeof api;
     is: (col: string, val: unknown) => typeof api;
@@ -72,10 +81,16 @@ function makeChain(table: string) {
     or: (cond: string) => typeof api;
     order: () => typeof api;
     limit: () => typeof api;
-    maybeSingle: () => Promise<{ data: unknown; error: null }>;
-    then: (onFulfilled: (v: { data: unknown[]; error: null }) => unknown) => Promise<unknown>;
+    maybeSingle: () => Promise<{ data: unknown; error: unknown }>;
+    then: (onFulfilled: (v: { data: unknown[] | null; error: unknown }) => unknown) => Promise<unknown>;
   } = {
-    select() { return api; },
+    select(cols?: string) {
+      const live = LIVE_COLUMNS[table];
+      const missing = live && cols ? cols.split(",").map((c) => c.trim()).filter((c) => !live.includes(c)) : [];
+      if (missing.length > 0) selectError = { code: "42703", message: `column ${table}.${missing[0]} does not exist` };
+      if (table === "coffee_order_items" && failure.itemsReadError) selectError = { code: "XX000", message: failure.itemsReadError };
+      return api;
+    },
     update(u) { update = u; return api; },
     eq(col, val) {
       if (update) eqs.push({ col, val });
@@ -121,6 +136,7 @@ function makeChain(table: string) {
         }
         return onFulfilled({ data: [], error: null });
       }
+      if (selectError) return onFulfilled({ data: null, error: selectError });
       return onFulfilled({ data: filter, error: null });
     },
   };
@@ -245,7 +261,6 @@ function seedOrder(overrides: Partial<Order> = {}): Order {
     product_sku: "HB-5",
     quantity: 1,
     unit_price: 10,
-    shipping_cost: 0,
   });
   state.profiles.push({ id: o.operator_id, full_name: "Buyer", email: "buyer@example.com" });
   return o;
@@ -266,6 +281,7 @@ beforeEach(() => {
   qb.createThrowsDuplicate6140 = false;
   qb.findThrows = null;
   qb.pingThrows = null;
+  failure.itemsReadError = null;
 });
 
 describe("attemptInvoiceForOrder — double-invoice safety", () => {
@@ -379,5 +395,36 @@ describe("runInvoiceRetrySweep — canary short-circuit", () => {
     // The second and third orders were never touched
     expect(qb.findInvoiceCallCount).toBe(1);
     expect(qb.createInvoiceCallCount).toBe(0);
+  });
+});
+
+describe("attemptInvoiceForOrder — line items (production schema)", () => {
+  it("loads line items using only columns the live table has, and invoices the order", async () => {
+    const o = seedOrder();
+    const res = await attemptInvoiceForOrder(o.id, { respectCap: true, respectGap: true });
+    expect(res.outcome).toBe("created");
+    expect(qb.createInvoiceCallCount).toBe(1);
+  });
+
+  it("an order with no lines is recorded and counted toward the cap, so it is not retried forever", async () => {
+    const o = seedOrder();
+    state.coffee_order_items.length = 0;
+    const res = await attemptInvoiceForOrder(o.id, { respectCap: true, respectGap: true });
+    expect(res.outcome).toBe("failed_other");
+    expect(qb.findInvoiceCallCount).toBe(0);
+    expect(qb.createInvoiceCallCount).toBe(0);
+    expect(state.coffee_orders[0].invoice_retry_attempts).toBe(1);
+    expect(state.coffee_orders[0].invoice_last_attempt_at).not.toBeNull();
+    expect(state.coffee_orders[0].invoice_retry_failed_reason).toBe("No line items on order");
+  });
+
+  it("a line-item read error is recorded as the reason, not mistaken for an empty order, and nothing is invoiced", async () => {
+    const o = seedOrder();
+    failure.itemsReadError = "connection reset";
+    const res = await attemptInvoiceForOrder(o.id, { respectCap: true, respectGap: true });
+    expect(res.outcome).toBe("failed_other");
+    expect(qb.createInvoiceCallCount).toBe(0);
+    expect(state.coffee_orders[0].invoice_retry_failed_reason).toContain("Could not load line items: connection reset");
+    expect(state.coffee_orders[0].invoice_retry_attempts).toBe(1);
   });
 });
