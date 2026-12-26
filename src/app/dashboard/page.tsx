@@ -48,7 +48,7 @@ import LocatorOnboarding from "@/app/components/LocatorOnboarding";
 import ListingPipeline from "@/app/components/ListingPipeline";
 import MarketingGondola from "@/app/components/marketing/MarketingGondola";
 import AnimatedHeroBanner from "@/app/components/AnimatedHeroBanner";
-import { leadGeneratorLockedText, locatorApprovalNotice, type LocatorNotice } from "@/lib/locatorApproval";
+import { leadGeneratorLockedText, locatorApprovalNotice, locatorStatusNotice, type LocatorNotice } from "@/lib/locatorApproval";
 
 /* ------------------------------------------------------------------ */
 /*  Helpers                                                            */
@@ -236,18 +236,37 @@ interface OperatorWithProfile extends OperatorListing {
 /* ------------------------------------------------------------------ */
 
 /** B4: guidance for locators who are pending or were not approved. */
+const LOCATOR_BANNER_TONE: Record<LocatorNotice["kind"], { box: string; icon: string }> = {
+  incomplete: { box: "border-amber-200 bg-gradient-to-r from-amber-50 to-yellow-50", icon: "text-amber-500" },
+  pending: { box: "border-amber-200 bg-gradient-to-r from-amber-50 to-yellow-50", icon: "text-amber-500" },
+  changes_requested: { box: "border-orange-200 bg-orange-50", icon: "text-orange-500" },
+  approved: { box: "border-green-200 bg-green-50", icon: "text-green-600" },
+  rejected: { box: "border-gray-200 bg-gray-50", icon: "text-gray-500" },
+};
+
+/* ONB-01: every locator sees exactly one of five statuses and its next step. */
 function LocatorApprovalBanner({ notice }: { notice: LocatorNotice | null }) {
   if (!notice) return null;
-  const tone = notice.kind === "rejected"
-    ? "border-gray-200 bg-gray-50"
-    : "border-amber-200 bg-gradient-to-r from-amber-50 to-yellow-50";
+  const tone = LOCATOR_BANNER_TONE[notice.kind];
   return (
-    <div className={`rounded-2xl border p-5 ${tone}`}>
+    <div className={`rounded-2xl border p-5 ${tone.box}`} data-testid="locator-status" data-state={notice.kind}>
       <div className="flex items-center gap-2 mb-2">
-        <Clock className={`h-5 w-5 ${notice.kind === "rejected" ? "text-gray-500" : "text-amber-500"}`} />
+        <Clock className={`h-5 w-5 ${tone.icon}`} />
         <h3 className="font-bold text-black-primary">{notice.title}</h3>
+        <span className="ml-auto rounded-full bg-white/80 px-2.5 py-0.5 text-xs font-semibold text-black-primary/70 ring-1 ring-black/5">
+          {notice.label}
+        </span>
       </div>
       <p className="text-sm text-gray-600">{notice.body}</p>
+      {notice.actions.length > 0 && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {notice.actions.map((a) => (
+            <Link key={a.href} href={a.href} className="rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-green-700 ring-1 ring-green-200 hover:bg-green-100">
+              {a.label} →
+            </Link>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -670,7 +689,7 @@ export default function DashboardPage() {
         )}
 
         {/* ------- LOCATOR NOT YET APPROVED (B4) ------- */}
-        <LocatorApprovalBanner notice={locatorApprovalNotice(profile.role, profile.locator_status)} />
+        <LocatorApprovalBanner notice={locatorStatusNotice(profile.role, profile.locator_status, profile, profile.locator_review_note)} />
 
         {/* ------- LOCATOR ONBOARDING ------- */}
         {profile.role === "locator" && profile.locator_status === "approved" && (

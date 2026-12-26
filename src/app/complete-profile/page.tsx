@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Loader2, Truck, Search, Building2, Briefcase } from "lucide-react";
 import { createBrowserClient } from "@/lib/supabase";
 import { US_STATES } from "@/lib/types";
+import { locatorStatusNotice, type LocatorNotice } from "@/lib/locatorApproval";
 
 type AccountType = "operator" | "locator" | "location_manager" | "employee";
 
@@ -23,6 +24,7 @@ export default function CompleteProfilePage() {
   const [error, setError] = useState("");
   const [accountType, setAccountType] = useState<AccountType | "">("");
   const [elevatedRole, setElevatedRole] = useState(false);
+  const [locatorNotice, setLocatorNotice] = useState<LocatorNotice | null>(null);
   const [form, setForm] = useState({
     full_name: "",
     company_name: "",
@@ -58,6 +60,8 @@ export default function CompleteProfilePage() {
             window.location.href = "/dashboard";
             return;
           }
+          // ONB-01: locators see where their application stands.
+          setLocatorNotice(locatorStatusNotice(profile.role, profile.locator_status, profile, profile.locator_review_note));
           // Rescue: a pending storefront invitation addressed to
           // this account's email means they're an invited tenant
           // whose token stash was lost somewhere in signup →
@@ -185,6 +189,12 @@ export default function CompleteProfilePage() {
         <div className="text-center mb-8">
           <h1 className="text-2xl font-bold text-gray-900">Complete Your Profile</h1>
           <p className="text-gray-500 mt-2">Please provide your contact information to continue.</p>
+          {locatorNotice && (
+            <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-left text-sm text-gray-700" data-testid="locator-status" data-state={locatorNotice.kind}>
+              <span className="font-semibold">Locator application: {locatorNotice.label}.</span>{" "}
+              {locatorNotice.kind === "changes_requested" || locatorNotice.kind === "incomplete" ? locatorNotice.body : null}
+            </div>
+          )}
         </div>
 
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 sm:p-8">

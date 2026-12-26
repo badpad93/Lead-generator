@@ -169,11 +169,16 @@ interface NewSignup {
   state: string; zip: string; companyName: string; role: string;
 }
 
+/** CRM lead + locator alert. A CRM problem never blocks the account. */
 async function recordSignupLead(req: NextRequest, p: NewSignup): Promise<void> {
-  const lead = await captureSignupLead({
-    ...p,
-    channel: "email",
-    attribution: attributionFromCookieHeader(req.headers.get("cookie")),
-  });
-  if (lead.created && p.role === "locator") await notifyLocatorApplication(p.fullName || p.email, p.email);
+  try {
+    const lead = await captureSignupLead({
+      ...p,
+      channel: "email",
+      attribution: attributionFromCookieHeader(req.headers.get("cookie")),
+    });
+    if (lead.created && p.role === "locator") await notifyLocatorApplication(p.fullName || p.email, p.email);
+  } catch (e) {
+    console.error("[signup-email] lead capture failed:", e instanceof Error ? e.message : e);
+  }
 }

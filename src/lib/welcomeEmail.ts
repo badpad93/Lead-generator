@@ -195,3 +195,44 @@ export async function sendLocatorRejectedEmail(params: {
     `,
   });
 }
+
+function escapeText(s: string): string {
+  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
+}
+
+/** ONB-01: the team asked a locator for changes before approval. */
+export async function sendLocatorChangesRequestedEmail(params: {
+  to: string;
+  firstName: string;
+  note: string;
+}) {
+  const { to, firstName, note } = params;
+
+  await getResendClient().emails.send({
+    from: FROM,
+    to,
+    subject: "Vending Connector — A Few Changes Needed on Your Locator Application",
+    html: `
+      <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:560px;margin:0 auto;padding:24px;">
+        <div style="margin-bottom:24px;">
+          <span style="font-size:20px;font-weight:700;color:#16a34a;">Vending Connector</span>
+        </div>
+        <p style="color:#111827;font-size:15px;line-height:1.6;">Hi ${escapeText(firstName)},</p>
+        <p style="color:#374151;font-size:14px;line-height:1.6;">
+          Thanks for applying to be a Locator. Our team reviewed your application and needs a few changes before we can approve it:
+        </p>
+        <div style="margin:16px 0;padding:16px;background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;color:#374151;font-size:14px;white-space:pre-wrap;">${escapeText(note)}</div>
+        <p style="color:#374151;font-size:14px;line-height:1.6;">
+          Update your profile and we'll review your application again right away.
+        </p>
+        <div style="margin:24px 0;">
+          <a href="${APP_URL}/complete-profile" style="display:inline-block;background:#16a34a;color:#fff;font-weight:600;font-size:14px;padding:12px 28px;border-radius:8px;text-decoration:none;">
+            Update Your Profile
+          </a>
+        </div>
+        <hr style="border:none;border-top:1px solid #e5e7eb;margin:24px 0;">
+        <p style="color:#9ca3af;font-size:11px;">Vending Connector — vendingconnector.com</p>
+      </div>
+    `,
+  });
+}

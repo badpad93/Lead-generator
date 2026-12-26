@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getAdminUserId } from "@/lib/adminAuth";
-import { sendLocatorApprovedEmail, sendLocatorRejectedEmail } from "@/lib/welcomeEmail";
+import { afterLocatorDecision, isLocatorStatus, locatorDecisionError } from "@/lib/locatorReview";
 
 /** PATCH /api/admin/users/[id] — admin updates a user profile */
 export async function PATCH(
@@ -27,6 +27,13 @@ export async function PATCH(
     for (const field of allowedFields) {
       if (field in body) updates[field] = body[field];
     }
+
+    // ONB-01: only known locator statuses; "changes requested" needs a note.
+    if ("locator_status" in updates) {
+      const invalid = locatorDecisionError(updates.locator_status, body.locator_review_note);
+      if (invalid) return NextResponse.json({ error: invalid }, { status: 400 });
+    }
+    const previousLocatorStatus = "locator_status" in updates ? await currentLocatorStatus(id) : null;
 
     if (Object.keys(updates).length === 0) {
       return NextResponse.json({ error: "No valid fields to update" }, { status: 400 });
@@ -71,18 +78,13 @@ export async function PATCH(
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    // Send approval/rejection email when locator_status changes
-    if (updates.locator_status && data) {
-      try {
-        const firstName = (data.full_name || "").split(" ")[0] || "there";
-        if (updates.locator_status === "approved") {
-          await sendLocatorApprovedEmail({ to: data.email, firstName });
-        } else if (updates.locator_status === "rejected") {
-          await sendLocatorRejectedEmail({ to: data.email, firstName });
-        }
-      } catch {
-        // Email is best-effort
-      }
+    // Locator decision: reviewer note, email to the locator, audit log.
+    if (isLocatorStatus(updates.locator_status) && data) {
+      await afterLocatorDecision(adminId, { id, email: data.email, full_name: data.full_name }, {
+        status: updates.locator_status,
+        previous: previousLocatorStatus,
+        note: typeof body.locator_review_note === "string" ? body.locator_review_note : null,
+      });
     }
 
     // Keep operator_listings.featured in sync with profiles.featured
@@ -129,6 +131,11 @@ export async function PATCH(
     const msg = e instanceof Error ? e.message : "Unknown error";
     return NextResponse.json({ error: msg }, { status: 500 });
   }
+}
+
+async function currentLocatorStatus(id: string): Promise<string | null> {
+  const { data } = await supabaseAdmin.from("profiles").select("locator_status").eq("id", id).maybeSingle();
+  return (data?.locator_status as string | null) ?? null;
 }
 
 /** DELETE /api/admin/users/[id] — admin deletes a user.

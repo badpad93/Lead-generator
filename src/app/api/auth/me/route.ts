@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { resubmitIfChangesRequested } from "@/lib/locatorReview";
 import { createClient } from "@supabase/supabase-js";
 import { resolveSignupRole, canSelfChangeRole } from "@/lib/auth/selfServiceRoles";
 
@@ -73,7 +74,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(created);
   }
 
-  return NextResponse.json(profile);
+  return NextResponse.json(withReviewNote(profile, user.app_metadata));
 }
 
 /** PATCH /api/auth/me — update current user's profile */
@@ -196,9 +197,18 @@ export async function PATCH(req: NextRequest) {
       }
     }
 
-    return NextResponse.json(data);
+    // ONB-01: a locator who fixed what the team asked for goes back to review.
+    const resubmitted = await resubmitIfChangesRequested(data);
+    return NextResponse.json(resubmitted ? { ...data, locator_status: resubmitted } : data);
   } catch (e) {
     const msg = e instanceof Error ? e.message : "Unknown error";
     return NextResponse.json({ error: msg }, { status: 500 });
   }
+}
+
+/** ONB-01: the reviewer's note is shown to the locator while changes are requested. */
+function withReviewNote(profile: Record<string, unknown>, appMeta: Record<string, unknown> | undefined) {
+  if (profile.role !== "locator" || profile.locator_status !== "changes_requested") return profile;
+  const note = appMeta?.locator_review_note;
+  return { ...profile, locator_review_note: typeof note === "string" ? note : null };
 }

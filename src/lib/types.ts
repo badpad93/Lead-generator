@@ -65,6 +65,8 @@ export interface Profile {
   payout_account_number?: string | null;
   payout_notes?: string | null;
   locator_status?: string | null;
+  /** ONB-01: reviewer note when changes are requested (from auth app_metadata). */
+  locator_review_note?: string | null;
   avatar_url?: string | null;
   logo_url?: string | null;
   created_at: string;
