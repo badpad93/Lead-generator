@@ -7,11 +7,6 @@
  */
 export const TEN_TEN_TEN = {
   name: "The 10/10/10 Program",
-  pillars: [
-    { value: "10", label: "Vending machines" },
-    { value: "10", label: "Qualified locations" },
-    { value: "10", label: "Year financing" },
-  ],
   terms: ["$0 down", "No credit check to apply"],
   /** The SBA pre-qualification form is the default tab on /financing. */
   applyHref: "/financing",

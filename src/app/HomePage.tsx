@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Check } from "lucide-react";
 import { SERVICES, type Service } from "@/lib/experience/services";
@@ -60,18 +61,31 @@ function OfferTerms() {
   );
 }
 
-/** The three 10s beside the headline on large screens (the headline says the same on mobile). */
-function TenTenTenCard() {
+/** The smart-cooler clip beside the offer (decorative: muted, looping, no sound). */
+function HeroVideo() {
   return (
-    <div className="hidden rounded-3xl bg-white p-8 text-navy shadow-2xl lg:block" aria-hidden="true">
-      <ul className="divide-y divide-gray-100">
-        {TEN_TEN_TEN.pillars.map((p) => (
-          <li key={p.label} className="flex items-center gap-6 py-5">
-            <span className="w-28 text-7xl font-black leading-none tracking-tight text-green-dark">{p.value}</span>
-            <span className="text-2xl font-bold">{p.label}</span>
-          </li>
-        ))}
-      </ul>
+    <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-gray-900 via-black-primary to-gray-950 shadow-2xl ring-1 ring-white/10" data-testid="home-hero-video">
+      <video
+        className="aspect-video h-full w-full object-cover motion-reduce:hidden"
+        autoPlay
+        muted
+        loop
+        playsInline
+        preload="metadata"
+        poster="/videos/smart-coolers-hero-poster.jpg"
+        aria-hidden="true"
+      >
+        <source src="/videos/smart-coolers-hero.webm" type="video/webm" />
+        <source src="/videos/smart-coolers-hero.mp4" type="video/mp4" />
+      </video>
+      <Image
+        src="/videos/smart-coolers-hero-poster.jpg"
+        alt=""
+        width={1920}
+        height={1080}
+        sizes="(min-width: 1024px) 45vw, 100vw"
+        className="hidden aspect-video h-full w-full object-cover motion-reduce:block"
+      />
     </div>
   );
 }
@@ -108,7 +122,7 @@ function Hero() {
             </Link>
           </p>
         </div>
-        <TenTenTenCard />
+        <HeroVideo />
       </div>
     </section>
   );

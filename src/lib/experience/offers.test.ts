@@ -3,7 +3,7 @@ import { TEN_TEN_TEN } from "./offers";
 
 describe("homepage lead offer", () => {
   it("is the existing 10/10/10 program with the owner-stated terms", () => {
-    expect(TEN_TEN_TEN.pillars.map((p) => `${p.value} ${p.label}`)).toEqual(["10 Vending machines", "10 Qualified locations", "10 Year financing"]);
+    expect(TEN_TEN_TEN.name).toBe("The 10/10/10 Program");
     expect(TEN_TEN_TEN.terms).toEqual(["$0 down", "No credit check to apply"]);
   });
 
