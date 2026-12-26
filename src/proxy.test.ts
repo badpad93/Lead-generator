@@ -140,6 +140,46 @@ describe("existing gates are unchanged on a preview host", () => {
   });
 });
 
+describe("contextual registration for gated marketplace pages (Sprint 3)", () => {
+  const bounce = async (path: string, cookies: Record<string, string> = {}) => {
+    const res = await proxy(req(path, "vendingconnector.com", cookies));
+    expect(res.status, path).toBe(307);
+    return new URL(res.headers.get("location")!);
+  };
+
+  it("sends signed-out visitors to /join with the page, filters and listing kept", async () => {
+    const loc = await bounce("/browse-requests?state=TX&urgency=asap");
+    expect(loc.pathname).toBe("/join");
+    expect(loc.searchParams.get("next")).toBe("/browse-requests?state=TX&urgency=asap");
+    const listing = await bounce("/machines-for-sale/abc-123");
+    expect(listing.searchParams.get("next")).toBe("/machines-for-sale/abc-123");
+  });
+
+  it("keeps campaign tags and rep links on the bounce URL so attribution sees them", async () => {
+    const loc = await bounce("/routes-for-sale?utm_source=newsletter&utm_campaign=routes&rep=Jane");
+    expect(loc.pathname).toBe("/join");
+    expect(loc.searchParams.get("utm_source")).toBe("newsletter");
+    expect(loc.searchParams.get("rep")).toBe("Jane");
+  });
+
+  it("member areas keep the login bounce, now with the query kept", async () => {
+    const loc = await bounce("/dashboard?tab=orders");
+    expect(loc.pathname).toBe("/login");
+    expect(loc.searchParams.get("redirect")).toBe("/dashboard?tab=orders");
+  });
+
+  it("a storefront visitor keeps the branded login, never the platform pitch", async () => {
+    const loc = await bounce("/coffee/orders", { vc_sf_ctx: "twelve28" });
+    expect(loc.pathname).toBe("/login");
+    expect(loc.searchParams.get("storefront")).toBe("twelve28");
+  });
+
+  it("serves /join to signed-out visitors", async () => {
+    const res = await proxy(req("/join?next=%2Fbrowse-requests", "vendingconnector.com"));
+    expect(res.status).toBe(200);
+  });
+});
+
 describe("REG-06: emailed token pages load signed out and are never indexed", () => {
   beforeEach(() => {
     process.env.VERCEL_ENV = "preview";
@@ -192,44 +232,3 @@ describe("How It Works is public", () => {
     else expect(res.headers.get("location")).toMatch(/\/(login\?redirect|join\?next)=/);
   });
 });
-
-describe("contextual registration for gated marketplace pages (Sprint 3)", () => {
-  const bounce = async (path: string, cookies: Record<string, string> = {}) => {
-    const res = await proxy(req(path, "vendingconnector.com", cookies));
-    expect(res.status, path).toBe(307);
-    return new URL(res.headers.get("location")!);
-  };
-
-  it("sends signed-out visitors to /join with the page, filters and listing kept", async () => {
-    const loc = await bounce("/browse-requests?state=TX&urgency=asap");
-    expect(loc.pathname).toBe("/join");
-    expect(loc.searchParams.get("next")).toBe("/browse-requests?state=TX&urgency=asap");
-    const listing = await bounce("/machines-for-sale/abc-123");
-    expect(listing.searchParams.get("next")).toBe("/machines-for-sale/abc-123");
-  });
-
-  it("keeps campaign tags and rep links on the bounce URL so attribution sees them", async () => {
-    const loc = await bounce("/routes-for-sale?utm_source=newsletter&utm_campaign=routes&rep=Jane");
-    expect(loc.pathname).toBe("/join");
-    expect(loc.searchParams.get("utm_source")).toBe("newsletter");
-    expect(loc.searchParams.get("rep")).toBe("Jane");
-  });
-
-  it("member areas keep the login bounce, now with the query kept", async () => {
-    const loc = await bounce("/dashboard?tab=orders");
-    expect(loc.pathname).toBe("/login");
-    expect(loc.searchParams.get("redirect")).toBe("/dashboard?tab=orders");
-  });
-
-  it("a storefront visitor keeps the branded login, never the platform pitch", async () => {
-    const loc = await bounce("/coffee/orders", { vc_sf_ctx: "twelve28" });
-    expect(loc.pathname).toBe("/login");
-    expect(loc.searchParams.get("storefront")).toBe("twelve28");
-  });
-
-  it("serves /join to signed-out visitors", async () => {
-    const res = await proxy(req("/join?next=%2Fbrowse-requests", "vendingconnector.com"));
-    expect(res.status).toBe(200);
-  });
-});
-
