@@ -203,3 +203,22 @@ export async function notifyLocatorApplication(name: string, email: string): Pro
     console.error("[locator-alert] send failed:", e instanceof Error ? e.message : e);
   }
 }
+
+/**
+ * Sprint 2: note what a new registrant says they want on their CRM lead, so
+ * sales follow-up is relevant. Context only; it changes no access. Replaces
+ * an earlier "Interests:" line instead of stacking them. Never throws.
+ */
+export async function recordLeadInterests(email: string, labels: string[]): Promise<void> {
+  const normalized = normalizeEmail(email);
+  if (!normalized || labels.length === 0) return;
+  try {
+    const id = await existingLeadId(normalized);
+    if (!id) return;
+    const { data } = await supabaseAdmin.from("sales_leads").select("notes").eq("id", id).maybeSingle();
+    const kept = String(data?.notes ?? "").split("\n").filter((l) => l && !l.startsWith("Interests: "));
+    await supabaseAdmin.from("sales_leads").update({ notes: [...kept, `Interests: ${labels.join("; ")}`].join("\n") }).eq("id", id);
+  } catch (e) {
+    console.error("[signup-lead] interests note failed:", e instanceof Error ? e.message : e);
+  }
+}
