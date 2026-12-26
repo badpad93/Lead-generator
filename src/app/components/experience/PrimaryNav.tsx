@@ -1,0 +1,93 @@
+"use client";
+
+import { useState } from "react";
+import { usePathname } from "next/navigation";
+import Image from "next/image";
+import Link from "next/link";
+import { Menu } from "lucide-react";
+import { ModeSwitch } from "@/app/components/ModeSwitch";
+import { useVinnieEnabled } from "@/app/components/useVinnieEnabled";
+import { guestNavigation } from "@/lib/experience/guestNav";
+import type { NavGroup } from "@/lib/capabilities/navigation";
+import DesktopGroups from "./nav/DesktopGroups";
+import AccountMenu from "./nav/AccountMenu";
+import MobileDrawer from "./nav/MobileDrawer";
+import { useNavState, type NavState } from "./nav/useNavState";
+
+/**
+ * Sprint 2 personalized navigation. Signed-out visitors see the service
+ * journeys with Sign in and Create Account; signed-in accounts see the
+ * groups the server resolved from their capabilities (never more than
+ * seven), with settings and support in the account menu.
+ */
+
+function Brand({ home }: { home: string }) {
+  return (
+    <Link href={home} className="flex shrink-0 items-center" aria-label="Vending Connector home">
+      <Image src="/logo-vc.png" alt="Vending Connector" width={653} height={1029} priority className="h-8 w-auto min-[520px]:hidden" />
+      <Image src="/logo-vc-wordmark.png" alt="Vending Connector" width={1055} height={466} priority className="hidden h-10 w-auto min-[520px]:block" />
+    </Link>
+  );
+}
+
+function GuestActions() {
+  return (
+    <div className="hidden items-center gap-2 xl:flex">
+      <Link href="/login" className="rounded-lg px-3 py-2 text-sm font-semibold text-navy hover:bg-navy-50">
+        Sign in
+      </Link>
+      <Link href="/signup" className="rounded-lg bg-green-primary px-4 py-2 text-sm font-semibold text-navy hover:bg-green-hover">
+        Create Free Account
+      </Link>
+    </div>
+  );
+}
+
+/**
+ * While loading show nothing; if the experience call failed, a signed-in
+ * person still gets Home (never the guest links).
+ */
+function fallbackGroups(state: NavState): NavGroup[] {
+  if (state.status === "guest") return guestNavigation();
+  return state.status === "signed-in" ? [{ label: "Home", href: "/dashboard" }] : [];
+}
+
+function view(state: NavState) {
+  if (state.status === "signed-in" && state.data) {
+    const { navigation, name, email } = state.data;
+    return { home: navigation.home, groups: navigation.groups, secondary: navigation.secondary, name, email, signedIn: true };
+  }
+  const signedIn = state.status === "signed-in";
+  return { home: signedIn ? "/dashboard" : "/", groups: fallbackGroups(state), secondary: [], name: "", email: "", signedIn };
+}
+
+export default function PrimaryNav() {
+  const state = useNavState();
+  const vinnieEnabled = useVinnieEnabled();
+  const pathname = usePathname() ?? "/";
+  // The drawer belongs to the page it was opened on: navigating closes it.
+  const [drawerPath, setDrawerPath] = useState<string | null>(null);
+  const drawer = drawerPath === pathname;
+  const v = view(state);
+  return (
+    <>
+      <header className="sticky top-0 z-50 border-b border-gray-100 bg-white/95 backdrop-blur">
+        <nav className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8" aria-label="Main">
+          <div className="flex items-center gap-3">
+            <Brand home={v.home} />
+            {v.signedIn && <ModeSwitch authenticated vinnieEnabled={vinnieEnabled} />}
+          </div>
+          <DesktopGroups groups={v.groups} />
+          <div className="flex items-center gap-2">
+            {state.status === "guest" && <GuestActions />}
+            {v.signedIn && <div className="hidden xl:block"><AccountMenu name={v.name || "Account"} email={v.email} items={v.secondary} /></div>}
+            <button type="button" onClick={() => setDrawerPath(pathname)} className="rounded-lg p-2 text-navy hover:bg-gray-100 xl:hidden" aria-label="Open menu">
+              <Menu className="h-6 w-6" />
+            </button>
+          </div>
+        </nav>
+      </header>
+      <MobileDrawer open={drawer} onClose={() => setDrawerPath(null)} groups={v.groups} secondary={v.secondary} signedIn={v.signedIn} name={v.name} />
+    </>
+  );
+}
