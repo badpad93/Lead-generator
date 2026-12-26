@@ -58,3 +58,4 @@ legacy/*api key*
 
 # Phase 0B: legacy document relocation review files (may contain business names)
 relocation-review*.json
+e2e/results/
