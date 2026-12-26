@@ -42,6 +42,10 @@ test.describe("guest", () => {
     await expect(apply).toHaveAttribute("href", "/financing");
     await expect(hero.getByRole("link", { name: "Create Your Free Account" })).toHaveAttribute("href", "/signup");
     await expect(hero.getByRole("link", { name: /Sign in/ })).toBeVisible();
+    const video = hero.getByTestId("home-hero-video").locator("video");
+    await expect(video).toHaveAttribute("poster", "/videos/smart-coolers-hero-poster.jpg");
+    await expect(video.locator("source")).toHaveCount(2);
+    expect(await video.evaluate((v: HTMLVideoElement) => v.muted && v.loop && v.autoplay)).toBe(true);
 
     await apply.click();
     await expect(page).toHaveURL(/\/financing$/);
