@@ -53,6 +53,20 @@ test.describe("guest", () => {
     }
   });
 
+  test("link previews carry each page's own text and the site image", async ({ page, blockedRequests: _blocked }) => {
+    const meta = (prop: string) => page.locator(`meta[property="${prop}"], meta[name="${prop}"]`).first();
+    await page.goto("/services/coffee");
+    await expect(page).toHaveTitle("Commercial Coffee Programs | Vending Connector");
+    await expect(meta("og:title")).toHaveAttribute("content", "Commercial Coffee Programs | Vending Connector");
+    await expect(meta("og:url")).toHaveAttribute("content", /\/services\/coffee$/);
+    await expect(meta("og:image")).toHaveAttribute("content", /\/og-image\.png$/);
+    await expect(meta("twitter:title")).toHaveAttribute("content", "Commercial Coffee Programs | Vending Connector");
+    await page.goto("/");
+    await expect(meta("og:image")).toHaveAttribute("content", /\/og-image\.png$/);
+    await expect(meta("og:site_name")).toHaveAttribute("content", "Vending Connector");
+    await expect(meta("twitter:title")).toHaveAttribute("content", "Vending Connector | Everything your vending business needs");
+  });
+
   test("the personalized APIs refuse signed-out callers", async ({ request, blockedRequests: _blocked }) => {
     expect((await request.get("/api/account/experience")).status()).toBe(401);
     expect((await request.get("/api/account/home")).status()).toBe(401);
