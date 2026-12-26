@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { reportError } from "@/lib/monitoring";
 
 /**
  * TXN-02: smart-cooler purchases are marked paid only from the verified
@@ -38,10 +39,22 @@ export async function handleSmartCoolerPurchasePaid(params: {
 
   if (invoiceBalance === null || !Number.isFinite(invoiceBalance)) {
     console.error(`[smart-cooler-payment] could not confirm QB invoice ${qbInvoiceId} balance for payment ${paymentId}; not marking paid`);
+    await reportError({
+      source: "webhook:quickbooks:smart-cooler",
+      message: "Smart-cooler payment received but the QuickBooks balance could not be confirmed; order left unpaid for review",
+      severity: "error",
+      context: { qb_invoice_id: qbInvoiceId, qb_payment_id: paymentId },
+    });
     return "unverified";
   }
   if (invoiceBalance > 0.005) {
     console.warn(`[smart-cooler-payment] QB invoice ${qbInvoiceId} still has a balance after payment ${paymentId}; not marking paid`);
+    await reportError({
+      source: "webhook:quickbooks:smart-cooler",
+      message: "Smart-cooler invoice partly paid; order left unpaid for review",
+      severity: "warning",
+      context: { qb_invoice_id: qbInvoiceId, qb_payment_id: paymentId, balance: invoiceBalance },
+    });
     return "partial";
   }
 

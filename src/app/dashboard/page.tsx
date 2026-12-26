@@ -6,7 +6,6 @@ import {
   Search,
   Plus,
   ChevronRight,
-  Loader2,
   LogIn,
   UserPlus,
   ArrowRight,
@@ -98,8 +97,6 @@ function FeaturedOperatorWidget({ token }: { token: string }) {
     has_subscription: boolean;
   } | null>(null);
   const [loading, setLoading] = useState(true);
-  const [subscribing, setSubscribing] = useState(false);
-  const [cancelling, setCancelling] = useState(false);
 
   useEffect(() => {
     fetch("/api/featured-subscription", {
@@ -110,48 +107,6 @@ function FeaturedOperatorWidget({ token }: { token: string }) {
       .catch(() => {})
       .finally(() => setLoading(false));
   }, [token]);
-
-  async function handleSubscribe() {
-    setSubscribing(true);
-    try {
-      const res = await fetch("/api/featured-subscription", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const data = await res.json();
-      if (data.url) {
-        window.location.href = data.url;
-      } else {
-        alert(data.error || "Something went wrong");
-      }
-    } catch {
-      alert("Network error. Please try again.");
-    } finally {
-      setSubscribing(false);
-    }
-  }
-
-  async function handleCancel() {
-    if (!confirm("Cancel your featured subscription? It will remain active until the end of your billing period.")) return;
-    setCancelling(true);
-    try {
-      const res = await fetch("/api/featured-subscription", {
-        method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const data = await res.json();
-      if (data.ok) {
-        alert("Your subscription will cancel at the end of the billing period.");
-        setFeaturedData((prev) => prev ? { ...prev, has_subscription: false } : prev);
-      } else {
-        alert(data.error || "Something went wrong");
-      }
-    } catch {
-      alert("Network error. Please try again.");
-    } finally {
-      setCancelling(false);
-    }
-  }
 
   if (loading || !featuredData) return null;
 
@@ -165,62 +120,13 @@ function FeaturedOperatorWidget({ token }: { token: string }) {
         <p className="text-sm text-gray-600">
           Your full profile is visible to all visitors. Your name, company, contact info, and bio are displayed on your listing.
         </p>
-        {featuredData.has_subscription && (
-          <button
-            onClick={handleCancel}
-            disabled={cancelling}
-            className="mt-3 text-xs text-gray-400 hover:text-red-500 transition-colors cursor-pointer"
-          >
-            {cancelling ? "Cancelling..." : "Cancel subscription"}
-          </button>
-        )}
       </div>
     );
   }
 
-  return (
-    <div className="rounded-2xl border border-amber-200 bg-gradient-to-r from-amber-50 to-yellow-50 p-5">
-      <div className="flex items-center gap-2 mb-2">
-        <Crown className="h-5 w-5 text-amber-500" />
-        <h3 className="font-bold text-black-primary">Become a Featured Operator</h3>
-      </div>
-      <p className="text-sm text-gray-600 mb-1">
-        Show your full profile — name, company, contact info, and bio — to all visitors.
-        Get priority placement in search results.
-      </p>
-      <p className="text-xs text-gray-500 mb-3">
-        $29.99/month {featuredData.state && `• ${featuredData.slots_available} spot${featuredData.slots_available !== 1 ? "s" : ""} left in ${featuredData.state}`}
-        {!featuredData.state && "• Set your state in your profile first"}
-      </p>
-      <div className="flex items-center gap-3">
-        <button
-          onClick={handleSubscribe}
-          disabled={subscribing || featuredData.slots_available === 0 || !featuredData.state}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-amber-600 disabled:opacity-50 cursor-pointer"
-        >
-          {subscribing ? (
-            <>
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Redirecting...
-            </>
-          ) : featuredData.slots_available === 0 ? (
-            "No spots available"
-          ) : (
-            <>
-              <Crown className="h-4 w-4" />
-              Subscribe — $29.99/mo
-            </>
-          )}
-        </button>
-        <Link
-          href="/become-featured"
-          className="text-sm font-medium text-amber-600 hover:text-amber-700 transition-colors"
-        >
-          Learn more →
-        </Link>
-      </div>
-    </div>
-  );
+  // REV-02: featured placement is arranged by the team; there is no
+  // self-serve purchase, so non-featured operators see no prompt.
+  return null;
 }
 
 /* ------------------------------------------------------------------ */
