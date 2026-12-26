@@ -1,0 +1,258 @@
+import { test, expect, signIn, tokenFor, email, id, mockState, outbox, MOCK, type PersonaKey } from "../support";
+import type { APIRequestContext, Page } from "@playwright/test";
+import { PASSWORD } from "../fixtures/personas.mjs";
+
+// Sprint 2: homepage, service journeys, four-field signup, intent kept
+// through verification, interest onboarding, capability-based navigation
+// and personalized homes. Synthetic data only.
+
+const SERVICE_SLUGS = [
+  "ai-vending", "equipment", "financing", "location-services", "location-marketplace",
+  "coffee", "workplace-coffee", "business-vending", "locators", "suppliers",
+];
+const DESKTOP = { width: 1440, height: 900 };
+const NEWCOMER = { first: "Synthetic", last: "Newcomer", email: "e2e+newcomer@example.test" };
+
+type AuthUser = { email: string; user_metadata: Record<string, unknown> };
+type Lead = { email: string; notes: string | null };
+
+async function primaryNav(page: Page) {
+  const nav = page.getByTestId("primary-nav");
+  await expect(nav).toBeVisible();
+  return nav;
+}
+
+async function experience(request: APIRequestContext, key: PersonaKey) {
+  const res = await request.get("/api/account/experience", { headers: { Authorization: `Bearer ${await tokenFor(request, key)}` } });
+  expect(res.status()).toBe(200);
+  return res.json() as Promise<{ kind: string; capabilities: string[]; navigation: { groups: Array<{ label: string }> } }>;
+}
+
+test.describe("guest", () => {
+  test.use({ viewport: DESKTOP });
+
+  test("homepage leads with one free-account call to action and easy sign in", async ({ page, blockedRequests: _blocked }) => {
+    await page.goto("/");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("One account");
+    const cta = page.getByRole("link", { name: "Create Your Free Account" }).first();
+    await expect(cta).toHaveAttribute("href", "/signup");
+    await expect(page.getByRole("link", { name: "Explore Vending Connector" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Sign in" }).first()).toBeVisible();
+    const nav = await primaryNav(page);
+    await expect(nav).toContainText("Services");
+    await expect(nav).not.toContainText("CRM");
+    await nav.getByRole("button", { name: "Services" }).click();
+    for (const slug of SERVICE_SLUGS) await expect(page.locator(`a[href="/services/${slug}"]`).first()).toBeVisible();
+  });
+
+  test("every service journey ends in registration that remembers where it started", async ({ page, blockedRequests: _blocked }) => {
+    for (const slug of SERVICE_SLUGS) {
+      await page.goto(`/services/${slug}`);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await expect(page.getByTestId("service-signup")).toHaveAttribute("href", new RegExp(`^/signup\\?intent=${slug}`));
+    }
+  });
+
+  test("the personalized APIs refuse signed-out callers", async ({ request, blockedRequests: _blocked }) => {
+    expect((await request.get("/api/account/experience")).status()).toBe(401);
+    expect((await request.get("/api/account/home")).status()).toBe(401);
+    expect((await request.post("/api/account/interests", { data: { interests: ["start_business"] } })).status()).toBe(401);
+  });
+});
+
+test.describe("registration and onboarding", () => {
+  test.use({ viewport: DESKTOP });
+
+  test("signing up from the coffee page takes four fields and keeps the intent through verification", async ({ page, request, blockedRequests: _blocked }) => {
+    await page.goto("/services/coffee");
+    await page.getByTestId("service-signup").click();
+    await expect(page).toHaveURL(/\/signup\?intent=coffee/);
+    const form = page.locator("form");
+    await expect(form.locator("input:not([type=hidden])")).toHaveCount(4);
+    await expect(page.getByRole("button", { name: /Google/ })).toBeVisible();
+
+    await page.getByLabel("First name").fill(NEWCOMER.first);
+    await page.getByLabel("Last name").fill(NEWCOMER.last);
+    await page.getByLabel("Email").fill(NEWCOMER.email);
+    await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
+    await page.getByRole("button", { name: "Create Your Free Account" }).click();
+    await expect(page).toHaveURL(/\/check-email/);
+
+    const user = (await mockState<AuthUser>(request, "auth_users")).find((u) => u.email === NEWCOMER.email);
+    expect(user?.user_metadata).toMatchObject({ signup_intent: "coffee" });
+    const leads = (await mockState<Lead>(request, "sales_leads")).filter((l) => l.email?.toLowerCase() === NEWCOMER.email);
+    expect(leads).toHaveLength(1);
+
+    const verifyMail = (await outbox(request)).find((m) => m.to === NEWCOMER.email);
+    const token = /verify-email\?token=([a-f0-9]+)/.exec(verifyMail?.html ?? "")?.[1];
+    expect(token, "verification link").toBeTruthy();
+    await page.goto(`/verify-email?token=${token}`);
+    await page.getByRole("link", { name: "Sign In" }).click();
+    await page.getByPlaceholder("you@example.com").fill(NEWCOMER.email);
+    await page.getByPlaceholder("Enter your password").fill(PASSWORD);
+    await page.locator('button[type="submit"]').first().click();
+
+    await expect(page).toHaveURL(/\/welcome/);
+    await expect(page.getByRole("heading", { name: "What brings you to Vending Connector?" })).toBeVisible();
+    await expect(page.locator('[data-interest="offer_coffee"]')).toHaveAttribute("aria-pressed", "true");
+    await page.locator('[data-interest="purchase_equipment"]').click();
+    await expect(page.locator('[data-interest="purchase_equipment"]')).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(page).toHaveURL(/\/coffee/);
+
+    const after = (await mockState<AuthUser>(request, "auth_users")).find((u) => u.email === NEWCOMER.email);
+    expect(after?.user_metadata.interests).toEqual(expect.arrayContaining(["offer_coffee", "purchase_equipment"]));
+    expect(after?.user_metadata.onboarding_completed_at).toBeTruthy();
+    const lead = (await mockState<Lead>(request, "sales_leads")).filter((l) => l.email?.toLowerCase() === NEWCOMER.email);
+    expect(lead).toHaveLength(1);
+    expect(lead[0].notes).toContain("Interests:");
+    const welcomes = (await outbox(request)).filter((m) => m.to === NEWCOMER.email && /welcome/i.test(m.subject ?? ""));
+    expect(welcomes).toHaveLength(1);
+  });
+
+  test("a second registration with the same email creates no second account or lead", async ({ request, blockedRequests: _blocked }) => {
+    const body = { first_name: NEWCOMER.first, last_name: NEWCOMER.last, email: NEWCOMER.email, password: PASSWORD, intent: "equipment" };
+    expect((await request.post("/api/auth/signup-email", { data: body })).status()).toBe(200);
+    expect((await request.post("/api/auth/signup-email", { data: body })).status()).toBe(409);
+    expect((await mockState<AuthUser>(request, "auth_users")).filter((u) => u.email === NEWCOMER.email)).toHaveLength(1);
+    expect((await mockState<Lead>(request, "sales_leads")).filter((l) => l.email?.toLowerCase() === NEWCOMER.email)).toHaveLength(1);
+  });
+
+  test("choosing interests never grants access", async ({ request, blockedRequests: _blocked }) => {
+    const token = await tokenFor(request, "operator");
+    const res = await request.post("/api/account/interests", {
+      data: { interests: ["sell_locations", "sell_products", "offer_coffee"] }, headers: { Authorization: `Bearer ${token}` },
+    });
+    expect(res.status()).toBe(200);
+    expect((await res.json()).roleChanged).toBe(false);
+    const exp = await experience(request, "operator");
+    for (const cap of ["locator_tools", "supplier", "coffee_program", "admin", "sales_staff"]) expect(exp.capabilities).not.toContain(cap);
+    const profile = (await mockState<{ id: string; role: string }>(request, "profiles")).find((p) => p.id === id("operator"));
+    expect(profile?.role).toBe("operator");
+  });
+
+  test("an existing customer is not pushed into onboarding and is offered it on their home", async ({ page, blockedRequests: _blocked }) => {
+    await signIn(page, "operator");
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(page.getByRole("link", { name: "Choose my goals" })).toBeVisible();
+  });
+});
+
+const NAV_CASES: Array<{ key: PersonaKey; present: string[]; absent: string[] }> = [
+  { key: "operator", present: ["Equipment", "Locations", "Financing", "Orders", "Resources"], absent: ["Coffee", "CRM", "Admin", "Earnings"] },
+  { key: "coffeeOperator", present: ["Equipment", "Locations", "Coffee", "Financing", "Orders"], absent: ["CRM", "Admin"] },
+  { key: "approvedLocator", present: ["Operator Requests", "Available Locations", "My Locations", "Earnings"], absent: ["Equipment", "Financing", "CRM"] },
+  { key: "pendingLocator", present: ["Resources"], absent: ["Operator Requests", "Earnings", "Equipment", "CRM"] },
+  { key: "rejectedLocator", present: ["Resources"], absent: ["Operator Requests", "Earnings", "My Locations", "CRM"] },
+  { key: "coffeeCustomer", present: ["Order Coffee", "Order History"], absent: ["Equipment", "Locations", "Financing", "CRM"] },
+  { key: "approvedSupplier", present: ["Orders", "Supplier Profile"], absent: ["Equipment", "Financing", "CRM", "Admin"] },
+  { key: "business", present: ["Request Vending", "Find Operators"], absent: ["Equipment", "Earnings", "CRM"] },
+  { key: "salesRep", present: ["CRM"], absent: ["Admin"] },
+  { key: "admin", present: ["CRM", "Admin"], absent: [] },
+];
+
+test.describe("navigation by capability", () => {
+  test.use({ viewport: DESKTOP });
+
+  for (const c of NAV_CASES) {
+    test(`${c.key} sees only the sections the account can use`, async ({ page, request, blockedRequests: _blocked }) => {
+      await signIn(page, c.key);
+      const nav = await primaryNav(page);
+      for (const label of c.present) await expect(nav.getByText(label, { exact: true }).first()).toBeVisible();
+      for (const label of c.absent) await expect(nav.getByText(label, { exact: true })).toHaveCount(0);
+      const exp = await experience(request, c.key);
+      expect(exp.navigation.groups.length).toBeLessThanOrEqual(7);
+    });
+  }
+
+  test("the account menu holds settings and support", async ({ page, blockedRequests: _blocked }) => {
+    await signIn(page, "operator");
+    await page.getByRole("button", { name: "Account menu" }).click();
+    const menu = page.getByTestId("account-menu");
+    await expect(menu.getByRole("link", { name: "Profile & Settings" })).toBeVisible();
+    await expect(menu.getByRole("link", { name: "Call Support" })).toHaveAttribute("href", "tel:+18888511462");
+    await expect(menu.getByRole("button", { name: "Sign out" })).toBeVisible();
+  });
+});
+
+const HOME_CASES: Array<{ key: PersonaKey; kind: string; testId: string }> = [
+  { key: "newOperator", kind: "operator", testId: "home-new-operator" },
+  { key: "operator", kind: "operator", testId: "home-established-operator" },
+  { key: "coffeeOperator", kind: "operator", testId: "home-coffee" },
+  { key: "approvedLocator", kind: "locator", testId: "home-locator" },
+  { key: "coffeeCustomer", kind: "coffee_customer", testId: "home-coffee-customer" },
+  { key: "business", kind: "business", testId: "home-business" },
+  { key: "approvedSupplier", kind: "supplier", testId: "home-supplier" },
+  { key: "admin", kind: "admin", testId: "home-staff" },
+];
+
+test.describe("personalized homes", () => {
+  test.use({ viewport: DESKTOP });
+
+  for (const c of HOME_CASES) {
+    test(`${c.key} gets the ${c.testId.replace("home-", "")} home`, async ({ page, blockedRequests: _blocked }) => {
+      await signIn(page, c.key);
+      await expect(page.getByTestId("personal-home")).toHaveAttribute("data-kind", c.kind);
+      await expect(page.getByTestId(c.testId)).toBeVisible();
+      await expect(page.locator('a[aria-label="Get Financing"]')).toHaveCount(0);
+    });
+  }
+
+  test("the established operator sees what needs attention from their own records", async ({ page, blockedRequests: _blocked }) => {
+    await signIn(page, "operator");
+    await expect(page.getByTestId("home-attention")).toContainText("Smart cooler installation");
+  });
+
+  test("a new operator's launch plan reflects real records only", async ({ page, blockedRequests: _blocked }) => {
+    await signIn(page, "newOperator");
+    const steps = page.getByTestId("launch-steps");
+    await expect(steps.getByLabel("Done")).toHaveCount(0);
+    await expect(steps).toContainText("Choose your equipment");
+  });
+
+  test("coffee customers and coffee operators can reorder in one tap", async ({ page, blockedRequests: _blocked }) => {
+    await signIn(page, "coffeeCustomer");
+    await expect(page.getByTestId("quick-reorder")).toHaveAttribute("href", "/coffee/orders/50000000-0000-4000-8000-000000000002");
+  });
+
+  test("a featured operator still sees their featured status, with nothing to buy", async ({ page, request, blockedRequests: _blocked }) => {
+    await request.patch(`${MOCK}/rest/v1/profiles?id=eq.${id("operator")}`, { data: { featured: true } });
+    await signIn(page, "operator");
+    await expect(page.getByTestId("featured-status")).toContainText("Featured Operator");
+    await expect(page.getByText("$29.99")).toHaveCount(0);
+  });
+
+  test("approved locators see their status and next steps", async ({ page, blockedRequests: _blocked }) => {
+    await signIn(page, "approvedLocator");
+    await expect(page.getByTestId("locator-status")).toHaveAttribute("data-state", "approved");
+  });
+});
+
+test.describe("mobile", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("guests get the services and both account actions in the menu", async ({ page, blockedRequests: _blocked }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Open menu" }).click();
+    const drawer = page.getByTestId("mobile-nav");
+    await expect(drawer).toContainText("Services");
+    await expect(drawer.getByRole("link", { name: "Create Your Free Account" })).toBeVisible();
+    await expect(drawer.getByRole("link", { name: "Sign in" })).toBeVisible();
+  });
+
+  test("an operator's menu has the same sections as the desktop bar", async ({ page, blockedRequests: _blocked }) => {
+    await signIn(page, "coffeeOperator");
+    await page.getByRole("button", { name: "Open menu" }).click();
+    const drawer = page.getByTestId("mobile-nav");
+    for (const label of ["Equipment", "Locations", "Coffee", "Financing", "Orders"]) await expect(drawer.getByText(label, { exact: true }).first()).toBeVisible();
+    await expect(drawer.getByText("CRM", { exact: true })).toHaveCount(0);
+    await drawer.getByRole("link", { name: "Order History" }).first().click();
+    await expect(page).toHaveURL(/\/coffee\/orders/);
+    await expect(page.getByTestId("mobile-nav")).toHaveCount(0);
+  });
+});
+
+test("an operator's email is never shown to another account", async ({ request, blockedRequests: _blocked }) => {
+  const exp = await request.get("/api/account/experience", { headers: { Authorization: `Bearer ${await tokenFor(request, "coffeeCustomer")}` } });
+  expect(JSON.stringify(await exp.json())).not.toContain(email("operator"));
+});

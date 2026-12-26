@@ -58,10 +58,13 @@ test("an approved locator who asks for changes stays locked out of locator tools
   await expect(page).toHaveURL(/\/dashboard/);
 });
 
-test("an incomplete application is sent to the profile form and labelled there", async ({ page, request, blockedRequests: _blocked }) => {
+test("an incomplete application is flagged on the home and labelled on the profile form", async ({ page, request, blockedRequests: _blocked }) => {
   const token = await tokenFor(request, "pendingLocator");
   await request.patch("/api/auth/me", { data: { phone: "" }, headers: { Authorization: `Bearer ${token}` } });
   await signIn(page, "pendingLocator", "/dashboard");
+  const home = page.getByTestId("locator-status");
+  await expect(home).toHaveAttribute("data-state", "incomplete");
+  await home.getByRole("link", { name: /Complete your profile/ }).click();
   await expect(page).toHaveURL(/\/complete-profile/);
   const status = page.getByTestId("locator-status");
   await expect(status).toHaveAttribute("data-state", "incomplete");

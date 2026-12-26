@@ -4,7 +4,8 @@ import { PASSWORD, personaEmail, personaId } from "./fixtures/personas.mjs";
 export const MOCK = "http://127.0.0.1:54399";
 export type PersonaKey =
   | "newOperator" | "operator" | "pendingLocator" | "approvedLocator" | "rejectedLocator"
-  | "coffeeCustomer" | "supplier" | "salesRep" | "salesLeader" | "admin";
+  | "coffeeCustomer" | "supplier" | "salesRep" | "salesLeader" | "admin"
+  | "coffeeOperator" | "business" | "approvedSupplier";
 
 const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost"]);
 
