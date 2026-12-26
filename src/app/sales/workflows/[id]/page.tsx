@@ -148,6 +148,7 @@ interface DetailPayload {
   companyInfo: CompanyInfo | null;
   assigneeDisplay: string | null;
   isStaffView: boolean;
+  canConfirmManualPayment?: boolean;
   canDelete: boolean;
   viewerId: string;
 }
@@ -430,6 +431,7 @@ export default function WorkflowDetailPage({ params }: { params: Promise<{ id: s
             <PaymentTile
               paymentStatus={w.payment_status}
               staffView={data.isStaffView}
+              canConfirmPayment={Boolean(data.canConfirmManualPayment)}
               onOverride={(next, reason) =>
                 postAction("/payment-status", { payment_status: next, reason })
               }
@@ -1155,13 +1157,27 @@ function AssigneesTile({
   );
 }
 
+/** B1: "Partial" and "Paid" confirm money was received, so only administrators see them. */
+function paymentOverrideOptions(canConfirmPayment: boolean): Array<[string, string]> {
+  const all: Array<[string, string]> = [
+    ["unpaid", "Unpaid"],
+    ["partial", "Partial"],
+    ["paid", "Paid"],
+    ["refunded", "Refunded"],
+    ["na", "N/A"],
+  ];
+  return canConfirmPayment ? all : all.filter(([v]) => v !== "partial" && v !== "paid");
+}
+
 function PaymentTile({
   paymentStatus,
   staffView,
+  canConfirmPayment,
   onOverride,
 }: {
   paymentStatus: string;
   staffView: boolean;
+  canConfirmPayment: boolean;
   onOverride: (next: string, reason: string) => Promise<boolean>;
 }) {
   const [editing, setEditing] = useState(false);
@@ -1202,11 +1218,9 @@ function PaymentTile({
             disabled={saving}
             className="w-full rounded-md border border-gray-200 text-xs px-2 py-1"
           >
-            <option value="unpaid">Unpaid</option>
-            <option value="partial">Partial</option>
-            <option value="paid">Paid</option>
-            <option value="refunded">Refunded</option>
-            <option value="na">N/A</option>
+            {paymentOverrideOptions(canConfirmPayment).map(([value, label]) => (
+              <option key={value} value={value}>{label}</option>
+            ))}
           </select>
           <input
             type="text"

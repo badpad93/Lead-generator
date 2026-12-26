@@ -55,3 +55,6 @@ legacy/*api key*
 
 # Phase 0A: sensitive security documentation is never committed (public repository)
 /.restricted/
+
+# Phase 0B: legacy document relocation review files (may contain business names)
+relocation-review*.json

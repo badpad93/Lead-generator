@@ -1,6 +1,10 @@
 # Phase 0A: Staged Deployment Plan (sanitized)
 
-**Status: nothing is deployed.** The owner has instructed that production is not to be deployed yet. This plan puts customer protection first and keeps disruption small. Exact verification queries are in the restricted runbook.
+**Status update (2026-12-25):** the Phase 0A code was merged to `main` and Vercel reports a completed Production deployment (about 03:05 UTC). **Production verification has not been done.** The database migrations, production settings and the verification checklist are unconfirmed. The stages below were written for a not-yet-deployed release. They are now carried out as **Phase 0B (production reconciliation)**, following a restricted runbook held outside this repository. Production is not to be described as secure until Phase 0B is signed off.
+
+Owner decisions B1–B4 are implemented on a separate branch, which is not merged or deployed.
+
+Original note: this plan puts customer protection first and keeps disruption small. Exact verification queries are in the restricted runbook.
 
 ## Stage 0: Urgent containment (now; no code deployment)
 

@@ -163,8 +163,8 @@ export default function OrderDetailPage() {
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const [editItem, setEditItem] = useState({ service_name: "", description: "", quantity: "1", unit_price: "" });
 
-  // Elevated roles get the manual payment control below. Reps never
-  // see it — the rep's path is line items and two buttons.
+  // Administrators get the manual payment control below (owner decision
+  // B1). Everyone else never sees it — the server refuses it too.
   const [isElevated, setIsElevated] = useState(false);
 
   useEffect(() => {
@@ -178,7 +178,7 @@ export default function OrderDetailPage() {
     if (!token) return;
     fetch("/api/sales/me", { headers: { Authorization: `Bearer ${token}` } })
       .then((r) => (r.ok ? r.json() : null))
-      .then((me) => setIsElevated(Boolean(me?.elevated)))
+      .then((me) => setIsElevated(Boolean(me?.can_confirm_manual_payment)))
       .catch(() => setIsElevated(false));
   }, [token]);
 
@@ -957,7 +957,7 @@ export default function OrderDetailPage() {
               )}
             </div>
           )}
-          {/* Manual payment — elevated roles only.
+          {/* Manual payment — administrators only (B1).
               Deliberately outside the flow card so a rep never sees a
               second button. Payment normally lands through the
               QuickBooks webhook; this exists so a missed webhook can't

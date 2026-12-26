@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Loader2, ArrowLeft, Zap, CheckCircle2, AlertCircle, CreditCard, ExternalLink } from "lucide-react";
+import { Loader2, ArrowLeft, Zap, CheckCircle2, AlertCircle, CreditCard, ExternalLink, ChevronRight } from "lucide-react";
 import { createBrowserClient } from "@/lib/supabase";
 
 interface AccessBody {
@@ -77,6 +77,12 @@ export default function LeadGeneratorSubscribePage() {
         <Loader2 className="h-6 w-6 animate-spin text-green-primary" />
       </div>
     );
+  }
+
+  // B4: locators awaiting approval are never shown a price. The tool is
+  // free for them once approved; the server also refuses the purchase.
+  if (access?.reason === "locator_not_approved") {
+    return <LocatorNotApprovedNotice />;
   }
 
   return (
@@ -172,6 +178,25 @@ export default function LeadGeneratorSubscribePage() {
             Subscription renews monthly. Cancel anytime from your account.
             Access begins after payment is confirmed.
           </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function LocatorNotApprovedNotice() {
+  return (
+    <div className="min-h-screen bg-gray-50">
+      <div className="mx-auto max-w-2xl px-4 py-10 sm:px-6">
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-8">
+          <h1 className="text-xl font-bold text-gray-900 mb-2">Lead Generator is included with an approved locator account</h1>
+          <p className="text-sm text-gray-700 mb-4">
+            There&apos;s nothing to buy. The Lead Generator becomes available free of charge once
+            our team approves your locator account. Your dashboard shows your current status.
+          </p>
+          <Link href="/dashboard" className="inline-flex items-center gap-1.5 text-sm font-medium text-green-700 hover:underline">
+            Go to my dashboard <ChevronRight className="h-4 w-4" />
+          </Link>
         </div>
       </div>
     </div>

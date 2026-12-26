@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { createBrowserClient } from "@/lib/supabase";
+import { canConfirmManualPayment } from "@/lib/orders/manualPaymentPolicy";
 import {
   Search,
   Loader2,
@@ -150,7 +151,8 @@ export default function WorkflowsPage() {
   const [orderDir, setOrderDir] = useState<"asc" | "desc">("asc");
   const [showNewModal, setShowNewModal] = useState(false);
   const [userRole, setUserRole] = useState<string>("");
-  const canOverride = ["admin", "director_of_sales", "market_leader"].includes(userRole);
+  // B1: the row-level "Mark Paid" quick action is administrator-only.
+  const canOverride = canConfirmManualPayment(userRole);
   const [overriding, setOverriding] = useState<string | null>(null);
   // Admin-defined custom templates. Loaded once on mount and merged
   // into TYPE_META below so each custom workflow_type gets a real
@@ -223,7 +225,7 @@ export default function WorkflowsPage() {
   const [nowMs, setNowMs] = useState(0);
 
   // Fetch role once so the row-level "Mark Paid" quick action can
-  // render for admin/DOS/market_leader only.
+  // render for administrators only (B1).
   useEffect(() => {
     async function loadRole() {
       const supabase = createBrowserClient();

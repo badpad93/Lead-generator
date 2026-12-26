@@ -56,3 +56,28 @@ describe("status route wiring", () => {
     expect(src).toContain("MANUAL_PAYMENT_ACTIONS.has(action)");
   });
 });
+
+describe("B1: manual payment confirmation is administrator-only", () => {
+  it("only the admin role may confirm", async () => {
+    const { canConfirmManualPayment } = await import("./manualPaymentAudit");
+    expect(canConfirmManualPayment("admin")).toBe(true);
+    for (const r of ["director_of_sales", "market_leader", "sales_manager", "sales", "operator", "", null, undefined]) {
+      expect(canConfirmManualPayment(r)).toBe(false);
+    }
+  });
+
+  const route = readFileSync(join(process.cwd(), "src/app/api/sales/orders/[id]/status/route.ts"), "utf8");
+  it("the status route refuses non-admins before reading or writing anything", () => {
+    const gate = route.indexOf("!canConfirmManualPayment(user.role)");
+    expect(gate).toBeGreaterThan(-1);
+    expect(route.slice(gate, gate + 200)).toContain("status: 403");
+    expect(gate).toBeLessThan(route.indexOf("readPaymentState(id)"));
+    expect(gate).toBeLessThan(route.indexOf(".update(updates)"));
+  });
+
+  it("the order page shows the control only to users allowed to confirm", () => {
+    const page = readFileSync(join(process.cwd(), "src/app/sales/orders/[id]/page.tsx"), "utf8");
+    expect(page).toContain("me?.can_confirm_manual_payment");
+    expect(page).not.toContain("setIsElevated(Boolean(me?.elevated))");
+  });
+});

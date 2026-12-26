@@ -53,12 +53,12 @@ The full scan of current files and the complete git history found no other commi
 
 ## Business decisions
 
-| # | Decision | Context | Recommendation |
+| # | Decision | Context / outcome | Recommendation / status |
 |---|---|---|---|
-| B1 | Who may mark an order **paid by hand** (cheque, cash, wire) | Today: any sales user on their own orders. Every manual mark is now logged in the audit trail. The order editor no longer allows it except for admins giving a reason | Admin and sales leadership only, with a payment reference |
-| B2 | When to retire the hard-coded admin list | It now requires a confirmed email. Remove it after A2 | Right after A2 |
-| B3 | Move old contracts, order documents and call lists out of public storage | A prepared script copies them to private storage and updates their records. It deletes nothing and needs production credentials and your approval | Approve after the storage migration (M3) |
-| B4 | Locators get the free lead tool before approval | Unchanged in Phase 0A | Tie it to approval |
+| B1 | Who may mark an order **paid by hand** (cheque, cash, wire) | **Decided: administrators only.** Implemented on the Phase 0B branch: other roles are refused and must ask an administrator to verify the payment. Each confirmation stays in the audit trail | Not deployed |
+| B2 | When to retire the hard-coded admin list | **Decided: retire after the owner's database admin role is verified.** The Phase 0B branch adds an off switch (default: unchanged) and logs any grant that relies on the list | Switch off after A2; delete the list after a clean period |
+| B3 | Move old contracts, order documents and call lists out of public storage | **Decided: dry-run review only.** The script now refuses to apply without a separate approval flag, and can write a private review file | Apply only after a separate approval |
+| B4 | Locators get the free lead tool before approval | **Decided: approved locators only.** Implemented on the Phase 0B branch. Admin override and active placement-partner contracts still grant access | Not deployed |
 | B5 | Tell admins that credential emails no longer contain passwords | Platform access now uses a one-time setup link | Before deploy |
 | B6 | Long-term home for banking details | Still stored in the platform database; now never emailed or listed. Moving them to the payout processor is later-phase work | Plan for Phase 1 |
 | B7 | Business contact list committed to the repository (public listing data) | Not private customer data, but it doesn't belong in a public repository | Remove it from the repository |

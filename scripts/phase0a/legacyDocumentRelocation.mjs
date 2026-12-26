@@ -13,8 +13,15 @@
  * Requires (owner runs it with production access, after approval):
  *   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
  *
- *   node scripts/phase0a/legacyDocumentRelocation.mjs            # dry run
- *   node scripts/phase0a/legacyDocumentRelocation.mjs --apply    # copy + re-point
+ *   node scripts/phase0a/legacyDocumentRelocation.mjs                       # dry run: counts
+ *   node scripts/phase0a/legacyDocumentRelocation.mjs --report=review.json  # dry run + review file
+ *   RELOCATION_APPLY_APPROVED=yes node scripts/phase0a/legacyDocumentRelocation.mjs --apply
+ *
+ * Owner decision B3 (Phase 0B): approved for DRY-RUN REVIEW ONLY. --apply
+ * refuses to run unless RELOCATION_APPLY_APPROVED=yes is also set, which
+ * requires a separate owner approval after the dry-run results are reviewed.
+ * The review file lists table, row id and storage path for each document.
+ * Paths can contain business names: keep the file private and never commit it.
  */
 
 export const SOURCE_BUCKET = "documents";
@@ -109,8 +116,28 @@ async function relocateOne(db, m) {
   return count ? "repointed" : "unchanged";
 }
 
+/** --apply needs the separate approval flag; otherwise it is refused. */
+export function applyAllowed(argv, env) {
+  return argv.includes("--apply") && env.RELOCATION_APPLY_APPROVED === "yes";
+}
+
+/** Review rows for the dry-run file: no hosts, no URLs, no file contents. */
+export function reviewRows(moves) {
+  return moves.map((m) => ({ table: m.table, column: m.column, id: m.id, path: m.path, target_bucket: TARGET_BUCKET }));
+}
+
+async function writeReview(argv, moves) {
+  const arg = argv.find((a) => a.startsWith("--report="));
+  if (!arg) return;
+  const { writeFile } = await import("node:fs/promises");
+  await writeFile(arg.slice("--report=".length), `${JSON.stringify(reviewRows(moves), null, 2)}\n`, { mode: 0o600 });
+}
+
 async function main() {
-  const apply = process.argv.includes("--apply");
+  if (process.argv.includes("--apply") && !applyAllowed(process.argv, process.env)) {
+    fail("--apply is not approved. Owner decision B3 allows a dry run only; set RELOCATION_APPLY_APPROVED=yes only after separate approval.", 3);
+  }
+  const apply = applyAllowed(process.argv, process.env);
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) fail("Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.", 2);
@@ -119,6 +146,7 @@ async function main() {
 
   const { moves, counts } = planRelocation(await readRows(db));
   out({ mode: apply ? "apply" : "dry-run", total: moves.length, counts });
+  await writeReview(process.argv, moves);
   if (!apply) return;
 
   const result = { repointed: 0, unchanged: 0, failed: 0 };

@@ -4,9 +4,12 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
  * Phase 0A — TXN-01: a manual "mark paid" / "mark deposit paid" is not a
  * verified payment event, so every one is written to audit_logs with the
  * actor, their role, the before/after payment state and the method and
- * reference they gave. (Who may perform it is owner decision B1.)
+ * reference they gave. Only administrators may perform it (owner decision B1).
  */
 export const MANUAL_PAYMENT_ACTIONS = new Set(["mark_paid", "mark_deposit_paid"]);
+
+// B1 rule lives in a dependency-free module so client pages can use it.
+export { MANUAL_PAYMENT_DENIED_MESSAGE, PAYMENT_RECEIVED_STATUSES, canConfirmManualPayment } from "./manualPaymentPolicy";
 
 export async function readPaymentState(orderId: string): Promise<Record<string, unknown> | null> {
   const { data } = await supabaseAdmin

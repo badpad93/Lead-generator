@@ -1,14 +1,29 @@
 name: Dependency review
 
+# Two layers, so a meaningful check survives whatever GitHub features the
+# repository has:
+#   1. GitHub's native dependency review (pull requests only). It needs the
+#      dependency graph; on a private repository it also needs GitHub
+#      Advanced Security. When the feature is unavailable the step is
+#      skipped over, but a real high-severity finding still fails the job.
+#   2. A full resolved-tree audit (production AND development
+#      dependencies) that always runs: on every pull request, every push to
+#      main and weekly, so new advisories against unchanged dependencies
+#      are caught too.
 on:
   pull_request:
     branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: dependency-review-${{ github.event.pull_request.number }}
+  group: dependency-review-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -27,10 +42,19 @@ jobs:
 
       - name: Review dependency changes
         id: dependency-review
+        if: github.event_name == 'pull_request'
         continue-on-error: true
         uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5.0.0
         with:
           fail-on-severity: high
+
+      - name: Fail on vulnerable changes found by native review
+        # continue-on-error above only tolerates the feature being
+        # unavailable; a vulnerable change it actually reports still fails.
+        if: steps.dependency-review.outcome == 'failure' && steps.dependency-review.outputs.vulnerable-changes != '' && steps.dependency-review.outputs.vulnerable-changes != '[]'
+        run: |
+          echo "::error::Native dependency review reported vulnerable dependency changes."
+          exit 1
 
       - name: Report dependency graph fallback
         if: steps.dependency-review.outcome == 'failure'
