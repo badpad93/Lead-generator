@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { SERVICES, serviceBySlug } from "@/lib/experience/services";
 import { signupHref } from "@/lib/experience/returnPath";
+import { serviceMetadata } from "@/lib/experience/socialMetadata";
 import TrackedLink from "@/app/components/experience/TrackedLink";
 import ServiceIcon from "@/app/components/experience/ServiceIcon";
 
@@ -21,7 +22,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const s = serviceBySlug(slug);
   if (!s) return {};
-  return { title: `${s.title} | Vending Connector`, description: s.summary, alternates: { canonical: `/services/${s.slug}` } };
+  return serviceMetadata(s);
 }
 
 export default async function ServicePage({ params }: { params: Promise<{ slug: string }> }) {
