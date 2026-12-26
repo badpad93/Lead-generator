@@ -28,11 +28,6 @@
       "count": 1
     }
   },
-  "src/app/HomePageClient.tsx": {
-    "max-lines": {
-      "count": 1
-    }
-  },
   "src/app/account/agreements/[id]/page.tsx": {
     "@typescript-eslint/no-unused-vars": {
       "count": 2

@@ -44,6 +44,7 @@ const PUBLIC_EXACT = new Set<string>([
   "/financing",
   "/smart-coolers",          // public machine-focused marketing landing page
   "/locators",               // public "hire a locator" location-services page
+  "/services",               // service index (redirects to the homepage list)
   "/assistant",              // AI assistant — anonymous exploration allowed; the page 404s while assistant.enabled is off
   // Root static assets.
   "/favicon.ico",
@@ -73,6 +74,7 @@ const PUBLIC_PREFIXES = [
   "/brands/",                // public AI Vending Brands lineup pages
   "/smart-coolers/",         // smart-cooler direct checkout + any sub-pages
   "/locators/",              // locator checkout + any sub-pages
+  "/services/",              // public service journeys (marketing, lead to signup)
   "/images/",
   "/videos/",                // public marketing media (e.g. the smart-coolers hero)
   "/fonts/",
