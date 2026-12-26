@@ -40,6 +40,7 @@ import VendingBrandsManager from "./VendingBrandsManager";
 import MachineOrdersManager from "./MachineOrdersManager";
 import LocationServicesManager from "./LocationServicesManager";
 import LocatorReviewCell from "./LocatorReviewCell";
+import ConversionsManager from "./ConversionsManager";
 import Link from "next/link";
 import { createBrowserClient } from "@/lib/supabase";
 import {
@@ -69,6 +70,7 @@ type Tab =
   | "vending_brands"
   | "machine_orders"
   | "location_services"
+  | "conversions"
   | "settings";
 
 const inputClass =
@@ -4659,6 +4661,7 @@ export default function AdminPage() {
     { key: "vending_brands", label: "AI Brands", icon: Tag },
     { key: "machine_orders", label: "Machine Orders", icon: Truck },
     { key: "location_services", label: "Locators", icon: Users },
+    { key: "conversions", label: "Conversions", icon: TrendingUp },
     { key: "settings", label: "Settings", icon: Shield },
   ];
 
@@ -4824,6 +4827,7 @@ export default function AdminPage() {
           {activeTab === "location_services" && (
             <LocationServicesManager token={token} />
           )}
+          {activeTab === "conversions" && <ConversionsManager token={token} />}
           {activeTab === "settings" && (
             <SettingsManager token={token} />
           )}

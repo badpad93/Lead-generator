@@ -1,6 +1,4 @@
-import { describe, it, expect, vi } from "vitest";
-
-vi.mock("@/lib/supabaseAdmin", () => ({ supabaseAdmin: {} }));
+import { describe, it, expect } from "vitest";
 import { reconcile } from "./smartCoolerReconciliation";
 
 const P = { status: "invoiced", qb_invoice_id: "QB-1", total_cents: 500000, amount_cents: 450000 };

@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getAdminUserId } from "@/lib/adminAuth";
-import { reconcile, recordedPaymentsByInvoice } from "@/lib/smartCoolerReconciliation";
+import { reconcile } from "@/lib/smartCoolerReconciliation";
+import { recordedPaymentsByInvoice } from "@/lib/smartCoolerLedger";
 
 /**
  * GET /api/admin/smart-coolers/orders — machine purchases for the admin
