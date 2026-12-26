@@ -78,9 +78,6 @@ export async function sendWelcomeEmail(params: {
     `,
   });
 
-  if (isLocator) {
-    await sendLocatorSignupAdminNotification({ name: firstName, email: to });
-  }
 }
 
 export async function sendLocatorSignupAdminNotification(params: {

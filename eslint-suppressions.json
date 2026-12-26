@@ -1011,9 +1011,6 @@
   "src/app/api/auth/signup-lead/route.ts": {
     "complexity": {
       "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 1
     }
   },
   "src/app/api/auth/yahoo/callback/route.ts": {

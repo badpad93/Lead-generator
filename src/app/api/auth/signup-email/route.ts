@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { createAndSendVerificationEmail } from "@/lib/emailVerification";
 import { resolveSignupRole } from "@/lib/auth/selfServiceRoles";
+import { attributionFromCookieHeader } from "@/lib/attribution";
+import { captureSignupLead, notifyLocatorApplication } from "@/lib/signupLead";
 
 export async function POST(req: NextRequest) {
   try {
@@ -134,6 +136,13 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // REG-07 / ONB-01: CRM lead (deduped by email) and the locator alert,
+    // server-side. Best-effort: never blocks the account. The welcome email
+    // follows email verification (/api/auth/verify-email).
+    if (!storefrontSlug) {
+      await recordSignupLead(req, { email, fullName, phone, address, city, state, zip, companyName, role });
+    }
+
     // Send verification email
     const verifyResult = await createAndSendVerificationEmail({
       userId,
@@ -153,4 +162,18 @@ export async function POST(req: NextRequest) {
     const msg = e instanceof Error ? e.message : String(e);
     return NextResponse.json({ error: msg }, { status: 500 });
   }
+}
+
+interface NewSignup {
+  email: string; fullName: string; phone: string; address: string; city: string;
+  state: string; zip: string; companyName: string; role: string;
+}
+
+async function recordSignupLead(req: NextRequest, p: NewSignup): Promise<void> {
+  const lead = await captureSignupLead({
+    ...p,
+    channel: "email",
+    attribution: attributionFromCookieHeader(req.headers.get("cookie")),
+  });
+  if (lead.created && p.role === "locator") await notifyLocatorApplication(p.fullName || p.email, p.email);
 }

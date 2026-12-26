@@ -54,7 +54,7 @@ export async function mockState<T = Record<string, unknown>>(request: APIRequest
   return (await res.json()) as T[];
 }
 
-export async function outbox(request: APIRequestContext): Promise<Array<{ kind: string; to: string }>> {
+export async function outbox(request: APIRequestContext): Promise<Array<{ kind: string; to: string; subject?: string; html?: string }>> {
   const res = await request.get(`${MOCK}/__mock/outbox`);
   return res.json();
 }

@@ -21,6 +21,9 @@ export const e2eEnv = {
   NEXT_PUBLIC_APP_URL: `http://127.0.0.1:${APP_PORT}`,
   NEXT_PUBLIC_SITE_URL: `http://127.0.0.1:${APP_PORT}`,
   CRON_SECRET: "e2e-cron-secret",
+  // Emails go to the local mock's outbox, never to the real provider.
+  RESEND_API_KEY: "re_e2e_local_only",
+  RESEND_BASE_URL: `http://127.0.0.1:${MOCK_PORT}/resend`,
   NEXT_TELEMETRY_DISABLED: "1",
 };
 
