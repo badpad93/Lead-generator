@@ -47,7 +47,7 @@ export async function POST(
 
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "unknown";
 
-  const { error } = await supabaseAdmin
+  const { data: claimed, error } = await supabaseAdmin
     .from("location_agreements")
     .update({
       status: "signed",
@@ -65,10 +65,17 @@ export async function POST(
       confirm_agree,
       updated_at: new Date().toISOString(),
     })
-    .eq("id", agreement.id);
+    .eq("id", agreement.id)
+    .neq("status", "signed")
+    .select("id");
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+
+  // Single use: a concurrent or repeated submit that lost the race changes nothing.
+  if (!claimed?.length) {
+    return NextResponse.json({ ok: true, status: "signed" });
   }
 
   // Update the lead with any corrected contact info from the signer

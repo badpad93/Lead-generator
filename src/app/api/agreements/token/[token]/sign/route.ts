@@ -35,7 +35,7 @@ export async function POST(
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "unknown";
   const signedAt = new Date().toISOString();
 
-  const { error } = await supabaseAdmin
+  const { data: claimed, error } = await supabaseAdmin
     .from("agreement_tokens")
     .update({
       status: "signed",
@@ -44,10 +44,17 @@ export async function POST(
       signed_at: signedAt,
       updated_at: new Date().toISOString(),
     })
-    .eq("id", agreement.id);
+    .eq("id", agreement.id)
+    .not("status", "in", "(signed,paid)")
+    .select("id");
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+
+  // Single use: a concurrent or repeated submit that lost the race changes nothing.
+  if (!claimed?.length) {
+    return NextResponse.json({ ok: true, status: "signed" });
   }
 
   // Update esign_documents for gating

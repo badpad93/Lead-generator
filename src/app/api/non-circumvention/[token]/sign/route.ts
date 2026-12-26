@@ -49,7 +49,7 @@ export async function POST(
 
   const signedAt = new Date().toISOString();
 
-  const { error } = await supabaseAdmin
+  const { data: claimed, error } = await supabaseAdmin
     .from("non_circumvention_agreements")
     .update({
       status: "signed",
@@ -66,10 +66,17 @@ export async function POST(
       confirm_consequences,
       updated_at: signedAt,
     })
-    .eq("id", agreement.id);
+    .eq("id", agreement.id)
+    .neq("status", "signed")
+    .select("id");
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+
+  // Single use: a concurrent or repeated submit that lost the race changes nothing.
+  if (!claimed?.length) {
+    return NextResponse.json({ ok: true, status: "signed" });
   }
 
   if (agreement.lead_id) {

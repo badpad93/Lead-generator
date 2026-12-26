@@ -24,3 +24,15 @@ test("an invalid non-circumvention link shows not found instead of a login promp
   await expect(page.getByRole("heading", { name: "Agreement Not Found" })).toBeVisible();
   await expect(page).not.toHaveURL(/\/login/);
 });
+
+test("an agreement link signs once: a repeated submit cannot overwrite the signature", async ({ request, blockedRequests: _blocked }) => {
+  const sign = (name: string) => request.post(`/api/non-circumvention/${NCA_TOKEN}/sign`, {
+    data: { signature_name: name, confirm_confidential: true, confirm_no_circumvent: true, confirm_consequences: true },
+  });
+  expect((await sign("First Signer")).status()).toBe(200);
+  const again = await sign("Someone Else");
+  expect(again.status()).toBe(200);
+  expect((await again.json()).status).toBe("signed");
+  const [row] = await mockState<{ status: string; signature_name: string }>(request, "non_circumvention_agreements");
+  expect(row).toMatchObject({ status: "signed", signature_name: "First Signer" });
+});
