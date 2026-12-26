@@ -4,53 +4,62 @@ import { createAndSendVerificationEmail } from "@/lib/emailVerification";
 import { resolveSignupRole } from "@/lib/auth/selfServiceRoles";
 import { attributionFromCookieHeader } from "@/lib/attribution";
 import { captureSignupLead, notifyLocatorApplication } from "@/lib/signupLead";
+import { readIntent } from "@/lib/experience/returnPath";
+
+interface SignupBody {
+  firstName: string; lastName: string; companyName: string; salesRepName: string;
+  email: string; phone: string; address: string; city: string; state: string; zip: string;
+  password: string; role: string; storefrontSlug: string | null;
+  intent: string | null; next: string | null;
+}
+
+const text = (v: unknown): string => String(v ?? "").trim();
+
+/** Parse the request. Role is untrusted (SEC-01); intent/next are sanitized. */
+function parseBody(body: Record<string, unknown>): SignupBody {
+  const slug = text(body.storefront_slug).toLowerCase();
+  const intent = readIntent({ intent: body.intent, next: body.next });
+  return {
+    firstName: text(body.first_name),
+    lastName: text(body.last_name),
+    companyName: text(body.company_name),
+    salesRepName: text(body.sales_rep_name),
+    email: text(body.email).toLowerCase(),
+    // Sprint 2: contact and address details are optional at signup and
+    // collected later where a step needs them. Older clients may still send them.
+    phone: text(body.phone),
+    address: text(body.address),
+    city: text(body.city),
+    state: text(body.state),
+    zip: text(body.zip),
+    password: String(body.password || ""),
+    // SEC-01: only self-service roles (or the restricted storefront
+    // "customer" role) are accepted; anything else becomes operator.
+    role: resolveSignupRole(body.role),
+    // Storefront-invite signups carry the tenant slug so the whole
+    // verification leg (email + pages) wears the operator's brand.
+    storefrontSlug: /^[a-z0-9][a-z0-9-]{1,60}[a-z0-9]$/.test(slug) ? slug : null,
+    intent: intent.intent,
+    next: intent.next,
+  };
+}
+
+/** The first problem with the submission, or null. */
+function signupProblem(b: Pick<SignupBody, "firstName" | "lastName" | "email" | "password">): string | null {
+  if (!b.firstName) return "First name is required";
+  if (!b.lastName) return "Last name is required";
+  if (!b.email) return "Email is required";
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email)) return "Please enter a valid email address";
+  if (b.password.length < 8) return "Password must be at least 8 characters";
+  return null;
+}
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    const firstName = String(body.first_name || "").trim();
-    const lastName = String(body.last_name || "").trim();
-    const companyName = String(body.company_name || "").trim();
-    const salesRepName = String(body.sales_rep_name || "").trim();
-    const email = String(body.email || "").trim().toLowerCase();
-    const phone = String(body.phone || "").trim();
-    const address = String(body.address || "").trim();
-    const city = String(body.city || "").trim();
-    const state = String(body.state || "").trim();
-    const zip = String(body.zip || "").trim();
-    const password = String(body.password || "");
-    // SEC-01: the client-supplied role is untrusted. Only self-service
-    // roles (or the restricted storefront "customer" role) are accepted;
-    // anything else — including admin/staff/partner values — becomes
-    // operator. Staff roles are granted only via admin routes.
-    const role = resolveSignupRole(body.role);
-    // Storefront-invite signups carry the tenant slug so the whole
-    // verification leg (email + pages) wears the operator's brand.
-    const storefrontSlugRaw = String(body.storefront_slug || "").trim().toLowerCase();
-    const storefrontSlug = /^[a-z0-9][a-z0-9-]{1,60}[a-z0-9]$/.test(storefrontSlugRaw)
-      ? storefrontSlugRaw
-      : null;
-
-    if (!firstName) return NextResponse.json({ error: "First name is required" }, { status: 400 });
-    if (!lastName) return NextResponse.json({ error: "Last name is required" }, { status: 400 });
-    if (!email) return NextResponse.json({ error: "Email is required" }, { status: 400 });
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return NextResponse.json({ error: "Please enter a valid email address" }, { status: 400 });
-    }
-    if (!phone) return NextResponse.json({ error: "Phone number is required" }, { status: 400 });
-    if (phone.replace(/\D/g, "").length < 10) {
-      return NextResponse.json({ error: "Please enter a valid phone number" }, { status: 400 });
-    }
-    if (!address) return NextResponse.json({ error: "Street address is required" }, { status: 400 });
-    if (!city) return NextResponse.json({ error: "City is required" }, { status: 400 });
-    if (!state) return NextResponse.json({ error: "State is required" }, { status: 400 });
-    if (!zip) return NextResponse.json({ error: "Zip code is required" }, { status: 400 });
-    if (zip.replace(/\D/g, "").length < 5) {
-      return NextResponse.json({ error: "Please enter a valid zip code" }, { status: 400 });
-    }
-    if (!password || password.length < 8) {
-      return NextResponse.json({ error: "Password must be at least 8 characters" }, { status: 400 });
-    }
+    const parsed = parseBody((await req.json()) as Record<string, unknown>);
+    const problem = signupProblem(parsed);
+    if (problem) return NextResponse.json({ error: problem }, { status: 400 });
+    const { firstName, lastName, companyName, salesRepName, email, phone, address, city, state, zip, password, role, storefrontSlug } = parsed;
 
     // Check if a user with this email already exists (OAuth or email/password)
     const { data: existingList } = await supabaseAdmin.auth.admin.listUsers();
@@ -85,10 +94,20 @@ export async function POST(req: NextRequest) {
         zip,
         role,
         provider: "email",
+        // Sprint 2 intent preservation: where the visitor came from and
+        // where to return once verified (sanitized above). Survives the
+        // verification link being opened on another device.
+        ...(parsed.intent ? { signup_intent: parsed.intent } : {}),
+        ...(parsed.next ? { signup_next: parsed.next } : {}),
       },
     });
 
     if (createErr || !created.user) {
+      // listUsers above only sees the first page; Supabase still enforces
+      // unique emails, so report a duplicate the same way.
+      if (/already (been )?registered|already exists/i.test(createErr?.message ?? "")) {
+        return NextResponse.json({ error: "An account already exists with this email. Please sign in.", code: "ACCOUNT_EXISTS" }, { status: 409 });
+      }
       return NextResponse.json(
         { error: createErr?.message || "Failed to create account" },
         { status: 500 },
@@ -111,11 +130,11 @@ export async function POST(req: NextRequest) {
           id: userId,
           full_name: fullName,
           email,
-          phone,
-          address,
-          city,
-          state,
-          zip,
+          phone: phone || null,
+          address: address || null,
+          city: city || null,
+          state: state || null,
+          zip: zip || null,
           role,
           company_name: companyName || null,
           referring_sales_rep_name: salesRepName || null,

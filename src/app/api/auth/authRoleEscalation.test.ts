@@ -134,6 +134,51 @@ describe("POST /api/auth/signup-email (SEC-01)", () => {
   });
 });
 
+describe("POST /api/auth/signup-email (Sprint 2 simplified signup)", () => {
+  const minimal = { first_name: "Test", last_name: "User", email: "synthetic@example.test", password: "correct-horse-battery" };
+
+  it("creates an account from name, email and password alone", async () => {
+    const { POST } = await import("./signup-email/route");
+    const res = await POST(jsonReq("http://localhost/api/auth/signup-email", "POST", minimal, false));
+    expect(res.status).toBe(200);
+    const profile = state.upserts.find((u) => u.table === "profiles")?.row;
+    expect(profile).toMatchObject({ role: "operator", phone: null, address: null, zip: null });
+  });
+
+  it("still requires each of the four fields", async () => {
+    const { POST } = await import("./signup-email/route");
+    for (const missing of ["first_name", "last_name", "email"] as const) {
+      const res = await POST(jsonReq("http://localhost/api/auth/signup-email", "POST", { ...minimal, [missing]: "" }, false));
+      expect(res.status).toBe(400);
+    }
+    const short = await POST(jsonReq("http://localhost/api/auth/signup-email", "POST", { ...minimal, password: "short" }, false));
+    expect(short.status).toBe(400);
+  });
+
+  it("keeps a sanitized intent and return path on the account, dropping unsafe ones", async () => {
+    const { supabaseAdmin } = await import("@/lib/supabaseAdmin");
+    const createUser = vi.mocked(supabaseAdmin.auth.admin.createUser);
+    const { POST } = await import("./signup-email/route");
+    createUser.mockClear();
+    await POST(jsonReq("http://localhost/api/auth/signup-email", "POST", { ...minimal, intent: "coffee", next: "/coffee/orders" }, false));
+    expect(createUser.mock.calls[0][0].user_metadata).toMatchObject({ signup_intent: "coffee", signup_next: "/coffee/orders" });
+    createUser.mockClear();
+    await POST(jsonReq("http://localhost/api/auth/signup-email", "POST", { ...minimal, intent: "admin", next: "https://evil.example" }, false));
+    const meta = createUser.mock.calls[0][0].user_metadata as Record<string, unknown>;
+    expect(meta.signup_intent).toBeUndefined();
+    expect(meta.signup_next).toBeUndefined();
+  });
+
+  it("answers a duplicate email with 409 even when it is not on the first page of users", async () => {
+    const { supabaseAdmin } = await import("@/lib/supabaseAdmin");
+    vi.mocked(supabaseAdmin.auth.admin.createUser).mockResolvedValueOnce({ data: { user: null }, error: { message: "A user with this email address has already been registered" } } as never);
+    const { POST } = await import("./signup-email/route");
+    const res = await POST(jsonReq("http://localhost/api/auth/signup-email", "POST", minimal, false));
+    expect(res.status).toBe(409);
+    expect((await res.json()).code).toBe("ACCOUNT_EXISTS");
+  });
+});
+
 describe("GET /api/auth/me auto-create (SEC-09)", () => {
   it.each(["admin", "sales", "sales_manager", "director_of_sales", "market_leader"])(
     "ignores user_metadata.role=%s",

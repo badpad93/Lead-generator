@@ -289,20 +289,8 @@ export default function DashboardPage() {
             return;
           }
           const data = await res.json();
-          // Storefront customers skip the completeness gate — their
-          // shipping info is collected at checkout, and this gate
-          // used to fire BEFORE the enrolled auto-route below, so an
-          // invited customer with any blank profile field got parked
-          // on /complete-profile instead of reaching their shop.
-          const isStorefrontCustomer =
-            data.role === "customer" || !!data.storefront_tenant_id;
-          if (
-            !isStorefrontCustomer &&
-            (!data.phone || !data.address || !data.city || !data.state || !data.zip)
-          ) {
-            window.location.href = "/complete-profile";
-            return;
-          }
+          // Sprint 2: no profile-completeness gate; details are collected
+          // at the step that needs them.
           // Enrolled-customer auto-route. If this account is a
           // permanent-linked customer of an approved storefront
           // tenant, take them straight to that storefront —

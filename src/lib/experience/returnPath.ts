@@ -49,3 +49,23 @@ export function preselectedInterests(intent: string | null, stored?: unknown): I
 export function afterOnboarding(intent: SignupIntent): string {
   return intent.next ?? "/dashboard";
 }
+
+/** Keep intent across the OAuth round trip (read back by the auth callback). */
+export function storeIntent(intent: SignupIntent): void {
+  try {
+    if (intent.intent || intent.next) localStorage.setItem(INTENT_STORAGE_KEY, JSON.stringify(intent));
+  } catch {
+    // Storage unavailable (private mode): the account still works, it just
+    // lands on the default home.
+  }
+}
+
+export function consumeStoredIntent(): SignupIntent {
+  try {
+    const raw = localStorage.getItem(INTENT_STORAGE_KEY);
+    if (raw) localStorage.removeItem(INTENT_STORAGE_KEY);
+    return readIntent(raw ? JSON.parse(raw) : null);
+  } catch {
+    return { intent: null, next: null };
+  }
+}
