@@ -18,6 +18,7 @@ vi.mock("@supabase/supabase-js", () => ({
 }));
 
 import { proxy } from "./proxy";
+import { TOKEN_PAGE_PREFIXES } from "@/lib/tokenPages";
 
 const PREVIEW_HOST = "lead-generator-git-claude-v-030322-jamespadden93-9369s-projects.vercel.app";
 const saved: Record<string, string | undefined> = {};
@@ -135,5 +136,30 @@ describe("existing gates are unchanged on a preview host", () => {
     expect((await blocked.json()).code).toBe("CUSTOMER_RESTRICTED");
     const allowed = await proxy(req("/api/assistant/threads", PREVIEW_HOST, lock));
     expect(allowed.status).toBe(200);
+  });
+});
+
+describe("REG-06: emailed token pages load signed out and are never indexed", () => {
+  beforeEach(() => {
+    process.env.VERCEL_ENV = "preview";
+  });
+
+  it.each(TOKEN_PAGE_PREFIXES.map((p) => `${p}0f3a9c2e`))("%s passes through signed out with noindex", async (path) => {
+    const res = await proxy(req(path));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("location")).toBeNull();
+    expect(res.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+  });
+
+  it("ordinary public pages carry no noindex header", async () => {
+    for (const p of ["/login", "/request-location", "/non-circumvention"]) {
+      expect((await proxy(req(p))).headers.get("x-robots-tag"), p).toBeNull();
+    }
+  });
+
+  it("protected pages next to token pages are still gated", async () => {
+    for (const p of ["/coffee/orders", "/placement/team", "/agreements"]) {
+      expect((await proxy(req(p))).status, p).toBe(307);
+    }
   });
 });

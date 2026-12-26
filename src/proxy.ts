@@ -10,6 +10,7 @@ import {
   isCustomerShellRequest,
 } from "@/lib/storefrontCtxCookie";
 import { canonicalRedirectTarget } from "@/lib/canonicalHost";
+import { isTokenPage, TOKEN_PAGE_PREFIXES, TOKEN_PAGE_ROBOTS } from "@/lib/tokenPages";
 
 /**
  * Auth model: allowlist-based.
@@ -60,16 +61,12 @@ const PUBLIC_EXACT = new Set<string>([
 
 const PUBLIC_PREFIXES = [
   "/auth/",                  // Supabase OAuth / email-callback landing
-  "/onboarding/",            // contractor onboarding — /onboarding/{token}
-  "/sign/",                  // agreement signing — /sign/{token}
-  "/payroll/",               // payroll onboarding — /payroll/{token}
+  ...TOKEN_PAGE_PREFIXES,    // REG-06: emailed token pages (the URL is the credential)
   "/placement/onboarding",   // placement provider self-serve intake
   "/coffee/claim",           // token-based coffee brewer claim
   "/coffee/guest-checkout",
   "/coffee/guest-track/",
   "/coffee/o/",              // public branded storefront tenant pages
-  "/coffee/invite/",          // storefront enrollment landing pages
-  "/coffee/quote/",           // public branded quote pages (token in URL)
   "/api/storefront/public/",  // anonymous storefront reads (product list, tenant hero)
   "/api/storefront/enrollment/", // token-verify + consume from the invite page
   "/financing/",             // /financing/complete-application + any future step
@@ -244,6 +241,7 @@ export async function proxy(req: NextRequest) {
   // "/" is handled below with the session (signed-in → dashboard, else landing).
   if (!isProtected && !isAuthPage && pathname !== "/") {
     const res = NextResponse.next({ request: { headers: requestHeaders } });
+    if (isTokenPage(pathname)) res.headers.set("X-Robots-Tag", TOKEN_PAGE_ROBOTS);
     if (ctxSlug && ctxSlug !== storedCtxSlug(req)) {
       res.cookies.set(SF_CTX_COOKIE, ctxSlug, {
         path: "/",
