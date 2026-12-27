@@ -10,6 +10,9 @@ export const TEN_TEN_TEN = {
   terms: ["$0 down", "No credit check to apply"],
   /** The SBA pre-qualification form is the default tab on /financing. */
   applyHref: "/financing",
-  applyLabel: "Start Your SBA Application",
+  applyLabel: "Start Your Financing Application",
+  /** Shown beneath the label, always with the context line that limits it. */
+  applySubtitle: "No credit check required",
+  applySubtitleContext: "Applies to initial SBA pre-qualification only.",
   disclaimer: "SBA financing through our lending partner. Subject to lender approval.",
 } as const;

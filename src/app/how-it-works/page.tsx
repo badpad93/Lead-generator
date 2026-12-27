@@ -96,19 +96,40 @@ function Notes({ notes }: { notes: string[] }) {
   );
 }
 
+function StartAction({ u }: { u: UseCase }) {
+  return (
+    <StartLink
+      id={u.id}
+      href={u.start.href}
+      isPublic={u.start.public}
+      service={u.service}
+      className="inline-flex items-center justify-center gap-2 rounded-xl bg-green-primary px-5 py-3 font-semibold text-navy transition-colors hover:bg-green-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-primary"
+    >
+      {u.start.label}
+      <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+    </StartLink>
+  );
+}
+
+/** The 10/10/10 card's link and subtitle. StartLink does not forward ARIA
+ * attributes, so a named group carries the description. The card's notes,
+ * just above, show the lender disclaimer. */
+function TenTenTenStart({ u }: { u: UseCase }) {
+  return (
+    <div role="group" aria-label={u.start.label} aria-describedby="ten-ten-ten-subtitle ten-ten-ten-context" className="flex flex-col items-start gap-2">
+      <StartAction u={u} />
+      <div className="text-navy">
+        <p id="ten-ten-ten-subtitle" className="text-sm font-semibold">{TEN_TEN_TEN.applySubtitle}</p>
+        <p id="ten-ten-ten-context" className="text-xs">{TEN_TEN_TEN.applySubtitleContext}</p>
+      </div>
+    </div>
+  );
+}
+
 function Actions({ u }: { u: UseCase }) {
   return (
     <div className="flex flex-col items-start gap-3">
-      <StartLink
-        id={u.id}
-        href={u.start.href}
-        isPublic={u.start.public}
-        service={u.service}
-        className="inline-flex items-center justify-center gap-2 rounded-xl bg-green-primary px-5 py-3 font-semibold text-navy transition-colors hover:bg-green-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-primary"
-      >
-        {u.start.label}
-        <ArrowRight className="h-4 w-4" aria-hidden="true" />
-      </StartLink>
+      {u.id === "ten-ten-ten" ? <TenTenTenStart u={u} /> : <StartAction u={u} />}
       {!u.start.public && <p className="text-xs text-gray-500">Free account required.</p>}
       {u.service && (
         <Link href={`/services/${u.service}`} className="text-sm font-semibold text-green-dark hover:underline">More about this service</Link>
@@ -189,7 +210,7 @@ function Faq() {
 
 function ClosingCta() {
   return (
-    <section className="bg-navy">
+    <section className="bg-navy" data-testid="how-it-works-closing">
       <div className="mx-auto flex max-w-7xl flex-col items-start gap-6 px-4 py-14 sm:px-6 md:flex-row md:items-center md:justify-between lg:px-8">
         <div>
           <h2 className="text-2xl font-bold text-white sm:text-3xl">Ready to start?</h2>
@@ -202,13 +223,20 @@ function ClosingCta() {
             ))}
           </ul>
         </div>
-        <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center">
+        <div className="flex flex-col items-start gap-3 sm:flex-row sm:flex-wrap">
           <TrackedLink href="/signup" event="how_it_works_signup_click" className="inline-flex items-center justify-center gap-2 rounded-xl bg-green-primary px-6 py-3.5 font-semibold text-navy transition-colors hover:bg-green-hover">
             Create Your Free Account <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </TrackedLink>
-          <TrackedLink href={TEN_TEN_TEN.applyHref} event="how_it_works_sba_apply_click" className="inline-flex items-center justify-center rounded-xl border border-white/30 px-6 py-3.5 font-semibold text-white transition-colors hover:bg-white/10">
-            {TEN_TEN_TEN.applyLabel}
-          </TrackedLink>
+          <div className="flex flex-col gap-2">
+            <TrackedLink href={TEN_TEN_TEN.applyHref} event="how_it_works_sba_apply_click" aria-describedby="how-it-works-closing-subtitle how-it-works-closing-context" className="inline-flex items-center justify-center rounded-xl border border-white/30 px-6 py-3.5 text-center font-semibold text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-primary">
+              {TEN_TEN_TEN.applyLabel}
+            </TrackedLink>
+            <div className="max-w-xs self-center text-center text-white">
+              <p id="how-it-works-closing-subtitle" className="text-sm font-semibold">{TEN_TEN_TEN.applySubtitle}</p>
+              <p id="how-it-works-closing-context" className="text-xs">{TEN_TEN_TEN.applySubtitleContext}</p>
+              <p className="mt-1 text-xs">{TEN_TEN_TEN.disclaimer}</p>
+            </div>
+          </div>
         </div>
       </div>
     </section>

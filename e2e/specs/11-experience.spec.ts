@@ -1,5 +1,5 @@
 import { test, expect, signIn, tokenFor, email, id, mockState, outbox, MOCK, type PersonaKey } from "../support";
-import type { APIRequestContext, Page } from "@playwright/test";
+import type { APIRequestContext, Locator, Page } from "@playwright/test";
 import { PASSWORD } from "../fixtures/personas.mjs";
 
 // Sprint 2: homepage, service journeys, contact capture, intent kept
@@ -12,6 +12,23 @@ const SERVICE_SLUGS = [
 ];
 const DESKTOP = { width: 1440, height: 900 };
 const NEWCOMER = { first: "Synthetic", last: "Newcomer", email: "e2e+newcomer@example.test" };
+
+const APPLY_LABEL = "Start Your Financing Application";
+const APPLY_SUBTITLE = "No credit check required";
+const APPLY_CONTEXT = "Applies to initial SBA pre-qualification only.";
+const APPLY_DESCRIPTION = `${APPLY_SUBTITLE} ${APPLY_CONTEXT}`;
+const DISCLAIMER = "SBA financing through our lending partner. Subject to lender approval.";
+
+async function expectApplyCta(section: Locator) {
+  const link = section.getByRole("link", { name: APPLY_LABEL, exact: true });
+  await expect(link).toHaveAttribute("href", "/financing");
+  await expect(section.getByText(APPLY_SUBTITLE, { exact: true })).toBeVisible();
+  await expect(section.getByText(APPLY_CONTEXT, { exact: true })).toBeVisible();
+  await expect(section).toContainText(DISCLAIMER);
+  await link.focus();
+  await expect(link).toBeFocused();
+  return link;
+}
 
 type AuthUser = { email: string; user_metadata: Record<string, unknown> };
 type Lead = { email: string; notes: string | null };
@@ -38,8 +55,12 @@ test.describe("guest", () => {
     await expect(hero.getByTestId("home-offer-terms")).toContainText("$0 down");
     await expect(hero.getByTestId("home-offer-terms")).toContainText("No credit check to apply");
     const apply = hero.getByTestId("home-apply-financing");
-    await expect(apply).toHaveText(/Start Your SBA Application/);
+    await expect(apply).toHaveText(APPLY_LABEL);
     await expect(apply).toHaveAttribute("href", "/financing");
+    await expect(apply).toHaveAccessibleDescription(APPLY_DESCRIPTION);
+    await expectApplyCta(hero);
+    const closingApply = await expectApplyCta(page.getByTestId("home-closing"));
+    await expect(closingApply).toHaveAccessibleDescription(APPLY_DESCRIPTION);
     await expect(hero.getByRole("link", { name: "Create Your Free Account" })).toHaveAttribute("href", "/signup");
     await expect(hero.getByRole("link", { name: /Sign in/ })).toBeVisible();
     const video = hero.getByTestId("home-hero-video").locator("video");
@@ -95,6 +116,12 @@ test.describe("guest", () => {
     for (const slug of SERVICE_SLUGS) await expect(page.locator(`[data-testid="use-case"] a[href="/services/${slug}"]`).first()).toBeAttached();
     // Public destinations are linked directly; the rest go through signup and come back.
     await expect(page.getByTestId("start-ten-ten-ten")).toHaveAttribute("href", "/financing");
+    const offerCard = page.locator("#ten-ten-ten");
+    await expectApplyCta(offerCard);
+    await expect(offerCard.getByRole("group", { name: APPLY_LABEL })).toHaveAccessibleDescription(APPLY_DESCRIPTION);
+    await expect(page.locator("#financing")).not.toContainText(APPLY_SUBTITLE);
+    const closingApply = await expectApplyCta(page.getByTestId("how-it-works-closing"));
+    await expect(closingApply).toHaveAccessibleDescription(APPLY_DESCRIPTION);
     await expect(page.getByTestId("start-location-marketplace")).toHaveAttribute("href", "/signup?intent=location-marketplace&next=%2Fbrowse-requests");
     await expect(page.getByTestId("start-routes")).toHaveAttribute("href", "/signup?next=%2Froutes-for-sale");
     for (const id of ["coffee", "workplace-coffee"]) {
@@ -302,6 +329,27 @@ test.describe("personalized homes", () => {
 
 test.describe("mobile", () => {
   test.use({ viewport: { width: 390, height: 844 } });
+
+  test("the homepage financing links and subtitles fit beside the account actions", async ({ page, blockedRequests: _blocked }) => {
+    await page.goto("/");
+    for (const testId of ["home-offer", "home-closing"]) {
+      const section = page.getByTestId(testId);
+      const link = await expectApplyCta(section);
+      await expect(link.locator("svg")).toBeVisible();
+      await expect(link).toHaveClass(/bg-green-primary/);
+      const account = section.getByRole("link", { name: "Create Your Free Account" });
+      const accountBox = (await account.boundingBox())!;
+      const parts = [link, section.getByText(APPLY_SUBTITLE, { exact: true }), section.getByText(APPLY_CONTEXT, { exact: true })];
+      for (const part of parts) {
+        const box = (await part.boundingBox())!;
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(390);
+        expect(await part.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+        // Stacked on a phone: the account action starts below every part.
+        expect(box.y + box.height).toBeLessThanOrEqual(accountBox.y);
+      }
+    }
+  });
 
   test("guests get the services and both account actions in the menu", async ({ page, blockedRequests: _blocked }) => {
     await page.goto("/");

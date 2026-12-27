@@ -38,17 +38,29 @@ function PrimaryCta({ label = "Create Your Free Account", event, variant = "soli
   );
 }
 
-function ApplyCta({ event, className = "" }: { event: string; className?: string }) {
+/** The financing link with its subtitle on the navy background below it.
+ * Pass showDisclaimer where the section does not already show it. */
+function ApplyCta({ event, showDisclaimer = false }: { event: string; showDisclaimer?: boolean }) {
+  const subtitleId = `${event}-subtitle`;
+  const contextId = `${event}-context`;
   return (
-    <TrackedLink
-      href={TEN_TEN_TEN.applyHref}
-      event={event}
-      data-testid="home-apply-financing"
-      className={`inline-flex items-center justify-center gap-2 rounded-xl bg-green-primary px-7 py-4 text-lg font-bold text-navy shadow-lg shadow-green-primary/20 transition-colors hover:bg-green-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-primary ${className}`}
-    >
-      {TEN_TEN_TEN.applyLabel}
-      <ArrowRight className="h-5 w-5" aria-hidden="true" />
-    </TrackedLink>
+    <div className="flex flex-col gap-2">
+      <TrackedLink
+        href={TEN_TEN_TEN.applyHref}
+        event={event}
+        data-testid="home-apply-financing"
+        aria-describedby={`${subtitleId} ${contextId}`}
+        className="inline-flex items-center justify-center gap-2 rounded-xl bg-green-primary px-5 py-4 text-center text-lg font-bold text-navy shadow-lg shadow-green-primary/20 transition-colors hover:bg-green-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-primary sm:px-7"
+      >
+        {TEN_TEN_TEN.applyLabel}
+        <ArrowRight className="h-5 w-5 shrink-0" aria-hidden="true" />
+      </TrackedLink>
+      <div className="max-w-xs self-center text-center text-white">
+        <p id={subtitleId} className="text-sm font-semibold">{TEN_TEN_TEN.applySubtitle}</p>
+        <p id={contextId} className="text-xs">{TEN_TEN_TEN.applySubtitleContext}</p>
+        {showDisclaimer && <p className="mt-1 text-xs">{TEN_TEN_TEN.disclaimer}</p>}
+      </div>
+    </div>
   );
 }
 
@@ -91,7 +103,7 @@ function Hero() {
           <div className="mt-6">
             <OfferTerms />
           </div>
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start">
             <ApplyCta event="homepage_sba_apply_click" />
             <TrackedLink
               href="/signup"
@@ -186,7 +198,7 @@ function HowItWorks() {
 
 function ClosingCta() {
   return (
-    <section className="bg-navy">
+    <section className="bg-navy" data-testid="home-closing">
       <div className="mx-auto flex max-w-7xl flex-col items-start gap-6 px-4 py-14 sm:px-6 md:flex-row md:items-center md:justify-between lg:px-8">
         <div>
           <h2 className="text-2xl font-bold text-white sm:text-3xl">Start your 10/10/10 business.</h2>
@@ -199,8 +211,8 @@ function ClosingCta() {
             ))}
           </ul>
         </div>
-        <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center">
-          <ApplyCta event="homepage_closing_sba_apply_click" />
+        <div className="flex flex-col items-start gap-3 sm:flex-row sm:flex-wrap">
+          <ApplyCta event="homepage_closing_sba_apply_click" showDisclaimer />
           <PrimaryCta event="homepage_closing_cta_click" variant="outline" />
         </div>
       </div>

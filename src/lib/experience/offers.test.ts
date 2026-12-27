@@ -9,6 +9,12 @@ describe("homepage lead offer", () => {
 
   it("links straight to the public SBA application and keeps the approval qualifier", () => {
     expect(TEN_TEN_TEN.applyHref).toBe("/financing");
-    expect(TEN_TEN_TEN.disclaimer).toMatch(/Subject to lender approval/);
+    expect(TEN_TEN_TEN.disclaimer).toBe("SBA financing through our lending partner. Subject to lender approval.");
+  });
+
+  it("labels the link and limits the no-credit-check subtitle to pre-qualification", () => {
+    expect(TEN_TEN_TEN.applyLabel).toBe("Start Your Financing Application");
+    expect(TEN_TEN_TEN.applySubtitle).toBe("No credit check required");
+    expect(TEN_TEN_TEN.applySubtitleContext).toBe("Applies to initial SBA pre-qualification only.");
   });
 });
