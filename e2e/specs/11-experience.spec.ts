@@ -408,7 +408,8 @@ test.describe("personalized homes", () => {
       const link = page.getByTestId(c.testId).getByRole("link", { name: c.catalog });
       await expect(link).toHaveAttribute("href", "/smart-coolers");
       await link.click();
-      await expect(page).toHaveURL(/\/smart-coolers$/);
+      // A string is resolved against baseURL and matched exactly, origin and path.
+      await expect(page).toHaveURL("/smart-coolers");
     });
   }
 
