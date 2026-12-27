@@ -14,10 +14,15 @@ function formatPrice(cents: number): string {
   return `$${Math.round(cents / 100).toLocaleString()}`;
 }
 
-export default async function SmartCoolerCheckoutPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function SmartCoolerCheckoutPage({ params, searchParams }: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ checkout?: string | string[] }>;
+}) {
   const { id } = await params;
   const machine = await getSellableMachine(id);
   if (!machine) notFound();
+  // Unpublished: needs both the server switch and the explicit ?checkout=guided selection.
+  const guided = process.env.SMART_COOLER_GUIDED_CHECKOUT === "true" && (await searchParams).checkout === "guided";
 
   return (
     <main className="bg-light">
@@ -26,7 +31,7 @@ export default async function SmartCoolerCheckoutPage({ params }: { params: Prom
           <ArrowLeft className="h-4 w-4" /> Back to machines
         </Link>
 
-        <MachinePurchaseBanner className="mb-6" />
+        {!guided && <MachinePurchaseBanner className="mb-6" />}
 
         <div className="mb-6 flex items-center gap-4 rounded-2xl border border-gray-200 bg-white p-5">
           {machine.imageUrl ? (
@@ -43,7 +48,7 @@ export default async function SmartCoolerCheckoutPage({ params }: { params: Prom
           </div>
         </div>
 
-        <CheckoutForm machineId={machine.id} machineName={machine.name} priceCents={machine.priceCents} />
+        <CheckoutForm machineId={machine.id} machineName={machine.name} priceCents={machine.priceCents} initialStep={guided ? "contact" : null} />
       </div>
     </main>
   );
