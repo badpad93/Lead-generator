@@ -97,6 +97,12 @@ test.describe("guest", () => {
     await expect(page.getByTestId("start-ten-ten-ten")).toHaveAttribute("href", "/financing");
     await expect(page.getByTestId("start-location-marketplace")).toHaveAttribute("href", "/signup?intent=location-marketplace&next=%2Fbrowse-requests");
     await expect(page.getByTestId("start-routes")).toHaveAttribute("href", "/signup?next=%2Froutes-for-sale");
+    for (const id of ["coffee", "workplace-coffee"]) {
+      const card = page.locator(`#${id}`);
+      await expect(card).toContainText("approved automatically");
+      await expect(card).not.toContainText("reviewed by our team");
+      await expect(card).not.toContainText("Once approved");
+    }
     await page.getByRole("navigation", { name: "Use cases" }).getByRole("link", { name: "Workplace coffee" }).click();
     await expect(page).toHaveURL(/#workplace-coffee$/);
     await expect(page.locator("#workplace-coffee")).toBeInViewport();

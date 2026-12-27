@@ -40,4 +40,26 @@ describe("How It Works use cases", () => {
       expect(readIntent({ intent: params.get("intent"), next: params.get("next") }).next, u.id).toBe(u.start.href);
     }
   });
+
+  // Coffee applications are approved on submission (src/app/api/coffee/apply);
+  // the copy must say so and never imply a manual review.
+  it("describes the coffee program as apply, sign the agreement, then access services", () => {
+    for (const id of ["coffee", "workplace-coffee"]) {
+      const u = USE_CASES.find((c) => c.id === id)!;
+      const text = [...u.steps, ...u.notes].join(" ");
+      expect(u.steps[0], id).toMatch(/^Submit the coffee .*application/);
+      expect(u.steps[1], id).toMatch(/agreement/i);
+      expect(u.steps[2], id).toMatch(/^Access your coffee services/);
+      expect(text, id).toMatch(/approved automatically/);
+      expect(text, id).not.toMatch(/reviewed by our team|once approved|under review|wait for approval/i);
+    }
+    const faq = HOW_IT_WORKS_FAQ.find((f) => f.q === "What does our team review?")!;
+    expect(faq.a).toMatch(/Coffee program applications are approved automatically/);
+    expect(faq.a.split(".")[0]).not.toMatch(/coffee/i);
+  });
+
+  it("the workplace coffee service page doesn't promise a provider match that doesn't happen", () => {
+    const s = serviceBySlug("workplace-coffee")!;
+    expect([s.summary, ...s.points].join(" ")).not.toMatch(/connected with a provider|through a vending operator/i);
+  });
 });

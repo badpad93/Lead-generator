@@ -44,6 +44,14 @@ export const GETTING_STARTED = [
   { title: "Get a home built around it", body: "See only what's relevant to you, with the next step always clear." },
 ];
 
+/**
+ * Coffee applications are approved on submission (src/app/api/coffee/apply)
+ * and the supply agreement is a separate online signing step. Keep this copy
+ * in step with that logic: it must never imply a manual application review.
+ */
+const COFFEE_APPLICATION_NOTE = "Applications are approved automatically when you submit them. There's no waiting on a manual review.";
+const COFFEE_AGREEMENT_NOTE = "The supply agreement is signed online, then countersigned.";
+
 const OPERATORS: UseCase[] = [
   {
     id: "ten-ten-ten",
@@ -166,12 +174,12 @@ const OPERATORS: UseCase[] = [
     who: "Operators adding a commercial coffee program to their accounts",
     description: "Supply your locations with commercial coffee, with brewer opportunities and your own branded ordering page.",
     steps: [
-      "Apply for coffee services from your account.",
-      "Once approved, sign the Equipment Loan & Beverage Supply Agreement online.",
-      "Order coffee and supplies, and use the pricing calculator and proposals to win accounts.",
+      "Submit the coffee program application from your account.",
+      "Complete the Equipment Loan & Beverage Supply Agreement online when you're prompted.",
+      "Access your coffee services: order coffee and supplies, and use the pricing calculator and proposals to win accounts.",
       "Set up your branded storefront and invite your customers to order from it.",
     ],
-    notes: ["Applications are reviewed by our team. Orders open once the agreement is signed and countersigned."],
+    notes: [COFFEE_APPLICATION_NOTE, COFFEE_AGREEMENT_NOTE],
     start: { label: "Apply for coffee services", href: "/coffee/apply", public: false },
     service: "coffee",
   },
@@ -233,12 +241,12 @@ const BUSINESSES: UseCase[] = [
     who: "Offices and businesses that want commercial coffee",
     description: "Commercial coffee for your office or business, ordered and reordered from your account.",
     steps: [
-      "Apply for coffee service from your account.",
-      "Once approved, sign the supply agreement online.",
-      "Order coffee and supplies, and reorder in a click.",
+      "Submit the coffee service application from your account.",
+      "Complete the supply agreement online when you're prompted.",
+      "Access your coffee services: order coffee and supplies, and reorder in a click.",
     ],
     notes: [
-      "Applications are reviewed by our team.",
+      COFFEE_APPLICATION_NOTE,
       "If your vending operator runs a Vending Connector coffee program, they can invite you to order from their branded page instead.",
     ],
     start: { label: "Get started with coffee", href: "/coffee/apply", public: false },
@@ -303,7 +311,7 @@ export const HOW_IT_WORKS_FAQ = [
   },
   {
     q: "What does our team review?",
-    a: "Location requests, machine and route listings, locator accounts, supplier applications and coffee program applications are reviewed before they go live.",
+    a: "Location requests, machine and route listings, locator accounts and supplier applications are reviewed before they go live. Coffee program applications are approved automatically when you submit them; you then complete the supply agreement online.",
   },
   {
     q: "Is financing guaranteed?",
