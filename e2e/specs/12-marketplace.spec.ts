@@ -1,4 +1,5 @@
 import { test, expect, signIn } from "../support";
+import type { Locator } from "@playwright/test";
 import { MARKETPLACE_IDS, SENTINELS } from "../fixtures/personas.mjs";
 
 // Sprint 3: public marketplace previews on the homepage and /explore.
@@ -9,9 +10,45 @@ const RESTRICTED = Object.values(SENTINELS).flatMap((v) =>
   typeof v === "number" ? [String(v), v.toLocaleString("en-US"), (v / 100).toFixed(2)] : [v],
 );
 
+const EQUIPMENT_TITLE = "AI Coolers, Machines, and Other Products";
+
 function expectNoRestricted(body: string, where: string) {
   for (const value of RESTRICTED) expect(body, `${where} leaks ${value}`).not.toContain(value);
 }
+
+/** A combined equipment entry and its title stay on screen, unclipped. */
+async function expectEquipmentFits(entry: Locator, width: number) {
+  const title = entry.getByText(EQUIPMENT_TITLE, { exact: true });
+  await expect(title).toBeVisible();
+  for (const part of [entry, title]) {
+    const box = (await part.boundingBox())!;
+    expect(box.x, `equipment entry starts on screen at ${width}px`).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width, `equipment entry fits at ${width}px`).toBeLessThanOrEqual(width);
+    // Inline elements report a client size of 0, so only boxes are measured.
+    const clipped = await part.evaluate(
+      (el) => el.clientWidth > 0 && (el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight),
+    );
+    expect(clipped, `equipment entry is not clipped at ${width}px`).toBe(false);
+  }
+}
+
+test("homepage service rows show one equipment entry and keep the other destinations", async ({ page, blockedRequests: _blocked }) => {
+  await page.goto("/");
+  const services = page.locator("section#explore");
+  const row = services.getByRole("link", { name: EQUIPMENT_TITLE });
+  await expect(row).toHaveCount(1);
+  await expect(row.getByText(EQUIPMENT_TITLE, { exact: true })).toBeVisible();
+  await expect(row).toHaveAttribute("href", "/smart-coolers");
+  for (const slug of ["ai-vending", "equipment"]) await expect(services.locator(`a[href="/services/${slug}"]`)).toHaveCount(0);
+
+  // Exact order: the combined row first, then every other service as before.
+  const hrefs = await services.locator("li a").evaluateAll((links) => links.map((a) => a.getAttribute("href")));
+  const others = ["financing", "location-services", "location-marketplace", "coffee", "workplace-coffee", "business-vending", "locators", "suppliers"];
+  expect(hrefs).toEqual(["/smart-coolers", ...others.map((slug) => `/services/${slug}`)]);
+  for (const [id, href] of [["operators", "/get-locations"], ["businesses", "/get-vending"], ["partners", "/become-a-locator"]]) {
+    await expect(services.getByTestId(`home-hub-${id}`)).toHaveAttribute("href", href);
+  }
+});
 
 test("homepage previews the live marketplaces without restricted details", async ({ page, request, blockedRequests: _blocked }) => {
   await page.goto("/");
@@ -24,22 +61,42 @@ test("homepage previews the live marketplaces without restricted details", async
   await expect(locations).toContainText("3 open requests"); // the non-public request is not counted
   await expect(locations.getByTestId("home-location-preview")).toHaveCount(3);
   await expect(locations).toContainText("Office / Corporate location");
-  const machines = section.getByTestId("home-marketplace-machines");
-  await expect(machines).toContainText("1 machine listed");
-  await expect(machines).toHaveAttribute("href", "/machines-for-sale");
-  const artwork = machines.locator("img");
+  const equipment = section.getByTestId("home-marketplace-equipment");
+  await expect(section.getByRole("link", { name: EQUIPMENT_TITLE })).toHaveCount(1);
+  await expect(equipment.getByRole("heading", { name: EQUIPMENT_TITLE, exact: true })).toBeVisible();
+  await expect(equipment).toHaveAttribute("href", "/smart-coolers");
+  await expect(equipment).not.toContainText(/\d+ (models?|machines? listed)/);
+  for (const title of ["AI Smart Coolers", "Vending Machines"]) {
+    await expect(section.getByRole("heading", { name: title, exact: true })).toHaveCount(0);
+  }
+  await expect(section.locator('a[href="/smart-coolers"]')).toHaveCount(1);
+  await expect(section.locator('a[href="/machines-for-sale"]')).toHaveCount(0);
+  const artwork = equipment.locator("img");
   await expect(artwork).toHaveAttribute("src", "/images/marketing/marketplace-vending.svg");
   await expect(artwork).toHaveAttribute("alt", "");
   await artwork.scrollIntoViewIfNeeded(); // the image is lazy-loaded
   await expect
-    .poll(() => artwork.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0), { message: "machines artwork loads" })
+    .poll(() => artwork.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0), { message: "equipment artwork loads" })
     .toBe(true);
   await expect(section.getByTestId("home-marketplace-routes")).toContainText("1 route for sale");
   await expect(section.getByTestId("home-marketplace-locators")).toContainText("1 open contract");
   await expect(section.getByTestId("home-marketplace-coffee")).toHaveAttribute("href", "/services/coffee");
+  await expect(section.getByTestId("home-marketplace-routes")).toHaveAttribute("href", "/routes-for-sale");
+  await expect(section.getByTestId("home-marketplace-locators")).toHaveAttribute("href", "/services/locators");
+  await expect(locations.getByRole("link", { name: "Find Opportunities" })).toHaveAttribute("href", "/browse-requests");
+  for (const row of await locations.getByTestId("home-location-preview").all()) {
+    await expect(row).toHaveAttribute("href", /^\/requests\/[0-9a-f-]+$/);
+  }
 
   expectNoRestricted(await page.content(), "homepage DOM");
   expectNoRestricted(await (await request.get("/")).text(), "homepage response");
+});
+
+test("a guest follows the combined equipment tile to smart coolers", async ({ page, blockedRequests: _blocked }) => {
+  await page.goto("/");
+  await page.getByTestId("home-marketplace-equipment").click();
+  await expect(page).toHaveURL(/\/smart-coolers$/);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });
 
 test("explore shows every category, and listings stay behind sign-in", async ({ page, request, blockedRequests: _blocked }) => {
@@ -89,6 +146,8 @@ test("marketplace previews fit small phones without sideways scrolling", async (
     for (const box of await Promise.all((await rows.all()).map((r) => r.boundingBox()))) {
       expect((box?.x ?? 0) + (box?.width ?? 0), `location row fits at ${width}px`).toBeLessThanOrEqual(width);
     }
+    await expectEquipmentFits(page.getByTestId("home-marketplace-equipment"), width);
+    await expectEquipmentFits(page.locator("section#explore").getByRole("link", { name: EQUIPMENT_TITLE }), width);
     expect(await overflow(), `/ at ${width}px`).toBeLessThanOrEqual(0);
     await page.goto("/explore");
     await expect(page.locator("main").first()).toBeVisible();
