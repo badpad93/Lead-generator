@@ -29,6 +29,29 @@ describe("customer journeys", () => {
     }
   });
 
+  it("keeps the four original primary destinations on get-locations", () => {
+    expect(Object.fromEntries(JOURNEYS["get-locations"].options.map((o) => [o.id, o.cta.href]))).toEqual({
+      browse: "/marketplace",
+      leads: "/browse-requests",
+      assistance: "/request-location",
+      locator: "/locators",
+    });
+    expect(JOURNEYS["get-locations"].options.find((o) => o.id === "leads")?.cta.label).toBe("See open requests");
+  });
+
+  it("offers a guest preview only on the get-locations leads option", () => {
+    const previews: unknown[] = [];
+    for (const j of JOURNEY_LIST) {
+      for (const o of j.options) if (o.guestPreview) previews.push([j.slug, o.id, o.guestPreview]);
+    }
+    expect(previews).toEqual([["get-locations", "leads", { label: "Preview location opportunities", href: "/explore#locations" }]]);
+  });
+
+  it("says buying a lead unlocks details, not a placement", () => {
+    const leads = JOURNEYS["get-locations"].options.find((o) => o.id === "leads");
+    expect(leads?.description).toContain("unlocks the location's full details, not a guaranteed placement");
+  });
+
   it("signs up with a real intent and returns to a safe destination", () => {
     for (const j of JOURNEY_LIST) {
       expect(serviceBySlug(j.signup.intent), j.slug).toBeTruthy();

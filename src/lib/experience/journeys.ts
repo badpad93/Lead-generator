@@ -15,6 +15,8 @@ export interface JourneyOption {
   description: string;
   points: string[];
   cta: { label: string; href: string };
+  /** Secondary link shown to signed-out visitors only, below the CTA. */
+  guestPreview?: { label: string; href: string };
   /** ServiceIcon key. */
   icon: string;
 }
@@ -65,9 +67,10 @@ const GET_LOCATIONS: Journey = {
     {
       id: "leads",
       title: "Purchase eligible leads",
-      description: "Businesses that want vending post requests. Buy a lead to unlock the location's full details.",
+      description: "Businesses that want vending post requests. Buying a lead unlocks the location's full details, not a guaranteed placement.",
       points: ["Filter by state, location type and machine", "Save the ones you want to pursue", "Each lead's price is shown before you buy"],
       cta: { label: "See open requests", href: "/browse-requests" },
+      guestPreview: { label: "Preview location opportunities", href: "/explore#locations" },
       icon: "lead-generator",
     },
     {
