@@ -45,6 +45,9 @@ const PUBLIC_EXACT = new Set<string>([
   "/financing",
   "/smart-coolers",          // public machine-focused marketing landing page
   "/locators",               // public "hire a locator" location-services page
+  "/get-locations",          // Sprint 3 customer journeys (marketing, route into existing workflows)
+  "/get-vending",
+  "/become-a-locator",
   "/services",               // service index (redirects to the homepage list)
   "/how-it-works",           // public reference for every use case (marketing, lead to signup)
   "/assistant",              // AI assistant — anonymous exploration allowed; the page 404s while assistant.enabled is off

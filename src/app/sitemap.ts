@@ -14,5 +14,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${BASE_URL}/login`, lastModified: new Date(), changeFrequency: "yearly", priority: 0.3 },
     { url: `${BASE_URL}/signup`, lastModified: new Date(), changeFrequency: "yearly", priority: 0.3 },
     ...SERVICES.map((s) => ({ url: `${BASE_URL}/services/${s.slug}`, lastModified: new Date(), changeFrequency: "monthly" as const, priority: 0.8 })),
+    ...["get-locations", "get-vending", "become-a-locator"].map((slug) => ({ url: `${BASE_URL}/${slug}`, lastModified: new Date(), changeFrequency: "monthly" as const, priority: 0.8 })),
   ];
 }
