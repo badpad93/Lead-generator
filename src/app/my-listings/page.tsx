@@ -253,7 +253,7 @@ function MyListingsContent() {
                   <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
                   <input type="number" min={100} max={10000} value={form.price} onChange={(e) => setForm(f => ({ ...f, price: e.target.value }))} placeholder="500" className={`${inputClass} pl-8`} />
                 </div>
-                <p className="text-xs text-gray-400 mt-1">You'll receive 85% — VendingConnector takes a 15% platform fee</p>
+                <p className="text-xs text-gray-400 mt-1">You&apos;ll receive 85% — VendingConnector takes a 15% platform fee</p>
               </div>
 
               <div className="grid grid-cols-3 gap-3">
