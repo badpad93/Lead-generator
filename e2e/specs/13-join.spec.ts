@@ -1,4 +1,4 @@
-import { test, expect, signIn, email, mockState, outbox } from "../support";
+import { test, expect, signIn, email, mockState, outbox, fillSignupContact } from "../support";
 import type { APIRequestContext, Page } from "@playwright/test";
 import { PASSWORD } from "../fixtures/personas.mjs";
 
@@ -90,10 +90,11 @@ test("registering from a gated page returns to it with filters, intent, attribut
   await expect(page).toHaveURL(/\/signup\?intent=location-marketplace&next=.*&rep=Jane%20Rep/);
 
   const form = page.locator("form");
-  await expect(form.locator("input:not([type=hidden])"), "still the four-field signup").toHaveCount(4);
+  await expect(form.locator("input:not([type=hidden])"), "the standard signup form, nothing extra").toHaveCount(9);
   await page.getByLabel("First name").fill(NEWCOMER.first);
   await page.getByLabel("Last name").fill(NEWCOMER.last);
   await page.getByLabel("Email").fill(NEWCOMER.email);
+  await fillSignupContact(page);
   await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Create Your Free Account" }).click();
   await expect(page).toHaveURL(/\/check-email/);
