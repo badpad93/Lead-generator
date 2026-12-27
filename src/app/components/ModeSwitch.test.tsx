@@ -40,7 +40,8 @@ describe("ModeSwitch labels and treatment", () => {
     for (const html of [render({ vinnieEnabled: true }), render({ vinnieEnabled: false })]) {
       expect(html).not.toMatch(/<svg|<img|<picture|lucide|data:image/);
     }
-    const src = readFileSync(new URL("./ModeSwitch.tsx", import.meta.url), "utf8");
+    // Code only: the doc comment explains, in words, what is never stored.
+    const src = readFileSync(new URL("./ModeSwitch.tsx", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
     expect(src).not.toMatch(/lucide-react|next\/image|<svg|<img/);
   });
 
@@ -148,7 +149,8 @@ describe("ModeSwitch active state comes only from the route", () => {
   });
 
   it("never persists a preference: no cookie, storage, profile access, effects, or redirects in the component", () => {
-    const src = readFileSync(new URL("./ModeSwitch.tsx", import.meta.url), "utf8");
+    // Code only: the doc comment explains, in words, what is never stored.
+    const src = readFileSync(new URL("./ModeSwitch.tsx", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
     expect(src).not.toMatch(/localStorage|sessionStorage|document\.cookie|profile|useEffect|redirect\(/);
   });
 });

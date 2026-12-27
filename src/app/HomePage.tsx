@@ -6,6 +6,8 @@ import { HomepageEvents } from "@/lib/analytics";
 import TrackedLink from "@/app/components/experience/TrackedLink";
 import ServiceIcon from "@/app/components/experience/ServiceIcon";
 import SignedInRedirect from "@/app/components/experience/SignedInRedirect";
+import HeroVideo from "@/app/components/experience/HeroVideo";
+import { HERO_POSTER } from "@/lib/media/heroVideo";
 import { TEN_TEN_TEN } from "@/lib/experience/offers";
 import { AUDIENCES as GROUPS, GETTING_STARTED as STEPS } from "@/lib/experience/useCases";
 
@@ -61,31 +63,13 @@ function OfferTerms() {
   );
 }
 
-/** The smart-cooler clip beside the offer (decorative: muted, looping, no sound). */
-function HeroVideo() {
+/** The smart-cooler clip beside the offer (decorative: muted, looping, no
+ * sound). The poster paints first; HeroVideo loads the clip near the viewport. */
+function HeroMedia() {
   return (
-    <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-gray-900 via-black-primary to-gray-950 shadow-2xl ring-1 ring-white/10" data-testid="home-hero-video">
-      <video
-        className="aspect-video h-full w-full object-cover motion-reduce:hidden"
-        autoPlay
-        muted
-        loop
-        playsInline
-        preload="metadata"
-        poster="/videos/smart-coolers-hero-poster.jpg"
-        aria-hidden="true"
-      >
-        <source src="/videos/smart-coolers-hero.webm" type="video/webm" />
-        <source src="/videos/smart-coolers-hero.mp4" type="video/mp4" />
-      </video>
-      <Image
-        src="/videos/smart-coolers-hero-poster.jpg"
-        alt=""
-        width={1920}
-        height={1080}
-        sizes="(min-width: 1024px) 45vw, 100vw"
-        className="hidden aspect-video h-full w-full object-cover motion-reduce:block"
-      />
+    <div className="relative aspect-video overflow-hidden rounded-3xl bg-gradient-to-br from-gray-900 via-black-primary to-gray-950 shadow-2xl ring-1 ring-white/10" data-testid="home-hero-video">
+      <Image src={HERO_POSTER} alt="" fill priority sizes="(min-width: 1024px) 45vw, 100vw" className="object-cover" />
+      <HeroVideo className="h-full w-full object-cover" />
     </div>
   );
 }
@@ -122,7 +106,7 @@ function Hero() {
             </Link>
           </p>
         </div>
-        <HeroVideo />
+        <HeroMedia />
       </div>
     </section>
   );
