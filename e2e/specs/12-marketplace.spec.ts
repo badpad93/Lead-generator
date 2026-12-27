@@ -24,7 +24,16 @@ test("homepage previews the live marketplaces without restricted details", async
   await expect(locations).toContainText("3 open requests"); // the non-public request is not counted
   await expect(locations.getByTestId("home-location-preview")).toHaveCount(3);
   await expect(locations).toContainText("Office / Corporate location");
-  await expect(section.getByTestId("home-marketplace-machines")).toContainText("1 machine listed");
+  const machines = section.getByTestId("home-marketplace-machines");
+  await expect(machines).toContainText("1 machine listed");
+  await expect(machines).toHaveAttribute("href", "/machines-for-sale");
+  const artwork = machines.locator("img");
+  await expect(artwork).toHaveAttribute("src", "/images/marketing/marketplace-vending.svg");
+  await expect(artwork).toHaveAttribute("alt", "");
+  await artwork.scrollIntoViewIfNeeded(); // the image is lazy-loaded
+  await expect
+    .poll(() => artwork.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0), { message: "machines artwork loads" })
+    .toBe(true);
   await expect(section.getByTestId("home-marketplace-routes")).toContainText("1 route for sale");
   await expect(section.getByTestId("home-marketplace-locators")).toContainText("1 open contract");
   await expect(section.getByTestId("home-marketplace-coffee")).toHaveAttribute("href", "/services/coffee");

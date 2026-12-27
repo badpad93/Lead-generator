@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 120" width="360" height="120" fill="none">
+  <rect width="360" height="120" fill="#F1F5FA"/>
+
+  <!-- Floor shadow -->
+  <ellipse cx="180" cy="109" rx="100" ry="4" fill="#DCE5F0"/>
+
+  <!-- Map-pin motifs -->
+  <path d="M55 38c-8 0-14 6-14 14 0 10 14 25 14 25s14-15 14-25c0-8-6-14-14-14Z" fill="#BBF7D0"/>
+  <circle cx="55" cy="52" r="5" fill="#15803D"/>
+  <path d="M305 28c-7 0-12 5-12 12 0 9 12 22 12 22s12-13 12-22c0-7-5-12-12-12Z" fill="#BBF7D0"/>
+  <circle cx="305" cy="40" r="4" fill="#15803D"/>
+
+  <!-- Snack machine -->
+  <rect x="96" y="10" width="86" height="99" rx="7" fill="#00152E"/>
+  <rect x="103" y="15" width="72" height="5" rx="2" fill="#22C55E"/>
+  <rect x="102" y="24" width="56" height="66" rx="3" fill="#FFFFFF"/>
+  <!-- Product rows: snack packs -->
+  <g fill="#22C55E">
+    <rect x="107" y="28" width="12" height="14" rx="2"/>
+    <rect x="124" y="28" width="12" height="14" rx="2"/>
+    <rect x="141" y="28" width="12" height="14" rx="2"/>
+  </g>
+  <g fill="#14335C">
+    <rect x="107" y="50" width="12" height="14" rx="2"/>
+    <rect x="124" y="50" width="12" height="14" rx="2"/>
+    <rect x="141" y="50" width="12" height="14" rx="2"/>
+  </g>
+  <g fill="#15803D">
+    <rect x="107" y="73" width="12" height="13" rx="2"/>
+    <rect x="124" y="73" width="12" height="13" rx="2"/>
+    <rect x="141" y="73" width="12" height="13" rx="2"/>
+  </g>
+  <path d="M104 44h52M104 66h52M104 88h52" stroke="#14335C" stroke-width="2"/>
+  <!-- Keypad and coin slot -->
+  <rect x="162" y="24" width="14" height="10" rx="2" fill="#BBF7D0"/>
+  <g fill="#DCE5F0">
+    <circle cx="166" cy="42" r="2"/>
+    <circle cx="172" cy="42" r="2"/>
+    <circle cx="166" cy="49" r="2"/>
+    <circle cx="172" cy="49" r="2"/>
+    <circle cx="166" cy="56" r="2"/>
+    <circle cx="172" cy="56" r="2"/>
+    <rect x="167" y="64" width="4" height="11" rx="2"/>
+  </g>
+  <rect x="108" y="95" width="44" height="8" rx="3" fill="#14335C"/>
+
+  <!-- Beverage machine -->
+  <rect x="192" y="10" width="72" height="99" rx="7" fill="#0A2342"/>
+  <rect x="199" y="15" width="58" height="5" rx="2" fill="#22C55E"/>
+  <rect x="198" y="24" width="44" height="66" rx="3" fill="#FFFFFF"/>
+  <!-- Product rows: bottles and cans -->
+  <path d="M206 28h4v4l2 3v7h-8v-7l2-3zM218 28h4v4l2 3v7h-8v-7l2-3zM230 28h4v4l2 3v7h-8v-7l2-3z" fill="#22C55E"/>
+  <path d="M206 50h4v4l2 3v7h-8v-7l2-3zM218 50h4v4l2 3v7h-8v-7l2-3zM230 50h4v4l2 3v7h-8v-7l2-3z" fill="#14335C"/>
+  <g fill="#15803D">
+    <rect x="204" y="73" width="8" height="13" rx="2"/>
+    <rect x="216" y="73" width="8" height="13" rx="2"/>
+    <rect x="228" y="73" width="8" height="13" rx="2"/>
+  </g>
+  <path d="M200 44h40M200 66h40M200 88h40" stroke="#14335C" stroke-width="2"/>
+  <rect x="247" y="24" width="11" height="22" rx="2" fill="#BBF7D0"/>
+  <rect x="251" y="52" width="4" height="11" rx="2" fill="#DCE5F0"/>
+  <rect x="206" y="95" width="36" height="8" rx="3" fill="#00152E"/>
+</svg>
