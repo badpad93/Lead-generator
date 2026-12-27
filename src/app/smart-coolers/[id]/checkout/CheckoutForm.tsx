@@ -1,7 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, ArrowRight, Coffee, Truck, Gift, FileText } from "lucide-react";
+import { isUsableCoffeeSnapshot } from "@/lib/agreements/coffeeSupplyPackage";
+import { checkoutPayload, coffeeAfterChoice, firstStep, submitGate, type WizardPayment, type WizardStep } from "@/lib/coolerOrderWizard";
+import { CoffeeRecovery, PaymentStage, Review, Stage, StepHeading, StepNav } from "./GuidedCoolerSteps";
 
 // Mirrors the server fee constants in smartCoolerCheckout.ts. Kept inline so
 // this client bundle doesn't import the server-only pricing module.
@@ -57,7 +60,7 @@ function priceTotals(a: { machinePrice: number; whiteGlove: boolean; haulAway: b
   return { deliveryFee, haulFee, coffeeProductsTotal, brewerShip, total };
 }
 
-export default function CheckoutForm({ machineId, machineName, priceCents }: { machineId: string; machineName: string; priceCents: number }) {
+export default function CheckoutForm({ machineId, machineName, priceCents, guided }: { machineId: string; machineName: string; priceCents: number; guided: boolean }) {
   const machinePrice = Math.round(priceCents / 100);
   const [contact, setContact] = useState({ full_name: "", email: "", phone: "" });
   const [delivery, setDelivery] = useState({ delivery_address: "", delivery_city: "", delivery_state: "", delivery_zip: "" });
@@ -70,8 +73,12 @@ export default function CheckoutForm({ machineId, machineName, priceCents }: { m
   const [agreement, setAgreement] = useState<AgreementTemplate | null>(null);
   const [acks, setAcks] = useState<Record<string, boolean>>({});
   const [signature, setSignature] = useState("");
-  const [submitting, setSubmitting] = useState(false);
+  const [status, setStatus] = useState<"idle" | "sending" | "done">("idle");
   const [error, setError] = useState<string | null>(null);
+  const [step, setStep] = useState(() => firstStep(guided));
+  const [payment, setPayment] = useState<WizardPayment>(null);
+  const [agreementFailed, setAgreementFailed] = useState(false);
+  const locked = useRef(false); // Blocks a second POST before React re-renders.
 
   const loadCoffee = useCallback(async () => {
     try {
@@ -83,10 +90,12 @@ export default function CheckoutForm({ machineId, machineName, priceCents }: { m
       const agr = await agrRes.json().catch(() => ({}));
       setProducts(Array.isArray(prod.products) ? prod.products : []);
       setAgreement(agr.template || null);
+      setAgreementFailed(!isUsableCoffeeSnapshot(agr.template));
     } catch {
       setProducts([]);
+      setAgreementFailed(true);
     }
-  }, []);
+  }, [setAgreementFailed]);
 
   useEffect(() => {
     if (!wantsCoffee || (products.length > 0 && agreement)) return;
@@ -96,46 +105,34 @@ export default function CheckoutForm({ machineId, machineName, priceCents }: { m
 
   const { deliveryFee, haulFee, coffeeProductsTotal, brewerShip, total } = priceTotals({ machinePrice, whiteGlove, haulAway, wantsCoffee, products, qty });
   const folSigned = ACK_LABELS.every((a) => acks[a.key]) && signature.trim().length > 0;
-  const canSubmit = !submitting && (!wantsCoffee || folSigned);
-
-  function buildCoffeePart() {
-    if (!wantsCoffee) return undefined;
-    const items = Object.entries(qty).filter(([, q]) => q > 0).map(([product_id, quantity]) => ({ product_id, quantity }));
-    const addr = coffee.same_as_delivery ? delivery : {
-      delivery_address: coffee.delivery_address, delivery_city: coffee.delivery_city,
-      delivery_state: coffee.delivery_state, delivery_zip: coffee.delivery_zip,
-    };
-    return {
-      business_name: coffee.business_name, contact_name: contact.full_name, email: contact.email, phone: contact.phone,
-      num_locations: coffee.num_locations, estimated_volume: coffee.estimated_volume, notes: coffee.notes,
-      ...addr, items,
-      fol_signature: signature, acks, fol_template_version: agreement?.version ?? null,
-    };
-  }
+  const canSubmit = status === "idle" && (!wantsCoffee || folSigned);
+  const order = { contact, delivery, whiteGlove, haulAway, payment, wantsCoffee, coffee, qty, acks, fol_signature: signature, agreement };
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    setSubmitting(true);
+    if (locked.current) return;
+    const gate = submitGate(step, order);
+    if (gate) { setStep(gate.step); setError(gate.message); return; }
+    locked.current = true;
+    setStatus("sending");
     setError(null);
+    let sent = false;
     try {
-      const payload = {
-        ...contact, ...delivery,
-        white_glove: whiteGlove, haul_away: haulAway,
-        coffee_requested: wantsCoffee, coffee: buildCoffeePart(),
-      };
       const res = await fetch(`/api/smart-coolers/machines/${machineId}/checkout`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: JSON.stringify(checkoutPayload(order)),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) { setError(data.error || "Checkout failed"); return; }
+      sent = true;
       if (data.url) window.location.href = data.url;
       else setError("Invoice sent — check your email to complete payment.");
     } catch {
       setError("Something went wrong. Please try again.");
     } finally {
-      setSubmitting(false);
+      locked.current = sent; // Stays locked after success; a failure may be retried by hand.
+      setStatus(sent ? "done" : "idle");
     }
   }
 
@@ -143,8 +140,28 @@ export default function CheckoutForm({ machineId, machineName, priceCents }: { m
   const setD = (k: keyof typeof delivery, v: string) => setDelivery((f) => ({ ...f, [k]: v }));
   const setCoffeeField = (k: keyof CoffeeFields, v: string | boolean) => setCoffee((f) => ({ ...f, [k]: v }));
 
+  function go(next: WizardStep) {
+    setError(null);
+    setStep(next);
+  }
+  function chooseCoffee(wants: boolean) {
+    setWantsCoffee(wants);
+    if (!guided) return;
+    const next = coffeeAfterChoice(wants, { coffee, qty, acks, signature }, EMPTY_COFFEE);
+    setCoffee(next.coffee);
+    setQty(next.qty);
+    setAcks(next.acks);
+    setSignature(next.signature);
+  }
+  // A double-click that began on Continue must not land on the final button.
+  function ignoreRepeatClick(e: React.MouseEvent) {
+    if (guided && e.detail > 1 && (e.target as Element).closest('[type="submit"]')) e.preventDefault();
+  }
+
   return (
-    <form onSubmit={submit} className="space-y-6">
+    <form onSubmit={submit} onClickCapture={ignoreRepeatClick} className="space-y-6">
+      <StepHeading step={step} />
+      <Stage on="contact" step={step}>
       <Section title="Your details">
         <Field label="Full name"><input required value={contact.full_name} onChange={(e) => setC("full_name", e.target.value)} className={input} /></Field>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -152,7 +169,9 @@ export default function CheckoutForm({ machineId, machineName, priceCents }: { m
           <Field label="Phone"><input type="tel" value={contact.phone} onChange={(e) => setC("phone", e.target.value)} className={input} /></Field>
         </div>
       </Section>
+      </Stage>
 
+      <Stage on="delivery" step={step}>
       <Section title="Delivery" icon={Truck}>
         <Field label="Street address"><input required value={delivery.delivery_address} onChange={(e) => setD("delivery_address", e.target.value)} className={input} /></Field>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -174,24 +193,36 @@ export default function CheckoutForm({ machineId, machineName, priceCents }: { m
           <span>Haul away or relocate my old machine <span className="font-semibold text-gray-900">(+{money(HAUL_AWAY)})</span><br /><span className="text-xs text-gray-400">Within 30 miles.</span></span>
         </label>
       </Section>
+      </Stage>
 
+      <PaymentStage step={step} value={payment} onChange={setPayment} />
+
+      <Stage on="coffee" step={step}>
       <CoffeeSection
-        wantsCoffee={wantsCoffee} setWantsCoffee={setWantsCoffee}
+        wantsCoffee={wantsCoffee} setWantsCoffee={chooseCoffee}
         coffee={coffee} setCoffeeField={setCoffeeField}
         products={products} qty={qty} setQty={setQty}
         agreement={agreement} acks={acks} setAcks={setAcks}
         signature={signature} setSignature={setSignature}
       />
+      </Stage>
+      <CoffeeRecovery step={step} show={wantsCoffee && agreementFailed} onRetry={() => { setAgreementFailed(false); loadCoffee(); }} onSkip={() => chooseCoffee(false)} />
 
+      <Review step={step} order={order} products={products} onEdit={go} />
+      <Stage on="review" step={step}>
       <OrderSummary
         machineName={machineName} machinePrice={machinePrice}
         whiteGlove={whiteGlove} deliveryFee={deliveryFee}
         haulAway={haulAway} haulFee={haulFee}
         wantsCoffee={wantsCoffee} coffeeProductsTotal={coffeeProductsTotal} brewerShip={brewerShip} total={total}
       />
+      </Stage>
 
       {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}
-      <SubmitBar canSubmit={canSubmit} submitting={submitting} total={total} showFolWarning={wantsCoffee && !folSigned} />
+      <Stage on="confirm" step={step}>
+        <SubmitBar canSubmit={canSubmit} submitting={status === "sending"} total={total} showFolWarning={wantsCoffee && !folSigned} />
+      </Stage>
+      <StepNav step={step} order={order} onGo={go} onProblem={setError} />
     </form>
   );
 }
