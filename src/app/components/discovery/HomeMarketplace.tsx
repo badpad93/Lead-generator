@@ -172,7 +172,7 @@ export default async function HomeMarketplace() {
         <div className="mt-10 grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-3">
           <LocationsFeature pv={pv.locations} />
           <ImageTile id="smart-coolers" count={pv.smartCoolers.count} image={pv.smartCoolers.items.find((m) => m.imageUrl)?.imageUrl ?? null} />
-          <ImageTile id="machines" count={pv.machines.count} image={pv.machines.items.find((m) => m.imageUrl)?.imageUrl ?? null} />
+          <ImageTile id="machines" count={pv.machines.count} image="/images/marketing/marketplace-vending.svg" />
           <CompactTile id="routes" count={pv.routes.count} />
           <CompactTile id="coffee" count={0} />
           <CompactTile id="locators" count={pv.locatorOpportunities.count} wide />
