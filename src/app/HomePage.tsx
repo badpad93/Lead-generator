@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Check } from "lucide-react";
@@ -9,12 +10,13 @@ import SignedInRedirect from "@/app/components/experience/SignedInRedirect";
 import HeroVideo from "@/app/components/experience/HeroVideo";
 import { HERO_POSTER } from "@/lib/media/heroVideo";
 import { TEN_TEN_TEN } from "@/lib/experience/offers";
+import HomeMarketplace, { HomeMarketplaceSkeleton } from "@/app/components/discovery/HomeMarketplace";
 import { AUDIENCES as GROUPS, GETTING_STARTED as STEPS } from "@/lib/experience/useCases";
 
 /**
  * Public homepage. It leads with the 10/10/10 offer and a direct link to
  * the SBA financing application, then helps a visitor find what else they
- * came for and create a free account. Offer wording lives in
+ * came for, previews the live marketplaces and invites a free account. Offer wording lives in
  * src/lib/experience/offers.ts; there are no statistics or testimonials.
  */
 
@@ -212,6 +214,9 @@ export default function HomePage() {
       <SignedInRedirect />
       <Hero />
       <Services />
+      <Suspense fallback={<HomeMarketplaceSkeleton />}>
+        <HomeMarketplace />
+      </Suspense>
       <HowItWorks />
       <ClosingCta />
     </>

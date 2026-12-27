@@ -14,6 +14,9 @@ export const metadata: Metadata = {
   }),
 };
 
+// The marketplace preview section reads live (cached) listings per request.
+export const dynamic = "force-dynamic";
+
 export default function Page() {
   return <HomePage />;
 }
