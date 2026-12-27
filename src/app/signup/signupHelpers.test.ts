@@ -14,10 +14,15 @@ describe("signup helpers", () => {
     const p = new URLSearchParams("redirect=/requests/abc");
     expect(intentFromParams(p)).toEqual({ intent: null, next: "/requests/abc" });
   });
-  it("asks only for name, email and password", () => {
-    expect(validateSignup({ firstName: "A", lastName: "B", email: "a@example.test", password: "12345678" })).toBeNull();
-    expect(validateSignup({ firstName: "", lastName: "B", email: "a@example.test", password: "12345678" })).toMatch(/first name/);
-    expect(validateSignup({ firstName: "A", lastName: "B", email: "nope", password: "12345678" })).toMatch(/email/);
-    expect(validateSignup({ firstName: "A", lastName: "B", email: "a@example.test", password: "short" })).toMatch(/8 characters/);
+  const valid = {
+    firstName: "A", lastName: "B", email: "a@example.test", password: "12345678",
+    phone: "+1 (512) 555-0123", address: "4 Test Way", city: "Austin", state: "TX", zip: "01234-5678",
+  };
+  it("accepts a complete signup", () => expect(validateSignup(valid)).toBeNull());
+  it.each(Object.keys(valid))("requires %s", (key) => {
+    expect(validateSignup({ ...valid, [key]: "  " })).toBeTruthy();
   });
+  it.each([{ phone: "abc" }, { phone: "123" }, { zip: "1234" }, { email: "nope" }, { password: "short" }])(
+    "rejects malformed input %o", (bad) => expect(validateSignup({ ...valid, ...bad })).toBeTruthy(),
+  );
 });

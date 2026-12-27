@@ -72,6 +72,11 @@ vi.mock("@/lib/supabaseAdmin", () => {
   };
 });
 
+vi.mock("@/lib/signupLead", () => ({
+  captureSignupLead: vi.fn(async () => ({ created: true, leadId: "test" })),
+  notifyLocatorApplication: vi.fn(),
+}));
+
 vi.mock("@/lib/emailVerification", () => ({
   createAndSendVerificationEmail: vi.fn(() => Promise.resolve({ ok: true })),
 }));
@@ -134,24 +139,27 @@ describe("POST /api/auth/signup-email (SEC-01)", () => {
   });
 });
 
-describe("POST /api/auth/signup-email (Sprint 2 simplified signup)", () => {
-  const minimal = { first_name: "Test", last_name: "User", email: "synthetic@example.test", password: "correct-horse-battery" };
+describe("POST /api/auth/signup-email (required contact details)", () => {
+  const complete = validSignup;
 
-  it("creates an account from name, email and password alone", async () => {
+  it("persists the required contact fields", async () => {
     const { POST } = await import("./signup-email/route");
-    const res = await POST(jsonReq("http://localhost/api/auth/signup-email", "POST", minimal, false));
+    const res = await POST(jsonReq("http://localhost/api/auth/signup-email", "POST", complete, false));
     expect(res.status).toBe(200);
     const profile = state.upserts.find((u) => u.table === "profiles")?.row;
-    expect(profile).toMatchObject({ role: "operator", phone: null, address: null, zip: null });
+    const contact = { email: validSignup.email, phone: validSignup.phone, address: validSignup.address, city: validSignup.city, state: "TX", zip: "75001" };
+    expect(profile).toMatchObject({ role: "operator", ...contact });
+    const { captureSignupLead } = await import("@/lib/signupLead");
+    expect(captureSignupLead).toHaveBeenLastCalledWith(expect.objectContaining(contact));
   });
 
-  it("still requires each of the four fields", async () => {
+  it("rejects each missing contact field before creating an account", async () => {
     const { POST } = await import("./signup-email/route");
-    for (const missing of ["first_name", "last_name", "email"] as const) {
-      const res = await POST(jsonReq("http://localhost/api/auth/signup-email", "POST", { ...minimal, [missing]: "" }, false));
+    for (const missing of ["first_name", "last_name", "email", "phone", "address", "city", "state", "zip"] as const) {
+      const res = await POST(jsonReq("http://localhost/api/auth/signup-email", "POST", { ...complete, [missing]: "" }, false));
       expect(res.status).toBe(400);
     }
-    const short = await POST(jsonReq("http://localhost/api/auth/signup-email", "POST", { ...minimal, password: "short" }, false));
+    const short = await POST(jsonReq("http://localhost/api/auth/signup-email", "POST", { ...complete, password: "short" }, false));
     expect(short.status).toBe(400);
   });
 
@@ -160,10 +168,10 @@ describe("POST /api/auth/signup-email (Sprint 2 simplified signup)", () => {
     const createUser = vi.mocked(supabaseAdmin.auth.admin.createUser);
     const { POST } = await import("./signup-email/route");
     createUser.mockClear();
-    await POST(jsonReq("http://localhost/api/auth/signup-email", "POST", { ...minimal, intent: "coffee", next: "/coffee/orders" }, false));
+    await POST(jsonReq("http://localhost/api/auth/signup-email", "POST", { ...complete, intent: "coffee", next: "/coffee/orders" }, false));
     expect(createUser.mock.calls[0][0].user_metadata).toMatchObject({ signup_intent: "coffee", signup_next: "/coffee/orders" });
     createUser.mockClear();
-    await POST(jsonReq("http://localhost/api/auth/signup-email", "POST", { ...minimal, intent: "admin", next: "https://evil.example" }, false));
+    await POST(jsonReq("http://localhost/api/auth/signup-email", "POST", { ...complete, intent: "admin", next: "https://evil.example" }, false));
     const meta = createUser.mock.calls[0][0].user_metadata as Record<string, unknown>;
     expect(meta.signup_intent).toBeUndefined();
     expect(meta.signup_next).toBeUndefined();
@@ -173,7 +181,7 @@ describe("POST /api/auth/signup-email (Sprint 2 simplified signup)", () => {
     const { supabaseAdmin } = await import("@/lib/supabaseAdmin");
     vi.mocked(supabaseAdmin.auth.admin.createUser).mockResolvedValueOnce({ data: { user: null }, error: { message: "A user with this email address has already been registered" } } as never);
     const { POST } = await import("./signup-email/route");
-    const res = await POST(jsonReq("http://localhost/api/auth/signup-email", "POST", minimal, false));
+    const res = await POST(jsonReq("http://localhost/api/auth/signup-email", "POST", complete, false));
     expect(res.status).toBe(409);
     expect((await res.json()).code).toBe("ACCOUNT_EXISTS");
   });

@@ -2,7 +2,7 @@ import { test, expect, signIn, tokenFor, email, id, mockState, outbox, MOCK, typ
 import type { APIRequestContext, Page } from "@playwright/test";
 import { PASSWORD } from "../fixtures/personas.mjs";
 
-// Sprint 2: homepage, service journeys, four-field signup, intent kept
+// Sprint 2: homepage, service journeys, contact capture, intent kept
 // through verification, interest onboarding, capability-based navigation
 // and personalized homes. Synthetic data only.
 
@@ -111,17 +111,22 @@ test.describe("guest", () => {
 test.describe("registration and onboarding", () => {
   test.use({ viewport: DESKTOP });
 
-  test("signing up from the coffee page takes four fields and keeps the intent through verification", async ({ page, request, blockedRequests: _blocked }) => {
+  test("signing up from the coffee page collects contact details and keeps the intent through verification", async ({ page, request, blockedRequests: _blocked }) => {
     await page.goto("/services/coffee");
     await page.getByTestId("service-signup").click();
     await expect(page).toHaveURL(/\/signup\?intent=coffee/);
     const form = page.locator("form");
-    await expect(form.locator("input:not([type=hidden])")).toHaveCount(4);
+    await expect(form.locator("input:not([type=hidden])")).toHaveCount(9);
     await expect(page.getByRole("button", { name: /Google/ })).toBeVisible();
 
     await page.getByLabel("First name").fill(NEWCOMER.first);
     await page.getByLabel("Last name").fill(NEWCOMER.last);
     await page.getByLabel("Email").fill(NEWCOMER.email);
+    await page.getByLabel("Phone number").fill("512-555-0123");
+    await page.getByLabel("Street address").fill("4 Test Way");
+    await page.getByLabel("City").fill("Austin");
+    await page.getByLabel("State").fill("TX");
+    await page.getByLabel("ZIP code").fill("78701");
     await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
     await page.getByRole("button", { name: "Create Your Free Account" }).click();
     await expect(page).toHaveURL(/\/check-email/);
@@ -130,6 +135,7 @@ test.describe("registration and onboarding", () => {
     expect(user?.user_metadata).toMatchObject({ signup_intent: "coffee" });
     const leads = (await mockState<Lead>(request, "sales_leads")).filter((l) => l.email?.toLowerCase() === NEWCOMER.email);
     expect(leads).toHaveLength(1);
+    expect(leads[0]).toMatchObject({ phone: "512-555-0123", address: "4 Test Way", city: "Austin", state: "TX", zip_code: "78701" });
 
     const verifyMail = (await outbox(request)).find((m) => m.to === NEWCOMER.email);
     const token = /verify-email\?token=([a-f0-9]+)/.exec(verifyMail?.html ?? "")?.[1];
@@ -159,7 +165,7 @@ test.describe("registration and onboarding", () => {
   });
 
   test("a second registration with the same email creates no second account or lead", async ({ request, blockedRequests: _blocked }) => {
-    const body = { first_name: NEWCOMER.first, last_name: NEWCOMER.last, email: NEWCOMER.email, password: PASSWORD, intent: "equipment" };
+    const body = { first_name: NEWCOMER.first, last_name: NEWCOMER.last, email: NEWCOMER.email, password: PASSWORD, phone: "512-555-0123", address: "4 Test Way", city: "Austin", state: "TX", zip: "78701", intent: "equipment" };
     expect((await request.post("/api/auth/signup-email", { data: body })).status()).toBe(200);
     expect((await request.post("/api/auth/signup-email", { data: body })).status()).toBe(409);
     expect((await mockState<AuthUser>(request, "auth_users")).filter((u) => u.email === NEWCOMER.email)).toHaveLength(1);
