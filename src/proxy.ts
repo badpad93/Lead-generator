@@ -12,6 +12,7 @@ import {
 import { canonicalRedirectTarget } from "@/lib/canonicalHost";
 import { isTokenPage, TOKEN_PAGE_PREFIXES, TOKEN_PAGE_ROBOTS } from "@/lib/tokenPages";
 import { EXPERIENCE_V2 } from "@/lib/experience/flag";
+import { joinNext, usesJoinPage } from "@/lib/experience/joinContexts";
 
 /**
  * Auth model: allowlist-based.
@@ -24,13 +25,15 @@ import { EXPERIENCE_V2 } from "@/lib/experience/flag";
  * funnel depends on.
  *
  * Anything not on either list is treated as "protected" and unauth
- * visitors are bounced to /login?redirect=<original>; signed-in ones
+ * visitors are bounced to /login?redirect=<original> (marketplace pages to
+ * the contextual /join?next=<original> instead); signed-in ones
  * continue through the isolation / contact / verification gates below.
  */
 const PUBLIC_EXACT = new Set<string>([
   "/",
   "/login",
   "/signup",
+  "/join",                   // contextual registration for gated marketplace pages (signed-in → next)
   "/forgot-password",
   "/reset-password",
   "/check-email",
@@ -195,6 +198,45 @@ async function resolveCustomerLockSlug(
   return (tenant?.slug as string | undefined) || null;
 }
 
+/**
+ * Where a signed-out visit to a protected page goes. The original path and
+ * query (filters, selected listing) become the destination, and the query
+ * also stays on the bounce URL so campaign tags and ?rep= links are seen
+ * there. Marketplace pages get the contextual /join page; storefront
+ * visitors and everything else get the (branded) login.
+ */
+function signedOutBounce(req: NextRequest, brandSlug: string | null): URL {
+  const url = req.nextUrl.clone();
+  const destination = req.nextUrl.pathname + req.nextUrl.search;
+  if (!brandSlug && usesJoinPage(req.nextUrl.pathname)) {
+    url.pathname = "/join";
+    url.searchParams.set("next", destination);
+    return url;
+  }
+  url.pathname = "/login";
+  url.searchParams.set("redirect", destination);
+  if (brandSlug) url.searchParams.set("storefront", brandSlug);
+  return url;
+}
+
+/**
+ * Where a signed-in visitor to "/", /login, /signup or /join goes: their
+ * storefront when locked to one, else the destination the page was asked to
+ * return to (same-origin only), else the dashboard.
+ */
+function signedInLanding(req: NextRequest, customerLockSlug: string | null): URL {
+  const url = req.nextUrl.clone();
+  url.search = "";
+  if (customerLockSlug) {
+    url.pathname = `/coffee/o/${customerLockSlug}`;
+    return url;
+  }
+  const params = req.nextUrl.searchParams;
+  const requested = { "/join": params.get("next"), "/login": params.get("redirect"), "/signup": params.get("next") }[req.nextUrl.pathname];
+  const next = joinNext(requested);
+  return new URL(next ?? "/dashboard", req.url);
+}
+
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
@@ -226,7 +268,7 @@ export async function proxy(req: NextRequest) {
   if (canonicalTarget) return NextResponse.redirect(canonicalTarget, 301);
 
   // Redirect authenticated users away from auth pages
-  const isAuthPage = pathname === "/login" || pathname === "/signup";
+  const isAuthPage = pathname === "/login" || pathname === "/signup" || pathname === "/join";
 
   // Allowlist-based auth gate. Anything NOT on the public list is
   // protected. Auth pages also flow through so we can bounce
@@ -300,13 +342,9 @@ export async function proxy(req: NextRequest) {
   } = await supabase.auth.getUser();
 
   if (!user && isProtected) {
-    const loginUrl = req.nextUrl.clone();
-    loginUrl.pathname = "/login";
-    loginUrl.searchParams.set("redirect", pathname);
     // Keep the operator's brand on the login screen after a bounce.
     const brandSlug = ctxSlug || storedCtxSlug(req);
-    if (brandSlug) loginUrl.searchParams.set("storefront", brandSlug);
-    const res = NextResponse.redirect(loginUrl);
+    const res = NextResponse.redirect(signedOutBounce(req, brandSlug));
     // Signed out — drop any stale lock cookie so it can't 403 the next
     // account's API calls (the API leg can't verify which user it was
     // stamped for). vc_sf_ctx is intentionally KEPT (branding, not auth).
@@ -362,14 +400,7 @@ export async function proxy(req: NextRequest) {
   };
 
   if ((isAuthPage || pathname === "/") && user) {
-    const dashboardUrl = req.nextUrl.clone();
-    // Locked customers land on their storefront, never the platform
-    // dashboard.
-    dashboardUrl.pathname = customerLockSlug
-      ? `/coffee/o/${customerLockSlug}`
-      : "/dashboard";
-    dashboardUrl.search = "";
-    return stampLock(NextResponse.redirect(dashboardUrl));
+    return stampLock(NextResponse.redirect(signedInLanding(req, customerLockSlug)));
   }
 
   // Signed-out root: Sprint 2 serves the platform homepage at "/"; with the
