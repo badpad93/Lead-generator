@@ -7,6 +7,9 @@ import { PASSWORD } from "../fixtures/personas.mjs";
 const LOCATOR = { first: "Synthetic", last: "Scout", email: "e2e+scout@example.test" };
 type Profile = { email: string; role: string; locator_status?: string | null };
 
+const PRIMARY = { browse: "Browse the marketplace", leads: "See open requests", assistance: "Request assistance", locator: "Hire a locator" } as const;
+const PREVIEW = "Preview location opportunities";
+
 test("the three journeys are public and reachable from the homepage and navigation", async ({ page, blockedRequests: _blocked }) => {
   await page.goto("/");
   await expect(page.getByTestId("home-hub-operators")).toHaveAttribute("href", "/get-locations");
@@ -23,7 +26,8 @@ test("the three journeys are public and reachable from the homepage and navigati
 
 test("operator location journey: four existing ways in, each to its own page", async ({ page, blockedRequests: _blocked }) => {
   await page.goto("/get-locations");
-  const href = (id: string) => page.getByTestId(`journey-option-${id}`).getByRole("link");
+  const href = (id: keyof typeof PRIMARY) => page.getByTestId(`journey-option-${id}`).getByRole("link", { name: PRIMARY[id], exact: true });
+  const preview = page.getByRole("link", { name: PREVIEW, exact: true });
   await expect(href("browse")).toHaveAttribute("href", "/marketplace");
   await expect(href("leads")).toHaveAttribute("href", "/browse-requests");
   await expect(href("assistance")).toHaveAttribute("href", "/request-location");
@@ -40,8 +44,48 @@ test("operator location journey: four existing ways in, each to its own page", a
   await signIn(page, "operator");
   await page.goto("/get-locations");
   await expect(page.getByTestId("journey-signup"), "no signup prompt once signed in").toHaveCount(0);
+  await expect(preview, "no guest preview once signed in").toHaveCount(0);
   await href("leads").click();
   await expect(page).toHaveURL(/\/browse-requests$/);
+});
+
+test("guest preview of location opportunities is secondary and needs no sign-in", async ({ page, blockedRequests: _blocked }) => {
+  for (const path of ["/get-vending", "/become-a-locator"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByRole("link", { name: PREVIEW, exact: true })).toHaveCount(0);
+  }
+
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto("/get-locations");
+  const card = page.getByTestId("journey-option-leads");
+  const primary = card.getByRole("link", { name: PRIMARY.leads, exact: true });
+  const preview = card.getByRole("link", { name: PREVIEW, exact: true });
+  await expect(page.getByRole("link", { name: PREVIEW, exact: true })).toHaveCount(1);
+  await expect(preview).toHaveAttribute("href", "/explore#locations");
+
+  // Both links fit a narrow screen, the preview below the primary CTA.
+  const cardBox = (await card.boundingBox())!;
+  const primaryBox = (await primary.boundingBox())!;
+  const previewBox = (await preview.boundingBox())!;
+  expect(previewBox.y).toBeGreaterThanOrEqual(primaryBox.y + primaryBox.height);
+  for (const box of [primaryBox, previewBox]) {
+    expect(box.x).toBeGreaterThanOrEqual(cardBox.x);
+    expect(box.x + box.width).toBeLessThanOrEqual(cardBox.x + cardBox.width);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+
+  // Next in keyboard order after the primary CTA, with a visible focus outline.
+  await primary.focus();
+  await page.keyboard.press("Tab");
+  await expect(preview).toBeFocused();
+  await expect(preview).toHaveCSS("outline-style", "solid");
+  await expect(preview).toHaveCSS("outline-width", "2px");
+
+  await preview.click();
+  await expect(page).toHaveURL(/\/explore#locations$/);
+  await expect(page.locator("#locations")).toBeVisible();
+  await expect(page.locator("#locations")).toBeInViewport();
 });
 
 test("business vending journey reaches the existing request form", async ({ page, blockedRequests: _blocked }) => {

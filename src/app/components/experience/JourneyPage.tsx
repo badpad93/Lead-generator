@@ -50,6 +50,20 @@ function OptionCard({ o, slug }: { o: JourneyOption; slug: JourneySlug }) {
           {o.cta.label}
           <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </TrackedLink>
+        {o.guestPreview && (
+          <GuestOnly>
+            <p className="mt-3">
+              <TrackedLink
+                href={o.guestPreview.href}
+                event="journey_option_click"
+                eventProps={{ journey: slug, option: `${o.id}_preview` }}
+                className="rounded-sm text-sm font-medium text-green-dark underline underline-offset-4 hover:text-navy focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-dark"
+              >
+                {o.guestPreview.label}
+              </TrackedLink>
+            </p>
+          </GuestOnly>
+        )}
       </div>
     </li>
   );
