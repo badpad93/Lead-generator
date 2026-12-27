@@ -58,6 +58,31 @@ test("a gated location page explains what an account unlocks", async ({ page, bl
   await expect(page, "member areas keep the plain login").toHaveURL(/\/login\?redirect=%2Fdashboard/);
 });
 
+const CATEGORY_PAGES: Array<{ path: string; context: string; headline: string; intent: string | null }> = [
+  { path: "/browse-requests?state=FL", context: "locations", headline: "Find Your Next Vending Location", intent: "location-marketplace" },
+  { path: "/machines-for-sale?type=combo", context: "equipment", headline: "Explore Equipment for Your Business", intent: "equipment" },
+  { path: "/routes-for-sale", context: "routes", headline: "Find an Established Vending Route", intent: null },
+  { path: "/browse-operators", context: "operators", headline: "Find a Vending Operator Near You", intent: "business-vending" },
+  { path: "/post-request", context: "business", headline: "Get Vending at Your Location", intent: "business-vending" },
+  { path: "/coffee/apply", context: "coffee", headline: "Add Commercial Coffee to Your Business", intent: "coffee" },
+  { path: "/placement", context: "locator", headline: "Earn by Finding Vending Locations", intent: "locators" },
+];
+
+test("every marketplace category asks in its own words and signs up toward the page that was asked for", async ({ page, blockedRequests: _blocked }) => {
+  for (const c of CATEGORY_PAGES) {
+    await page.goto(c.path);
+    const panel = page.getByTestId("join-panel");
+    await expect(panel, c.path).toHaveAttribute("data-context", c.context);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(c.headline);
+    const href = new URL((await page.getByTestId("join-signup").getAttribute("href")) ?? "", "http://x");
+    expect(href.pathname).toBe("/signup");
+    expect(href.searchParams.get("next"), c.path).toBe(c.path);
+    expect(href.searchParams.get("intent"), c.path).toBe(c.intent);
+    const signin = new URL((await page.getByTestId("join-signin").getAttribute("href")) ?? "", "http://x");
+    expect(signin.searchParams.get("redirect"), c.path).toBe(c.path);
+  }
+});
+
 test("registering from a gated page returns to it with filters, intent, attribution and rep credit", async ({ page, request, blockedRequests: _blocked }) => {
   await page.goto("/browse-requests?state=TX&utm_source=newsletter&rep=Jane%20Rep");
   await expect(page).toHaveURL(/\/join\?/);
