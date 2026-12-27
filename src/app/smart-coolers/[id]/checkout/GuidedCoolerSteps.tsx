@@ -91,11 +91,12 @@ export function Review({ step, order, products, onEdit }: {
   );
 }
 
-/** Back and Continue. Neither is a submit button, so they can never send the order. */
-export function StepNav({ step, order, onGo, onProblem }: {
-  step: WizardStep | null; order: WizardOrder; onGo: (s: WizardStep) => void; onProblem: (message: string) => void;
+/** Back and Continue never send the order. They lock while it is pending and go away once it is placed. */
+export function StepNav({ step, status, order, onGo, onProblem }: {
+  step: WizardStep | null; status: "idle" | "sending" | "done"; order: WizardOrder; onGo: (s: WizardStep) => void; onProblem: (message: string) => void;
 }) {
   if (!step) return null;
+  if (status === "done") return <p role="status" className={card}>Order placed. This checkout is complete.</p>;
   const at = WIZARD_STEPS.indexOf(step);
   function next(current: WizardStep) {
     const problem = stepProblem(current, order);
@@ -104,7 +105,7 @@ export function StepNav({ step, order, onGo, onProblem }: {
   }
   return (
     <div className="flex justify-between gap-3">
-      {at > 0 ? <button key="back" type="button" className={secondary} onClick={() => onGo(WIZARD_STEPS[at - 1])}>Back</button> : <span />}
+      {at > 0 ? <button key="back" type="button" disabled={status === "sending"} className={`${secondary} disabled:opacity-50`} onClick={() => onGo(WIZARD_STEPS[at - 1])}>Back</button> : <span />}
       {step !== "confirm" && <button key={step} type="button" className={secondary} onClick={() => next(step)}>Continue</button>}
     </div>
   );

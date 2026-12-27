@@ -16,13 +16,14 @@ const ACKS = [
 ];
 const CONTACT = { full_name: "Test Buyer", email: "buyer@example.test", phone: "" };
 const DELIVERY = { delivery_address: "1 Synthetic Way", delivery_city: "Austin", delivery_state: "TX", delivery_zip: "78701" };
+const COFFEE_ADDRESS = { delivery_address: "2 Sample Road", delivery_city: "Dallas", delivery_state: "TX", delivery_zip: "75201" };
 const MACHINE_ONLY = { ...CONTACT, ...DELIVERY, white_glove: true, haul_away: true, coffee_requested: false };
 const WITH_COFFEE = {
   ...MACHINE_ONLY, coffee_requested: true,
   coffee: {
     business_name: "", num_locations: "", estimated_volume: "", notes: "",
     contact_name: CONTACT.full_name, email: CONTACT.email, phone: "",
-    ...DELIVERY, items: [{ product_id: "synthetic-beans", quantity: 1 }], fol_signature: "Synthetic Signer",
+    ...COFFEE_ADDRESS, items: [{ product_id: "synthetic-beans", quantity: 1 }], fol_signature: "Synthetic Signer",
     acks: { coffee_ack_exclusive_supply: true, coffee_ack_minimum_purchase: true, coffee_ack_shipping_service_return: true },
     fol_template_version: 7,
   },
@@ -31,6 +32,7 @@ const WITH_COFFEE = {
 let server: ChildProcess;
 let posts: unknown[];
 let templateUp: boolean;
+let failNext: boolean;
 let release: () => void;
 
 test.beforeAll(async () => {
@@ -46,6 +48,7 @@ test.afterAll(() => { server.kill(); });
 test.beforeEach(async ({ page, request, blockedRequests: _ }) => {
   posts = [];
   templateUp = true;
+  failNext = false;
   const pending = new Promise<void>((resolve) => { release = resolve; });
   await request.post(`${MOCK}/rest/v1/smart_cooler_machines`, {
     data: { id: MACHINE, name: "Synthetic Cooler", price_cents: 400000, active: true },
@@ -58,6 +61,10 @@ test.beforeEach(async ({ page, request, blockedRequests: _ }) => {
   });
   await page.route("**/api/smart-coolers/machines/*/checkout", async (route) => {
     posts.push(route.request().postDataJSON());
+    if (failNext) {
+      failNext = false;
+      return route.fulfill({ status: 500, json: { error: "Synthetic failure" } });
+    }
     await pending;
     await route.fulfill({ json: { invoiceSent: true, invoiceId: "synthetic" } });
   });
@@ -82,18 +89,36 @@ async function fillDelivery(page: Page) {
   await page.getByLabel(/Haul away/).check();
 }
 async function fillCoffee(page: Page) {
+  await page.getByLabel("Coffee ships to the same delivery address").uncheck();
+  // Direct checkout also shows the machine's City, State, and ZIP; the coffee fields come last.
+  await field(page, "Coffee street address").fill(COFFEE_ADDRESS.delivery_address);
+  await field(page, "City").last().fill(COFFEE_ADDRESS.delivery_city);
+  await field(page, "State").last().fill(COFFEE_ADDRESS.delivery_state);
+  await field(page, "ZIP").last().fill(COFFEE_ADDRESS.delivery_zip);
   await page.getByRole("button", { name: "+", exact: true }).click();
   for (const ack of ACKS) await page.getByLabel(ack).check();
   await page.getByPlaceholder("Your full name").fill("Synthetic Signer");
 }
 /** Activates the final control repeatedly while the response is held, then checks one request went out. */
 async function placeOnce(page: Page, body: object) {
+  const guided = page.url().startsWith(ENABLED);
+  const back = page.getByRole("button", { name: "Back", exact: true });
   await submitButton(page).dblclick();
   await expect(submitButton(page)).toBeDisabled();
   await forceSubmit(page);
+  if (guided) {
+    await expect(back).toBeDisabled();
+    await back.click({ force: true });
+    await heading(page, 6);
+  }
   release();
   await expect(page.getByText("Invoice sent")).toBeVisible();
   await expect(submitButton(page)).toBeDisabled();
+  if (guided) {
+    await expect(page.getByText("Order placed. This checkout is complete.")).toBeVisible();
+    await expect(back).toHaveCount(0);
+    await heading(page, 6);
+  }
   expect(posts).toStrictEqual([body]);
 }
 async function startGuided(page: Page) {
@@ -162,10 +187,23 @@ test("guided machine-only order: validation, financing, review edits, one reques
   await field(page, "Full name").fill("Edited Buyer");
   for (let step = 1; step < 5; step++) await next(page);
   await expect(review).toContainText("Edited Buyer");
+  await page.getByRole("button", { name: "Edit Contact" }).click();
+  await field(page, "Full name").fill(CONTACT.full_name);
+  for (let step = 1; step < 5; step++) await next(page);
+  await expect(review).toContainText(CONTACT.full_name);
   await next(page);
   await heading(page, 6);
   expect(posts).toHaveLength(0);
-  await placeOnce(page, { ...MACHINE_ONLY, full_name: "Edited Buyer" });
+  // A failed request unlocks navigation and leaves retrying to the customer.
+  failNext = true;
+  await submitButton(page).click();
+  await expect(page.getByText("Synthetic failure")).toBeVisible();
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await heading(page, 5);
+  await next(page);
+  expect(posts).toStrictEqual([MACHINE_ONLY]);
+  posts = [];
+  await placeOnce(page, MACHINE_ONLY);
 });
 
 test("guided coffee needs the agreement and consent, and skipping discards both", async ({ page }) => {
@@ -203,6 +241,7 @@ test("guided coffee needs the agreement and consent, and skipping discards both"
   await fillCoffee(page);
   await next(page);
   await expect(page.getByTestId("order-review")).toContainText("Synthetic Beans × 1: $20");
+  await expect(page.getByTestId("order-review")).toContainText("Ships to 2 Sample Road");
   await next(page);
   expect(posts).toHaveLength(0);
   await placeOnce(page, WITH_COFFEE);

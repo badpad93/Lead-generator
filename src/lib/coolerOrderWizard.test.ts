@@ -38,6 +38,15 @@ describe("progression", () => {
     }
   });
 
+  it("rejects an overlong domain label on Continue and at the final guard", () => {
+    const order = (domain: string) => ({ ...machineOnly, contact: { ...contact, email: `buyer@${domain}.test` } });
+    for (const ok of ["a".repeat(63), "bücher"]) expect(stepProblem("contact", order(ok))).toBeNull();
+    for (const bad of ["a".repeat(64), "ü".repeat(64)]) {
+      expect(stepProblem("contact", order(bad))).not.toBeNull();
+      expect(submitGate("confirm", order(bad))?.step).toBe("contact");
+    }
+  });
+
   it("requires an explicit pay-in-full choice", () => {
     expect(stepProblem("payment", { ...machineOnly, payment: null })).not.toBeNull();
     expect(stepProblem("payment", { ...machineOnly, payment: "financing" })).not.toBeNull();

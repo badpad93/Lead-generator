@@ -25,8 +25,18 @@ export interface WizardOrder {
 /** Null means direct checkout. */
 export const firstStep = (guided: boolean): WizardStep | null => (guided ? "contact" : null);
 
-// The browser's type=email rule, also accepting non-ASCII domain names.
-const EMAIL = /^[\w.!#$%&'*+/=?^`{|}~-]+@[\p{L}\p{N}]([\p{L}\p{M}\p{N}-]*[\p{L}\p{M}\p{N}])?(\.[\p{L}\p{N}]([\p{L}\p{M}\p{N}-]*[\p{L}\p{M}\p{N}])?)*$/u;
+// The browser's type=email rule; non-ASCII domains are checked in their punycode form.
+const LABEL = "[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?";
+const EMAIL = new RegExp(`^[\\w.!#$%&'*+/=?^\`{|}~-]+@${LABEL}(\\.${LABEL})*$`);
+
+function validEmail(value: string) {
+  const at = value.lastIndexOf("@") + 1;
+  let domain = value.slice(at);
+  if (/^[\p{L}\p{M}\p{N}.-]+$/u.test(domain) && /[^a-zA-Z0-9.-]/.test(domain)) {
+    try { domain = new URL(`http://${domain}`).hostname; } catch { return false; }
+  }
+  return EMAIL.test(value.slice(0, at) + domain);
+}
 
 const filled = (values: string[]) => values.every((v) => v.trim().length > 0);
 
@@ -39,7 +49,7 @@ function coffeeProblem(o: WizardOrder): string | null {
 
 const CHECKS: Partial<Record<WizardStep, (o: WizardOrder) => string | null>> = {
   contact: ({ contact }) =>
-    filled([contact.full_name]) && EMAIL.test(contact.email.trim()) ? null : "Enter your full name and a valid email.",
+    filled([contact.full_name]) && validEmail(contact.email.trim()) ? null : "Enter your full name and a valid email.",
   delivery: ({ delivery }) => (filled(Object.values(delivery)) ? null : "Enter the street address, city, state, and ZIP."),
   payment: ({ payment }) => {
     if (payment === "full") return null;

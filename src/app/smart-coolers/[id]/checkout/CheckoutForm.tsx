@@ -222,7 +222,7 @@ export default function CheckoutForm({ machineId, machineName, priceCents, guide
       <Stage on="confirm" step={step}>
         <SubmitBar canSubmit={canSubmit} submitting={status === "sending"} total={total} showFolWarning={wantsCoffee && !folSigned} />
       </Stage>
-      <StepNav step={step} order={order} onGo={go} onProblem={setError} />
+      <StepNav step={step} status={status} order={order} onGo={go} onProblem={setError} />
     </form>
   );
 }
