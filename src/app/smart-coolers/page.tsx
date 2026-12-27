@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
+import HeroVideo from "@/app/components/experience/HeroVideo";
+import { HERO_POSTER } from "@/lib/media/heroVideo";
 import Reveal from "@/app/components/Reveal";
 import MachinePurchaseBanner from "@/app/components/MachinePurchaseBanner";
 import { getSmartCoolerMachines, type SmartCoolerMachine } from "@/lib/smartCoolerMachines";
@@ -255,17 +257,8 @@ export default async function SmartCoolersPage() {
             the video loads or if it can't play. */}
         <div className="absolute inset-0">
           <div className="absolute inset-0 bg-gradient-to-br from-gray-900 via-black-primary to-gray-950" />
-          <video
-            className="h-full w-full object-cover opacity-70"
-            autoPlay
-            muted
-            loop
-            playsInline
-            poster="/videos/smart-coolers-hero-poster.jpg"
-          >
-            <source src="/videos/smart-coolers-hero.webm" type="video/webm" />
-            <source src="/videos/smart-coolers-hero.mp4" type="video/mp4" />
-          </video>
+          <Image src={HERO_POSTER} alt="" fill priority sizes="100vw" className="object-cover opacity-70" />
+          <HeroVideo className="h-full w-full object-cover opacity-70" />
           {/* Legibility overlay */}
           <div className="absolute inset-0 bg-gradient-to-r from-black-primary/90 via-black-primary/60 to-black-primary/30" />
         </div>

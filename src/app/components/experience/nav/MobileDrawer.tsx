@@ -51,7 +51,7 @@ export default function MobileDrawer({ open, onClose, groups, secondary, signedI
       <nav className="absolute right-0 top-0 flex h-full w-[86vw] max-w-sm flex-col bg-white shadow-2xl" data-testid="mobile-nav">
         <div className="flex items-center justify-between border-b border-gray-100 px-4 py-3">
           <span className="text-base font-bold text-navy">{signedIn && name ? name : "Vending Connector"}</span>
-          <button type="button" onClick={onClose} className="rounded-lg p-2 text-gray-600 hover:bg-gray-100" aria-label="Close menu">
+          <button type="button" onClick={onClose} className="-mr-2 inline-flex h-11 w-11 items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100" aria-label="Close menu">
             <X className="h-5 w-5" />
           </button>
         </div>

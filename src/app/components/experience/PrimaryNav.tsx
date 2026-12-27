@@ -21,11 +21,13 @@ import { useNavState, type NavState } from "./nav/useNavState";
  * seven), with settings and support in the account menu.
  */
 
+/** The full wordmark at every width (the bare VC mark on phones didn't say
+ * whose site this is), a size smaller on phones so it fits beside the mode
+ * switch and the menu button on a 320px screen. */
 function Brand({ home }: { home: string }) {
   return (
-    <Link href={home} className="flex shrink-0 items-center" aria-label="Vending Connector home">
-      <Image src="/logo-vc.png" alt="Vending Connector" width={653} height={1029} priority className="h-8 w-auto min-[520px]:hidden" />
-      <Image src="/logo-vc-wordmark.png" alt="Vending Connector" width={1055} height={466} priority className="hidden h-10 w-auto min-[520px]:block" />
+    <Link href={home} className="flex shrink-0 items-center" aria-label="Vending Connector home" data-testid="navbar-logo">
+      <Image src="/logo-vc-wordmark.png" alt="Vending Connector" width={1055} height={466} priority className="h-8 w-auto min-[520px]:h-10" />
     </Link>
   );
 }
@@ -78,7 +80,7 @@ export default function PrimaryNav() {
     <>
       <header className="sticky top-0 z-50 border-b border-gray-100 bg-white/95 backdrop-blur">
         <nav className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8" aria-label="Main">
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-2 min-[520px]:gap-3">
             <Brand home={v.home} />
             {v.signedIn && <ModeSwitch authenticated vinnieEnabled={vinnieEnabled} />}
           </div>
@@ -86,7 +88,7 @@ export default function PrimaryNav() {
           <div className="flex items-center gap-2">
             {state.status === "guest" && <GuestActions pathname={pathname} />}
             {v.signedIn && <div className="hidden xl:block"><AccountMenu name={v.name || "Account"} email={v.email} items={v.secondary} /></div>}
-            <button type="button" onClick={() => setDrawerPath(pathname)} className="rounded-lg p-2 text-navy hover:bg-gray-100 xl:hidden" aria-label="Open menu">
+            <button type="button" onClick={() => setDrawerPath(pathname)} className="-mr-1.5 inline-flex h-11 w-11 items-center justify-center rounded-lg text-navy hover:bg-gray-100 xl:hidden" aria-label="Open menu">
               <Menu className="h-6 w-6" />
             </button>
           </div>

@@ -31,8 +31,10 @@ describe("Navbar mode switch", () => {
     expect(html).not.toMatch(/<a [^>]*>AI Mode<\/a>/);
   });
 
-  it("lets only the wordmark yield on very narrow screens so mark, switch, and menu button always fit", () => {
-    expect(html).toMatch(/<span class="hidden whitespace-nowrap text-lg font-bold text-gray-900 min-\[520px\]:inline">Vending Connector<\/span>/);
+  it("swaps the wordmark for the compact mark below 520px so mark, switch, and menu button always fit", () => {
+    // Legacy header (NEXT_PUBLIC_EXPERIENCE_V2=off); the live header is PrimaryNav.
+    expect(html).toMatch(/src="[^"]*logo-vc\.png[^"]*"[^>]*class="h-8 w-auto min-\[520px\]:hidden"|class="h-8 w-auto min-\[520px\]:hidden"[^>]*src="[^"]*logo-vc\.png/);
+    expect(html).toMatch(/logo-vc-wordmark\.png[^>]*class="hidden h-10 w-auto min-\[520px\]:block"|class="hidden h-10 w-auto min-\[520px\]:block"[^>]*logo-vc-wordmark\.png/);
   });
 
   it("keeps every pre-existing top-level element", () => {
