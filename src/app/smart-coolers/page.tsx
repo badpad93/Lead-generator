@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
-import { PUBLIC_PAGE_METADATA } from "@/lib/seo/pageMetadata";
 import Reveal from "@/app/components/Reveal";
 import MachinePurchaseBanner from "@/app/components/MachinePurchaseBanner";
+import { PUBLIC_PAGE_METADATA } from "@/lib/seo/pageMetadata";
 import { getSmartCoolerMachines, type SmartCoolerMachine } from "@/lib/smartCoolerMachines";
 import { getPublicBrands, getBrandShowcase, type VendingBrand, type BrandShowcaseItem } from "@/lib/vendingBrands";
 import {
