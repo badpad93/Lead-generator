@@ -59,7 +59,7 @@ function EstablishedOperator({ op }: { op: Op }) {
     <div className="space-y-4" data-testid="home-established-operator">
       <Stats
         stats={[
-          { label: "Equipment purchased", value: op.equipmentPurchases, href: "/your-leads" },
+          { label: "Equipment purchased", value: op.equipmentPurchases, href: "/smart-coolers", action: "Browse equipment" },
           { label: "Placement contracts", value: op.placementContracts, href: "/operator/contracts" },
           { label: "Active listings", value: op.listings, href: "/my-listings" },
           { label: "Saved locations", value: op.savedLocations, href: "/saved-requests" },
@@ -68,7 +68,7 @@ function EstablishedOperator({ op }: { op: Op }) {
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="lg:col-span-2">
           <Section title="Orders in progress" action={{ label: "Order status", href: "/account/workflows" }}>
-            <Items items={op.activeOrders} empty={<Empty text="Nothing in progress right now." cta={{ label: "Browse equipment", href: "/smart-coolers" }} />} />
+            <Items items={op.activeOrders} empty={<Empty text="Nothing in progress right now." />} />
           </Section>
         </div>
         <div className="space-y-4">

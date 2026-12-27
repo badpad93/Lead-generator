@@ -2,9 +2,8 @@ import { test, expect, signIn, tokenFor, email, id, mockState, outbox, MOCK, typ
 import type { APIRequestContext, Locator, Page } from "@playwright/test";
 import { PASSWORD } from "../fixtures/personas.mjs";
 
-// Sprint 2: homepage, service journeys, contact capture, intent kept
-// through verification, interest onboarding, capability-based navigation
-// and personalized homes. Synthetic data only.
+// Sprint 2: homepage, service journeys, contact capture, intent kept through verification,
+// interest onboarding, capability-based navigation and personalized homes. Synthetic data only.
 
 const SERVICE_SLUGS = [
   "ai-vending", "equipment", "financing", "location-services", "location-marketplace",
@@ -85,7 +84,6 @@ test.describe("guest", () => {
     await expect(video).toHaveAttribute("data-variant", "full");
     await expect(video.locator("source")).toHaveCount(2);
     expect(await video.evaluate((v: HTMLVideoElement) => v.muted && v.loop && v.autoplay)).toBe(true);
-
     await apply.click();
     await expect(page).toHaveURL(/\/financing$/);
     await expect(page.getByRole("heading", { name: "About you", exact: true })).toBeVisible();
@@ -94,9 +92,7 @@ test.describe("guest", () => {
 
   test("the SBA wizard validates, keeps answers through review and posts only on final submit", async ({ page, blockedRequests: _blocked }) => {
     const posts: Array<Record<string, unknown>> = [];
-    page.on("request", (r) => {
-      if (r.method() === "POST" && new URL(r.url()).pathname === "/api/financing") posts.push(r.postDataJSON());
-    });
+    page.on("request", (r) => void (r.method() === "POST" && new URL(r.url()).pathname === "/api/financing" && posts.push(r.postDataJSON())));
     await page.goto("/financing");
     const heading = (name: string) => page.getByRole("heading", { name, exact: true });
     const press = async (name: string) => {
@@ -149,7 +145,6 @@ test.describe("guest", () => {
     await expect(heading("Review and submit")).toBeFocused();
     await expect(profile).toContainText("$75,000");
     expect(posts).toHaveLength(0);
-
     await press("Submit Pre-Qualification Application");
     await expect(page.getByRole("heading", { name: "Application Submitted" })).toBeVisible();
     expect(posts).toEqual([{
@@ -179,7 +174,6 @@ test.describe("guest", () => {
     await page.getByPlaceholder("you@example.com").fill(email("operator"));
     await page.getByPlaceholder("Enter your password").fill(PASSWORD);
     await page.locator('button[type="submit"]').first().click();
-
     await expect(page).toHaveURL(`/financing?${query}&resume=1`);
     await expect(page.getByTestId("financing-restored")).toBeVisible();
     await expect(page.getByLabel("Date of Birth")).toHaveValue("");
@@ -282,13 +276,11 @@ test.describe("registration and onboarding", () => {
     await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
     await page.getByRole("button", { name: "Create Your Free Account" }).click();
     await expect(page).toHaveURL(/\/check-email/);
-
     const user = (await mockState<AuthUser>(request, "auth_users")).find((u) => u.email === NEWCOMER.email);
     expect(user?.user_metadata).toMatchObject({ signup_intent: "coffee" });
     const leads = (await mockState<Lead>(request, "sales_leads")).filter((l) => l.email?.toLowerCase() === NEWCOMER.email);
     expect(leads).toHaveLength(1);
     expect(leads[0]).toMatchObject({ phone: "512-555-0123", address: "4 Test Way", city: "Austin", state: "TX", zip_code: "78701" });
-
     const verifyMail = (await outbox(request)).find((m) => m.to === NEWCOMER.email);
     const token = /verify-email\?token=([a-f0-9]+)/.exec(verifyMail?.html ?? "")?.[1];
     expect(token, "verification link").toBeTruthy();
@@ -381,9 +373,9 @@ test.describe("navigation by capability", () => {
   });
 });
 
-const HOME_CASES: Array<{ key: PersonaKey; kind: string; testId: string }> = [
-  { key: "newOperator", kind: "operator", testId: "home-new-operator" },
-  { key: "operator", kind: "operator", testId: "home-established-operator" },
+const HOME_CASES: Array<{ key: PersonaKey; kind: string; testId: string; catalog?: RegExp }> = [
+  { key: "newOperator", kind: "operator", testId: "home-new-operator", catalog: /Choose your equipment/ },
+  { key: "operator", kind: "operator", testId: "home-established-operator", catalog: /Equipment purchased.*Browse equipment/ },
   { key: "coffeeOperator", kind: "operator", testId: "home-coffee" },
   { key: "approvedLocator", kind: "locator", testId: "home-locator" },
   { key: "coffeeCustomer", kind: "coffee_customer", testId: "home-coffee-customer" },
@@ -412,12 +404,19 @@ test.describe("personalized homes", () => {
       await expect(page.getByTestId("personal-home")).toHaveAttribute("data-kind", c.kind);
       await expect(page.getByTestId(c.testId)).toBeVisible();
       await expect(page.locator('a[aria-label="Get Financing"]')).toHaveCount(0);
+      if (!c.catalog) return;
+      const link = page.getByTestId(c.testId).getByRole("link", { name: c.catalog });
+      await expect(link).toHaveAttribute("href", "/smart-coolers");
+      await link.click();
+      await expect(page).toHaveURL(/\/smart-coolers$/);
     });
   }
 
   test("the established operator sees what needs attention from their own records", async ({ page, blockedRequests: _blocked }) => {
     await signIn(page, "operator");
     await expect(page.getByTestId("home-attention")).toContainText("Smart cooler installation");
+    await page.getByTestId("primary-nav").getByRole("button", { name: "Orders" }).click();
+    await expect(page.getByTestId("primary-nav").getByRole("link", { name: /^Purchases/ })).toHaveAttribute("href", "/your-leads");
   });
 
   test("a new operator's launch plan reflects real records only", async ({ page, blockedRequests: _blocked }) => {
