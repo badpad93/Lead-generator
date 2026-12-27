@@ -3,36 +3,47 @@ import Image from "next/image";
 import { Phone } from "lucide-react";
 import { TOOLTIP_COPY } from "@/lib/tooltipCopy";
 
+/**
+ * Footer links (Sprint 3): the public service and marketing pages, so
+ * every page links to them (search engines follow these), plus the
+ * marketplace, which asks signed-out visitors to create an account.
+ */
 const footerColumns = [
-  {
-    title: "Explore",
-    links: [
-      { label: "Locations for Sale", href: "/browse-requests" },
-      { label: "Browse Operators", href: "/browse-operators" },
-      { label: "How It Works", href: "/how-it-works" },
-    ],
-  },
   {
     title: "For Operators",
     links: [
-      { label: "Post Listing", href: "/listings/new" },
-      { label: "Dashboard", href: "/dashboard" },
+      { label: "Equipment Financing", href: "/financing" },
+      { label: "Smart Coolers", href: "/smart-coolers" },
+      { label: "Hire a Locator", href: "/locators" },
+      { label: "Location Assistance", href: "/request-location" },
+      { label: "Commercial Coffee", href: "/services/coffee" },
     ],
   },
   {
-    title: "For Locations",
+    title: "Marketplace",
     links: [
-      { label: "Post Request", href: "/post-request" },
-      { label: "Find Operators", href: "/browse-operators" },
+      { label: "Machines for Sale", href: "/machines-for-sale" },
+      { label: "Locations for Sale", href: "/browse-requests" },
+      { label: "Routes for Sale", href: "/routes-for-sale" },
+      { label: "Operator Directory", href: "/browse-operators" },
     ],
   },
   {
-    title: "Resources",
+    title: "For Businesses",
+    links: [
+      { label: "Vending for Your Location", href: "/services/business-vending" },
+      { label: "Workplace Coffee", href: "/services/workplace-coffee" },
+      { label: "Become a Locator", href: "/services/locators" },
+      { label: "Supplier Opportunities", href: "/services/suppliers" },
+    ],
+  },
+  {
+    title: "Company",
     links: [
       { label: "How It Works", href: "/how-it-works" },
       { label: "Careers", href: "/careers" },
-      { label: "Sign Up", href: "/signup" },
       { label: "Privacy Policy", href: "/privacy-policy" },
+      { label: "License Agreement", href: "/eula" },
     ],
   },
 ];

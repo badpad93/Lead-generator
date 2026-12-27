@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import WelcomeClient from "./WelcomeClient";
 
 export const metadata: Metadata = {
-  title: "Welcome | Vending Connector",
+  title: "Welcome",
   robots: { index: false, follow: false },
 };
 

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
+import { PUBLIC_PAGE_METADATA } from "@/lib/seo/pageMetadata";
 import Reveal from "@/app/components/Reveal";
 import MachinePurchaseBanner from "@/app/components/MachinePurchaseBanner";
 import { getSmartCoolerMachines, type SmartCoolerMachine } from "@/lib/smartCoolerMachines";
@@ -23,11 +24,7 @@ import {
 // show up immediately instead of being frozen into the build-time HTML.
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Smart Coolers & AI Vending Machines | Vending Connector",
-  description:
-    "AI-powered smart coolers and vending machines. Customers tap, grab, and go — autonomous retail that runs any space around the clock.",
-};
+export const metadata: Metadata = PUBLIC_PAGE_METADATA["/smart-coolers"];
 
 /* ------------------------------------------------------------------ *
  * PLACEHOLDER CONTENT — replace before launch.

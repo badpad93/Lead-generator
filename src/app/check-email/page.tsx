@@ -1,6 +1,9 @@
 import { cookies } from "next/headers";
 import { resolveAuthBrand } from "@/lib/storefrontAuthContext";
 import CheckEmailClient from "./CheckEmailClient";
+import { privatePageMetadata } from "@/lib/seo/pageMetadata";
+
+export const metadata = privatePageMetadata("Check Your Email");
 
 export default async function CheckEmailPage({
   searchParams,

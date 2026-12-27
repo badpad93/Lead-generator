@@ -1,6 +1,9 @@
 import { cookies } from "next/headers";
 import { resolveAuthBrand } from "@/lib/storefrontAuthContext";
 import ResendClient from "./ResendClient";
+import { privatePageMetadata } from "@/lib/seo/pageMetadata";
+
+export const metadata = privatePageMetadata("Resend Verification Email");
 
 export default async function ResendVerificationPage({
   searchParams,

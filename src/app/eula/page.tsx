@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
+import { PUBLIC_PAGE_METADATA } from "@/lib/seo/pageMetadata";
 
-export const metadata: Metadata = {
-  title: "End-User License Agreement",
-};
+export const metadata: Metadata = PUBLIC_PAGE_METADATA["/eula"];
 
 export default function EulaPage() {
   const lastUpdated = "June 12, 2026";

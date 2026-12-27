@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { privatePageMetadata } from "@/lib/seo/pageMetadata";
 import Link from "next/link";
 import Image from "next/image";
 import { notFound } from "next/navigation";
@@ -7,9 +8,7 @@ import { getSellableMachine } from "@/lib/smartCoolerMachines";
 import MachinePurchaseBanner from "@/app/components/MachinePurchaseBanner";
 import CheckoutForm from "./CheckoutForm";
 
-export const metadata: Metadata = {
-  title: "Checkout | Vending Connector",
-};
+export const metadata: Metadata = privatePageMetadata("Checkout");
 
 function formatPrice(cents: number): string {
   return `$${Math.round(cents / 100).toLocaleString()}`;
