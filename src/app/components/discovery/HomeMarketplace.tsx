@@ -22,7 +22,7 @@ function countText(id: CategoryId, n: number): string | null {
 
 function LocationRow({ p }: { p: LocationPreview }) {
   return (
-    <li>
+    <li className="min-w-0">
       <TrackedLink
         href={`/requests/${p.id}`}
         event={EVENT}
@@ -47,7 +47,7 @@ function LocationsFeature({ pv }: { pv: MarketplacePreviews["locations"] }) {
   const c = categoryById("locations");
   const n = countText("locations", pv.count);
   return (
-    <div className="flex flex-col rounded-3xl bg-navy p-6 text-white col-span-2 sm:p-8 lg:row-span-2" data-testid="home-marketplace-locations">
+    <div className="col-span-2 flex min-w-0 flex-col rounded-3xl bg-navy p-6 text-white sm:p-8 lg:row-span-2" data-testid="home-marketplace-locations">
       <div className="flex items-center gap-3">
         <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-green-primary/15 text-green-primary">
           <ServiceIcon slug={c.icon} className="h-5 w-5" />

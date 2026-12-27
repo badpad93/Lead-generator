@@ -69,3 +69,20 @@ test("signed-in operators go straight from a preview to the listing", async ({ p
   await page.getByTestId("preview-location").first().click();
   await expect(page).toHaveURL(/\/requests\/80000000-0000-4000-8000-00000000000\d$/);
 });
+
+test("marketplace previews fit small phones without sideways scrolling", async ({ page, blockedRequests: _blocked }) => {
+  const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/");
+    const rows = page.getByTestId("home-location-preview");
+    await expect(rows).toHaveCount(3);
+    for (const box of await Promise.all((await rows.all()).map((r) => r.boundingBox()))) {
+      expect((box?.x ?? 0) + (box?.width ?? 0), `location row fits at ${width}px`).toBeLessThanOrEqual(width);
+    }
+    expect(await overflow(), `/ at ${width}px`).toBeLessThanOrEqual(0);
+    await page.goto("/explore");
+    await expect(page.locator("main").first()).toBeVisible();
+    expect(await overflow(), `/explore at ${width}px`).toBeLessThanOrEqual(0);
+  }
+});
