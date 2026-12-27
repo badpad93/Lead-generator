@@ -2305,9 +2305,6 @@
     },
     "react-hooks/set-state-in-effect": {
       "count": 1
-    },
-    "react/no-unescaped-entities": {
-      "count": 1
     }
   },
   "src/app/coffee/storefront/invitations/page.tsx": {
@@ -2684,9 +2681,6 @@
       "count": 6
     },
     "react-hooks/set-state-in-effect": {
-      "count": 1
-    },
-    "react/no-unescaped-entities": {
       "count": 1
     }
   },

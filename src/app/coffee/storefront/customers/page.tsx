@@ -135,7 +135,7 @@ export default function CustomersPage() {
       <h1 className="text-2xl font-semibold mt-1">Customers</h1>
       <p className="text-sm text-gray-600 mt-1">
         Every account permanently enrolled with your storefront. To transfer a
-        customer to another tenant, contact Vending Connector — it's an
+        customer to another tenant, contact Vending Connector — it&apos;s an
         admin-only action.
       </p>
       {error ? <div className="mt-3 text-red-700 text-sm">{error}</div> : null}
