@@ -24,6 +24,8 @@ export interface Stat {
   label: string;
   value: string | number;
   href: string;
+  /** Visible call to action inside the card's link, naming where it goes. */
+  action?: string;
 }
 
 export function Stats({ stats }: { stats: Stat[] }) {
@@ -33,6 +35,11 @@ export function Stats({ stats }: { stats: Stat[] }) {
         <Link key={s.label} href={s.href} className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm transition-colors hover:border-navy-100">
           <p className="text-2xl font-bold text-navy">{s.value}</p>
           <p className="mt-1 text-sm text-gray-600">{s.label}</p>
+          {s.action && (
+            <span className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-green-dark">
+              {s.action} <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </span>
+          )}
         </Link>
       ))}
     </div>
