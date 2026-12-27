@@ -59,3 +59,14 @@ export async function outbox(request: APIRequestContext): Promise<Array<{ kind: 
   const res = await request.get(`${MOCK}/__mock/outbox`);
   return res.json();
 }
+
+/** Synthetic contact details for the signup form's required contact fields. */
+export const SIGNUP_CONTACT = { phone: "512-555-0142", address: "1 Synthetic Way", city: "Austin", state: "TX", zip: "78701" } as const;
+
+export async function fillSignupContact(page: Page): Promise<void> {
+  await page.getByLabel("Phone number").fill(SIGNUP_CONTACT.phone);
+  await page.getByLabel("Street address").fill(SIGNUP_CONTACT.address);
+  await page.getByLabel("City").fill(SIGNUP_CONTACT.city);
+  await page.getByLabel("State").fill(SIGNUP_CONTACT.state);
+  await page.getByLabel("ZIP code").fill(SIGNUP_CONTACT.zip);
+}

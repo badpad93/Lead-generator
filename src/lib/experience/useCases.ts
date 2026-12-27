@@ -39,7 +39,7 @@ export const AUDIENCES: Array<{ id: Audience; title: string; lead: string; hub: 
 ];
 
 export const GETTING_STARTED = [
-  { title: "Create your free account", body: "Your name, email and a password. That's it." },
+  { title: "Create your free account", body: "Your name, contact details and a password." },
   { title: "Tell us what you need", body: "Pick what brings you here. You can choose more than one." },
   { title: "Get a home built around it", body: "See only what's relevant to you, with the next step always clear." },
 ];
