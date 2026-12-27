@@ -3,12 +3,7 @@
 import { useId, type ReactNode } from "react";
 import { firstUnmet, selectRecap, STEP_LABELS, STEPS, type Draft, type Step } from "@/lib/guidedOrder";
 
-interface Props {
-  draft: Draft;
-  retention: "tab" | "memory";
-  onStep: (step: Step) => void;
-  children: ReactNode;
-}
+interface Props { draft: Draft; retention: "tab" | "memory"; onStep: (step: Step) => void; children: ReactNode }
 
 const RETENTION = {
   tab: "This tab can keep your equipment choice, step, and preferences for up to 30 minutes. After a reload you must re-enter contact and address details and review again.",
@@ -32,32 +27,17 @@ export function GuidedOrderProgress({ draft, retention, onStep, children }: Prop
               <span>{position(i)}</span>
               {i === current && <span> (current)</span>}
               {i !== current && i < reachable && <span> (completed)</span>}
-              {i !== current && i <= reachable && (
-                <button type="button" className={`ml-2 ${BUTTON}`} onClick={() => onStep(step)} aria-label={`Go to step ${i + 1}: ${STEP_LABELS[step]}`}>
-                  Go
-                </button>
-              )}
+              {i !== current && i <= reachable && <button type="button" className={`ml-2 ${BUTTON}`} onClick={() => onStep(step)} aria-label={`Go to step ${i + 1}: ${STEP_LABELS[step]}`}>Go</button>}
             </li>
           ))}
         </ol>
       </nav>
       <p role="status" className="sr-only">{position(current)}</p>
       <div>{children}</div>
-      {current > 0 && (
-        <button type="button" className={BUTTON} onClick={() => onStep(STEPS[current - 1])}>
-          Back to {STEP_LABELS[STEPS[current - 1]]}
-        </button>
-      )}
+      {current > 0 && <button type="button" className={BUTTON} onClick={() => onStep(STEPS[current - 1])}>Back to {STEP_LABELS[STEPS[current - 1]]}</button>}
       <section aria-labelledby={recapId}>
         <h2 id={recapId}>Your recap</h2>
-        <dl>
-          {selectRecap(draft).map(({ step, value }) => (
-            <div key={step}>
-              <dt>{STEP_LABELS[step]}</dt>
-              <dd>{value}</dd>
-            </div>
-          ))}
-        </dl>
+        <dl>{selectRecap(draft).map(({ step, value }) => <div key={step}><dt>{STEP_LABELS[step]}</dt><dd>{value}</dd></div>)}</dl>
         <p>This recap is not an order or a financing application. {RETENTION[retention]}</p>
       </section>
     </div>
