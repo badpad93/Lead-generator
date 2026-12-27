@@ -137,6 +137,9 @@ test.describe("guest", () => {
     await expectApplyCta(offerCard);
     await expect(offerCard.getByRole("group", { name: APPLY_LABEL })).toHaveAccessibleDescription(APPLY_DESCRIPTION);
     await expect(page.locator("#financing")).not.toContainText(APPLY_SUBTITLE);
+    // Only the 10/10/10 card's arrow is kept from shrinking.
+    await expect(offerCard.getByTestId("start-ten-ten-ten").locator("svg")).toHaveClass(/shrink-0/);
+    await expect(page.getByTestId("start-financing").locator("svg")).not.toHaveClass(/shrink-0/);
     const closingApply = await expectApplyCta(page.getByTestId("how-it-works-closing"));
     await expect(closingApply).toHaveAccessibleDescription(APPLY_DESCRIPTION);
     await expect(page.getByTestId("start-location-marketplace")).toHaveAttribute("href", "/signup?intent=location-marketplace&next=%2Fbrowse-requests");

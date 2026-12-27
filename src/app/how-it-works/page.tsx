@@ -96,7 +96,7 @@ function Notes({ notes }: { notes: string[] }) {
   );
 }
 
-function StartAction({ u }: { u: UseCase }) {
+function StartAction({ u, arrowClassName = "h-4 w-4" }: { u: UseCase; arrowClassName?: string }) {
   return (
     <StartLink
       id={u.id}
@@ -106,7 +106,7 @@ function StartAction({ u }: { u: UseCase }) {
       className="inline-flex items-center justify-center gap-2 rounded-xl bg-green-primary px-5 py-3 font-semibold text-navy transition-colors hover:bg-green-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-primary"
     >
       {u.start.label}
-      <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+      <ArrowRight className={arrowClassName} aria-hidden="true" />
     </StartLink>
   );
 }
@@ -117,7 +117,7 @@ function StartAction({ u }: { u: UseCase }) {
 function TenTenTenStart({ u }: { u: UseCase }) {
   return (
     <div role="group" aria-label={u.start.label} aria-describedby="ten-ten-ten-subtitle ten-ten-ten-context" className="flex flex-col items-start gap-2">
-      <StartAction u={u} />
+      <StartAction u={u} arrowClassName="h-4 w-4 shrink-0" />
       <div className="text-navy">
         <p id="ten-ten-ten-subtitle" className="text-sm font-semibold">{TEN_TEN_TEN.applySubtitle}</p>
         <p id="ten-ten-ten-context" className="text-xs">{TEN_TEN_TEN.applySubtitleContext}</p>
