@@ -25,9 +25,26 @@ async function expectApplyCta(section: Locator) {
   await expect(section.getByText(APPLY_SUBTITLE, { exact: true })).toBeVisible();
   await expect(section.getByText(APPLY_CONTEXT, { exact: true })).toBeVisible();
   await expect(section).toContainText(DISCLAIMER);
-  await link.focus();
-  await expect(link).toBeFocused();
+  await expectVisibleKeyboardFocus(link);
   return link;
+}
+
+/** Leaves the link and tabs back to it, so it is reached from the keyboard
+ * and :focus-visible applies, then checks that an outline is drawn. */
+async function expectVisibleKeyboardFocus(link: Locator) {
+  const { keyboard } = link.page();
+  await link.focus();
+  await keyboard.press("Shift+Tab");
+  await expect(link).not.toBeFocused();
+  await keyboard.press("Tab");
+  await expect(link).toBeFocused();
+  const focus = await link.evaluate((el) => {
+    const style = getComputedStyle(el);
+    return { visible: el.matches(":focus-visible"), outline: style.outlineStyle, width: parseFloat(style.outlineWidth) };
+  });
+  expect(focus.visible).toBe(true);
+  expect(focus.outline).not.toBe("none");
+  expect(focus.width).toBeGreaterThan(0);
 }
 
 type AuthUser = { email: string; user_metadata: Record<string, unknown> };
@@ -337,16 +354,20 @@ test.describe("mobile", () => {
       const link = await expectApplyCta(section);
       await expect(link.locator("svg")).toBeVisible();
       await expect(link).toHaveClass(/bg-green-primary/);
-      const account = section.getByRole("link", { name: "Create Your Free Account" });
-      const accountBox = (await account.boundingBox())!;
+      const actions = [section.getByRole("link", { name: "Create Your Free Account" })];
+      // Only the hero also offers Sign in.
+      if (testId === "home-offer") actions.push(section.getByRole("link", { name: /Sign in/ }));
       const parts = [link, section.getByText(APPLY_SUBTITLE, { exact: true }), section.getByText(APPLY_CONTEXT, { exact: true })];
       for (const part of parts) {
         const box = (await part.boundingBox())!;
         expect(box.x).toBeGreaterThanOrEqual(0);
         expect(box.x + box.width).toBeLessThanOrEqual(390);
         expect(await part.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-        // Stacked on a phone: the account action starts below every part.
-        expect(box.y + box.height).toBeLessThanOrEqual(accountBox.y);
+        // Stacked on a phone: every account action starts below every part.
+        for (const action of actions) {
+          const actionBox = (await action.boundingBox())!;
+          expect(box.y + box.height).toBeLessThanOrEqual(actionBox.y);
+        }
       }
     }
   });
