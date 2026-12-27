@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useId } from "react";
 import Link from "next/link";
 import {
   Loader2,
   ArrowLeft,
   User,
+  ClipboardList,
   DollarSign,
   Shield,
   CheckCircle2,
@@ -16,6 +17,11 @@ import {
 } from "lucide-react";
 import { createBrowserClient } from "@/lib/supabase";
 import { resumeSignInHref, saveDraft, takeDraft, type FinancingDraft } from "@/lib/financingDraft";
+import {
+  findIssues, reviewSections, QUESTIONS, REVIEW_STEP, WIZARD_STEPS,
+  type NativeMessages, type StepIssue, type WizardAnswers,
+} from "@/lib/financingWizard";
+import FinancingStepProgress from "./FinancingStepProgress";
 
 function HearthWidget() {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -73,10 +79,12 @@ function SelectField({
   options: string[];
   placeholder?: string;
 }) {
+  const id = useId();
   return (
     <div>
-      <label className="block text-xs font-medium text-gray-500 mb-1">{label}</label>
+      <label htmlFor={id} className="block text-xs font-medium text-gray-500 mb-1">{label}</label>
       <select
+        id={id}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500 bg-white"
@@ -101,10 +109,12 @@ function YesNoField({
   value: string;
   onChange: (v: string) => void;
 }) {
+  const id = useId();
   return (
     <div className="flex items-center justify-between gap-4">
-      <span className="text-sm text-gray-700">{label}</span>
+      <label htmlFor={id} className="text-sm text-gray-700">{label}</label>
       <select
+        id={id}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         className="w-24 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500 bg-white"
@@ -113,6 +123,55 @@ function YesNoField({
         <option value="yes">Yes</option>
         <option value="no">No</option>
       </select>
+    </div>
+  );
+}
+
+const stepHeadingId = (step: number) => `financing-step-${step}`;
+const HEADING_CLASS = "text-sm font-semibold text-gray-900";
+const SECONDARY_BUTTON = "rounded-xl border border-gray-300 bg-white px-6 py-4 text-base font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50 cursor-pointer";
+const PRIMARY_BUTTON = "flex-1 rounded-xl bg-green-600 px-6 py-4 text-base font-semibold text-white hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer flex items-center justify-center gap-2";
+
+function FieldError({ field, issues }: { field: string; issues: StepIssue[] }) {
+  const issue = issues.find((i) => i.field === field);
+  return issue ? <span id={`${field}-error`} className="mt-1 block text-xs text-red-700">{issue.message}</span> : null;
+}
+
+/** Id and error association for a control that can block progress. */
+function checkedProps(field: string, issues: StepIssue[]) {
+  const invalid = issues.some((i) => i.field === field);
+  return { id: field, "aria-invalid": invalid, "aria-describedby": invalid ? `${field}-error` : undefined };
+}
+
+function ReviewStep({ answers, disabled, onEdit }: { answers: WizardAnswers; disabled: boolean; onEdit: (step: number) => void }) {
+  return (
+    <div className="rounded-2xl border border-gray-200 bg-white shadow-sm overflow-hidden mb-4">
+      <div className="px-6 py-4 border-b border-gray-100 bg-gray-50">
+        <div className="flex items-center gap-2">
+          <ClipboardList className="h-4 w-4 text-green-600" />
+          <h2 id={stepHeadingId(REVIEW_STEP)} tabIndex={-1} className={HEADING_CLASS}>{WIZARD_STEPS[REVIEW_STEP]}</h2>
+        </div>
+      </div>
+      <div className="px-6 py-5 space-y-5">
+        {reviewSections(answers).map((rows, step) => (
+          <section key={WIZARD_STEPS[step]} aria-label={WIZARD_STEPS[step]}>
+            <div className="flex items-center justify-between gap-4 mb-2">
+              <h3 className={HEADING_CLASS}>{WIZARD_STEPS[step]}</h3>
+              <button type="button" disabled={disabled} onClick={() => onEdit(step)} className="text-sm font-semibold text-green-700 underline disabled:opacity-50 cursor-pointer">
+                Edit<span className="sr-only"> {WIZARD_STEPS[step]}</span>
+              </button>
+            </div>
+            <dl className="space-y-1">
+              {rows.map(([label, value]) => (
+                <div key={label} className="flex justify-between gap-4 text-sm">
+                  <dt className="text-gray-500">{label}</dt>
+                  <dd className="text-right text-gray-900 break-all">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        ))}
+      </div>
     </div>
   );
 }
@@ -161,6 +220,57 @@ export default function FinancingPage() {
   const [agreedDocs, setAgreedDocs] = useState(false);
   const [agreedAccurate, setAgreedAccurate] = useState(false);
 
+  // Wizard position. Every step stays mounted so native constraints can be read.
+  const [step, setStep] = useState(0);
+  const [fromReview, setFromReview] = useState(false);
+  const [issues, setIssues] = useState<StepIssue[]>([]);
+  const formRef = useRef<HTMLFormElement>(null);
+  const focusId = useRef<string | null>(null);
+  const inFlight = useRef(false);
+  const answers: WizardAnswers = {
+    fullName, email, phone, dob, citizenship, creditRange, netWorthRange, annualIncome,
+    verifiableIncome, taxLiens, bankruptcy, judgments, felony, legalActions, federalDebt,
+    agreedDocs, agreedAccurate,
+  };
+
+  useEffect(() => {
+    if (!focusId.current) return;
+    document.getElementById(focusId.current)?.focus();
+    focusId.current = null;
+  });
+
+  function collectIssues(only?: number) {
+    const native: NativeMessages = {};
+    formRef.current?.querySelectorAll<HTMLInputElement>("input[id]").forEach((el) => {
+      if (!el.validity.valid) native[el.id as keyof NativeMessages] = el.validationMessage;
+    });
+    return findIssues(answers, native, only);
+  }
+
+  function goTo(next: number) {
+    setIssues([]);
+    if (next === REVIEW_STEP) setFromReview(false);
+    focusId.current = stepHeadingId(next);
+    setStep(next);
+  }
+
+  function showIssues(found: StepIssue[]) {
+    setIssues(found);
+    focusId.current = found[0].field;
+    setStep(found[0].step);
+  }
+
+  function handleContinue() {
+    const found = collectIssues(step);
+    if (found.length) showIssues(found);
+    else goTo(fromReview ? REVIEW_STEP : step + 1);
+  }
+
+  function editStep(target: number) {
+    setFromReview(true);
+    goTo(target);
+  }
+
   useEffect(() => {
     async function prefill() {
       try {
@@ -199,17 +309,16 @@ export default function FinancingPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (step !== REVIEW_STEP || inFlight.current) return;
+    const found = collectIssues();
+    if (found.length) {
+      setFromReview(true);
+      showIssues(found);
+      return;
+    }
     setError(null);
 
-    if (!fullName.trim() || !email.trim() || !phone.trim()) {
-      setError("Please fill in all required fields.");
-      return;
-    }
-    if (!agreedDocs || !agreedAccurate) {
-      setError("You must agree to both attestations before submitting.");
-      return;
-    }
-
+    inFlight.current = true;
     setSubmitting(true);
     try {
       const supabase = createBrowserClient();
@@ -262,6 +371,7 @@ export default function FinancingPage() {
     } catch {
       setError("Network error. Please try again.");
     }
+    inFlight.current = false;
     setSubmitting(false);
   }
 
@@ -437,60 +547,86 @@ export default function FinancingPage() {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
           {/* Left column: Form */}
           <div>
-            <form onSubmit={handleSubmit}>
+            <form
+              ref={formRef}
+              noValidate
+              onSubmit={handleSubmit}
+              onChange={(e) => {
+                const { id } = e.target as Element;
+                setIssues((current) => current.filter((i) => i.field !== id));
+              }}
+            >
+              <p className="text-xs text-gray-500 mb-4">
+                Initial pre-qualification does not require a credit check. Final approval is subject to lender review.
+              </p>
+              {restored && !error && (
+                <div className="rounded-lg bg-green-50 border border-green-200 px-4 py-3 mb-4" data-testid="financing-restored">
+                  <p className="text-sm text-green-800">Welcome back. We kept your answers; add your date of birth, review, and submit.</p>
+                </div>
+              )}
+              <FinancingStepProgress current={step} />
+
               {/* Section 1: Applicant Information */}
-              <div className="rounded-2xl border border-gray-200 bg-white shadow-sm overflow-hidden mb-4">
+              <div hidden={step !== 0} className="rounded-2xl border border-gray-200 bg-white shadow-sm overflow-hidden mb-4">
                 <div className="px-6 py-4 border-b border-gray-100 bg-gray-50">
                   <div className="flex items-center gap-2">
                     <User className="h-4 w-4 text-green-600" />
                     <div>
-                      <h2 className="text-sm font-semibold text-gray-900">1. Applicant Information</h2>
+                      <h2 id={stepHeadingId(0)} tabIndex={-1} className={HEADING_CLASS}>{WIZARD_STEPS[0]}</h2>
                       <p className="text-[11px] text-gray-400">Basic identifiers for your application</p>
                     </div>
                   </div>
                 </div>
                 <div className="px-6 py-5 space-y-4">
                   <div>
-                    <label className="block text-xs font-medium text-gray-500 mb-1">Full Name *</label>
+                    <label htmlFor="fullName" className="block text-xs font-medium text-gray-500 mb-1">Full Name *</label>
                     <input
+                      {...checkedProps("fullName", issues)}
                       type="text"
                       required
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
                       className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
                     />
+                    <FieldError field="fullName" issues={issues} />
                   </div>
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
-                      <label className="block text-xs font-medium text-gray-500 mb-1">Email *</label>
+                      <label htmlFor="email" className="block text-xs font-medium text-gray-500 mb-1">Email *</label>
                       <input
+                        {...checkedProps("email", issues)}
                         type="email"
                         required
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
                       />
+                      <FieldError field="email" issues={issues} />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-gray-500 mb-1">Phone *</label>
+                      <label htmlFor="phone" className="block text-xs font-medium text-gray-500 mb-1">Phone *</label>
                       <input
+                        {...checkedProps("phone", issues)}
                         type="tel"
                         required
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
                         className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
                       />
+                      <FieldError field="phone" issues={issues} />
                     </div>
                   </div>
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
-                      <label className="block text-xs font-medium text-gray-500 mb-1">Date of Birth</label>
+                      <label htmlFor="dob" className="block text-xs font-medium text-gray-500 mb-1">Date of Birth</label>
                       <input
+                        {...checkedProps("dob", issues)}
                         type="date"
                         value={dob}
                         onChange={(e) => setDob(e.target.value)}
                         className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
                       />
+                      <FieldError field="dob" issues={issues} />
                     </div>
                     <SelectField
                       label="Citizenship Status"
@@ -504,12 +640,12 @@ export default function FinancingPage() {
               </div>
 
               {/* Section 2: Financial and Credit Information */}
-              <div className="rounded-2xl border border-gray-200 bg-white shadow-sm overflow-hidden mb-4">
+              <div hidden={step !== 1} className="rounded-2xl border border-gray-200 bg-white shadow-sm overflow-hidden mb-4">
                 <div className="px-6 py-4 border-b border-gray-100 bg-gray-50">
                   <div className="flex items-center gap-2">
                     <DollarSign className="h-4 w-4 text-green-600" />
                     <div>
-                      <h2 className="text-sm font-semibold text-gray-900">2. Financial and Credit Information</h2>
+                      <h2 id={stepHeadingId(1)} tabIndex={-1} className={HEADING_CLASS}>{WIZARD_STEPS[1]}</h2>
                       <p className="text-[11px] text-gray-400">To assess repayment ability</p>
                     </div>
                   </div>
@@ -532,8 +668,9 @@ export default function FinancingPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-500 mb-1">Annual Income</label>
+                    <label htmlFor="annualIncome" className="block text-xs font-medium text-gray-500 mb-1">Annual Income</label>
                     <input
+                      id="annualIncome"
                       type="text"
                       value={annualIncome}
                       onChange={(e) => setAnnualIncome(e.target.value)}
@@ -542,34 +679,34 @@ export default function FinancingPage() {
                     />
                   </div>
                   <div className="space-y-3 pt-2 border-t border-gray-100">
-                    <YesNoField label="Do you have verifiable income?" value={verifiableIncome} onChange={setVerifiableIncome} />
-                    <YesNoField label="Any outstanding tax liens?" value={taxLiens} onChange={setTaxLiens} />
-                    <YesNoField label="Filed for bankruptcy in the last 7 years?" value={bankruptcy} onChange={setBankruptcy} />
-                    <YesNoField label="Any outstanding judgments against you?" value={judgments} onChange={setJudgments} />
+                    <YesNoField label={QUESTIONS.verifiableIncome} value={verifiableIncome} onChange={setVerifiableIncome} />
+                    <YesNoField label={QUESTIONS.taxLiens} value={taxLiens} onChange={setTaxLiens} />
+                    <YesNoField label={QUESTIONS.bankruptcy} value={bankruptcy} onChange={setBankruptcy} />
+                    <YesNoField label={QUESTIONS.judgments} value={judgments} onChange={setJudgments} />
                   </div>
                 </div>
               </div>
 
               {/* Section 3: Background and Declarations */}
-              <div className="rounded-2xl border border-gray-200 bg-white shadow-sm overflow-hidden mb-4">
+              <div hidden={step !== 2} className="rounded-2xl border border-gray-200 bg-white shadow-sm overflow-hidden mb-4">
                 <div className="px-6 py-4 border-b border-gray-100 bg-gray-50">
                   <div className="flex items-center gap-2">
                     <Shield className="h-4 w-4 text-green-600" />
                     <div>
-                      <h2 className="text-sm font-semibold text-gray-900">3. Background and Declarations</h2>
+                      <h2 id={stepHeadingId(2)} tabIndex={-1} className={HEADING_CLASS}>{WIZARD_STEPS[2]}</h2>
                       <p className="text-[11px] text-gray-400">Character and compliance screening</p>
                     </div>
                   </div>
                 </div>
                 <div className="px-6 py-5 space-y-3">
-                  <YesNoField label="Have you been convicted of a felony?" value={felony} onChange={setFelony} />
-                  <YesNoField label="Are you currently involved in any legal actions?" value={legalActions} onChange={setLegalActions} />
-                  <YesNoField label="Are you delinquent on any federal debt?" value={federalDebt} onChange={setFederalDebt} />
+                  <YesNoField label={QUESTIONS.felony} value={felony} onChange={setFelony} />
+                  <YesNoField label={QUESTIONS.legalActions} value={legalActions} onChange={setLegalActions} />
+                  <YesNoField label={QUESTIONS.federalDebt} value={federalDebt} onChange={setFederalDebt} />
                 </div>
               </div>
 
               {/* Agreements */}
-              <div className="rounded-2xl border border-gray-200 bg-white shadow-sm overflow-hidden mb-4">
+              <div hidden={step !== 2} className="rounded-2xl border border-gray-200 bg-white shadow-sm overflow-hidden mb-4">
                 <div className="px-6 py-4 border-b border-gray-100 bg-gray-50">
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="h-4 w-4 text-green-600" />
@@ -579,28 +716,36 @@ export default function FinancingPage() {
                 <div className="px-6 py-5 space-y-4">
                   <label className="flex items-start gap-3 cursor-pointer">
                     <input
+                      {...checkedProps("agreedDocs", issues)}
+                      aria-required
                       type="checkbox"
                       checked={agreedDocs}
                       onChange={(e) => setAgreedDocs(e.target.checked)}
                       className="mt-0.5 h-4 w-4 rounded border-gray-300 text-green-600 focus:ring-green-500"
                     />
                     <span className="text-sm text-gray-700">
-                      I agree to provide financial documentation (tax returns, bank statements, etc.) upon request to support my application.
+                      {QUESTIONS.agreedDocs}
                     </span>
                   </label>
+                  <FieldError field="agreedDocs" issues={issues} />
                   <label className="flex items-start gap-3 cursor-pointer">
                     <input
+                      {...checkedProps("agreedAccurate", issues)}
+                      aria-required
                       type="checkbox"
                       checked={agreedAccurate}
                       onChange={(e) => setAgreedAccurate(e.target.checked)}
                       className="mt-0.5 h-4 w-4 rounded border-gray-300 text-green-600 focus:ring-green-500"
                     />
                     <span className="text-sm text-gray-700">
-                      I attest that all information provided in this form is accurate and complete to the best of my knowledge. I understand that providing false information may result in denial of financing.
+                      {QUESTIONS.agreedAccurate}
                     </span>
                   </label>
+                  <FieldError field="agreedAccurate" issues={issues} />
                 </div>
               </div>
+
+              {step === REVIEW_STEP && <ReviewStep answers={answers} disabled={submitting} onEdit={editStep} />}
 
               {/* Error */}
               {error && (
@@ -613,27 +758,30 @@ export default function FinancingPage() {
                   )}
                 </div>
               )}
-              {restored && !error && (
-                <div className="rounded-lg bg-green-50 border border-green-200 px-4 py-3 mb-4" data-testid="financing-restored">
-                  <p className="text-sm text-green-800">Welcome back. We kept your answers; add your date of birth, review, and submit.</p>
-                </div>
-              )}
-
-              {/* Submit */}
-              <button
-                type="submit"
-                disabled={submitting || !agreedDocs || !agreedAccurate}
-                className="w-full rounded-xl bg-green-600 px-6 py-4 text-base font-semibold text-white hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer flex items-center justify-center gap-2"
-              >
-                {submitting ? (
-                  <>
-                    <Loader2 className="h-5 w-5 animate-spin" />
-                    Submitting...
-                  </>
-                ) : (
-                  "Submit Pre-Qualification Application"
+              {/* Navigation and submit. Distinct keys stop a Continue click from becoming a submit. */}
+              <div className="flex gap-3">
+                {step > 0 && (
+                  <button key="back" type="button" disabled={submitting} onClick={() => goTo(step - 1)} className={SECONDARY_BUTTON}>
+                    Back
+                  </button>
                 )}
-              </button>
+                {step < REVIEW_STEP ? (
+                  <button key="continue" type="button" onClick={handleContinue} className={PRIMARY_BUTTON}>
+                    {fromReview ? "Return to review" : "Continue"}
+                  </button>
+                ) : (
+                  <button key="submit" type="submit" disabled={submitting} className={PRIMARY_BUTTON}>
+                    {submitting ? (
+                      <>
+                        <Loader2 className="h-5 w-5 animate-spin" />
+                        Submitting...
+                      </>
+                    ) : (
+                      "Submit Pre-Qualification Application"
+                    )}
+                  </button>
+                )}
+              </div>
 
               <p className="text-xs text-gray-400 text-center mt-3">
                 Your information is securely transmitted and will only be shared with SBA-approved lenders.
