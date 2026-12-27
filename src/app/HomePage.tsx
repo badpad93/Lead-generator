@@ -160,6 +160,10 @@ function Services() {
             <div key={g.id}>
               <h3 className="text-lg font-bold text-navy">{g.title}</h3>
               <p className="mt-1 text-sm text-gray-600">{g.lead}</p>
+              <Link href={g.hub.href} className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-green-dark hover:underline" data-testid={`home-hub-${g.id}`}>
+                {g.hub.label}
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
               <ul className="mt-4 -mx-3 space-y-1">
                 {SERVICES.filter((s) => s.audience === g.id).map((s) => (
                   <ServiceRow key={s.slug} s={s} />

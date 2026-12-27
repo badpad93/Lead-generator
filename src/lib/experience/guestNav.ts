@@ -1,10 +1,11 @@
 /**
  * Navigation for signed-out visitors: the service journeys, two public
- * marketplace previews and How It Works. Sign in and Create Account sit
+ * marketplace previews, the three customer journeys and How It Works. Sign in and Create Account sit
  * beside it. Pure module.
  */
 import type { NavGroup } from "@/lib/capabilities/navigation";
 import { SERVICES } from "./services";
+import { JOURNEY_LIST } from "./journeys";
 
 export function guestNavigation(): NavGroup[] {
   return [
@@ -20,6 +21,10 @@ export function guestNavigation(): NavGroup[] {
         { label: "Available Locations", href: "/browse-requests", description: "Locations looking for an operator" },
         { label: "Operator Directory", href: "/browse-operators", description: "Find a vending operator" },
       ],
+    },
+    {
+      label: "Get Started",
+      items: JOURNEY_LIST.map((j) => ({ label: j.title, href: `/${j.slug}`, description: j.navDescription })),
     },
     { label: "Financing", href: "/financing" },
     { label: "How It Works", href: "/how-it-works" },

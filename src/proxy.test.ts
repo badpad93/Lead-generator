@@ -177,6 +177,22 @@ describe("signed-out homepage (Sprint 2)", () => {
   });
 });
 
+describe("customer journeys (Sprint 3)", () => {
+  it("the journey pages are public and their options keep each page's own gate", async () => {
+    const { JOURNEY_LIST } = await import("@/lib/experience/journeys");
+    const publicPages = new Set(["/request-location", "/locators", "/smart-coolers"]);
+    for (const j of JOURNEY_LIST) {
+      const page = await proxy(req(`/${j.slug}`, "vendingconnector.com"));
+      expect(page.headers.get("location"), j.slug).toBeNull();
+      for (const o of j.options) {
+        const res = await proxy(req(o.cta.href, "vendingconnector.com"));
+        if (publicPages.has(o.cta.href)) expect(res.headers.get("location"), o.cta.href).toBeNull();
+        else expect(res.headers.get("location"), o.cta.href).toMatch(/\/(login\?redirect|join\?next)=/);
+      }
+    }
+  });
+});
+
 describe("How It Works is public", () => {
   it("serves /how-it-works to signed-out visitors", async () => {
     const res = await proxy(req("/how-it-works", "vendingconnector.com"));

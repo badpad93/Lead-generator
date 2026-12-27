@@ -32,10 +32,10 @@ export interface UseCase {
   featured?: boolean;
 }
 
-export const AUDIENCES: Array<{ id: Audience; title: string; lead: string }> = [
-  { id: "operators", title: "Run a vending business", lead: "Equipment, money, locations and new revenue, in one account." },
-  { id: "businesses", title: "Bring vending to your business", lead: "Vending machines and coffee for your location or workplace." },
-  { id: "partners", title: "Partner with Vending Connector", lead: "Earn by finding locations or supplying equipment." },
+export const AUDIENCES: Array<{ id: Audience; title: string; lead: string; hub: { label: string; href: string } }> = [
+  { id: "operators", title: "Run a vending business", lead: "Equipment, money, locations and new revenue, in one account.", hub: { label: "Get Locations", href: "/get-locations" } },
+  { id: "businesses", title: "Bring vending to your business", lead: "Vending machines and coffee for your location or workplace.", hub: { label: "Get Vending", href: "/get-vending" } },
+  { id: "partners", title: "Partner with Vending Connector", lead: "Earn by finding locations or supplying equipment.", hub: { label: "Become a Locator", href: "/become-a-locator" } },
 ];
 
 export const GETTING_STARTED = [
