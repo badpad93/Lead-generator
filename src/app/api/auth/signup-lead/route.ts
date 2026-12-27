@@ -1,3 +1,4 @@
+import { contactProblem } from "@/lib/signupContact";
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { attributionFromCookieHeader } from "@/lib/attribution";
@@ -19,13 +20,25 @@ export async function POST(req: NextRequest) {
   if (authError || !user?.email) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
-  const { data: profile } = await supabaseAdmin
+  const { data: profile, error: readError } = await supabaseAdmin
     .from("profiles")
-    .select("full_name, phone, address, city, state, zip, company_name, role")
+    .select("full_name, company_name, role")
     .eq("id", user.id)
     .maybeSingle();
 
+  if (readError || !profile) return NextResponse.json({ error: "Unable to load profile" }, { status: 503 });
   const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
+  const contact = {
+    phone: text(body?.phone) ?? "", address: text(body?.address) ?? "",
+    city: text(body?.city) ?? "", state: text(body?.state) ?? "", zip: text(body?.zip) ?? "",
+  };
+  const problem = contactProblem(contact);
+  if (problem) return NextResponse.json({ error: problem }, { status: 400 });
+
+  const { error: saveError } = await supabaseAdmin.from("profiles")
+    .update(contact).eq("id", user.id).select("id").single();
+  if (saveError) return NextResponse.json({ error: "Unable to save profile" }, { status: 503 });
+
   const role = String(profile?.role || "operator");
   const fullName = text(profile?.full_name) || text(body.contact_name) || "";
   const provider = String(user.app_metadata?.provider || "oauth");
@@ -34,11 +47,7 @@ export async function POST(req: NextRequest) {
   const lead = await captureSignupLead({
     email: user.email,
     fullName,
-    phone: text(profile?.phone) || text(body.phone),
-    address: text(profile?.address) || text(body.address),
-    city: text(profile?.city) || text(body.city),
-    state: text(profile?.state) || text(body.state),
-    zip: text(profile?.zip) || text(body.zip),
+    ...contact,
     companyName: text(profile?.company_name) || text(body.business_name),
     role,
     channel,

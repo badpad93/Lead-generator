@@ -1,5 +1,8 @@
 "use client";
 
+import OAuthContact, { type ContactStep } from "@/app/signup/OAuthContact";
+import { contactProblem } from "@/lib/signupContact";
+import { ONBOARDING_WINDOW_MS } from "@/lib/experience/onboardingGate";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
@@ -13,6 +16,7 @@ import type { AuthBrand } from "@/lib/storefrontAuthContext";
 
 function CallbackContent({ initialBrand }: { initialBrand: AuthBrand | null }) {
   const searchParams = useSearchParams();
+  const [step, setStep] = useState<ContactStep | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -180,51 +184,46 @@ function CallbackContent({ initialBrand }: { initialBrand: AuthBrand | null }) {
             // Profile update is best-effort
           }
         }
-        if (leadData) {
-          try {
-            await fetch("/api/auth/signup-lead", {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                Authorization: `Bearer ${session.access_token}`,
-              },
-              body: JSON.stringify({
-                ...leadData,
-                email: leadData.email || session.user.email,
-              }),
-            });
-          } catch {
-            // Lead creation is best-effort during signup
-          }
-        }
-      } else {
-        consumeSignupRole();
-        // Ensure the profile exists for login flow
-        try {
-          await fetch("/api/auth/me", {
-            headers: { Authorization: `Bearer ${session.access_token}` },
-          });
-        } catch {
-          // Best-effort
-        }
       }
 
-      // Capture the invite token BEFORE the completeness gate. The
-      // old order checked completeness first and bounced to
-      // /complete-profile without consuming the invite — an invited
-      // tenant with any blank profile field got stranded there and
-      // never enrolled, so their next login also had no storefront
-      // to land on. Storefront customers are exempt from the gate
-      // entirely: profile completeness is an operator concept, and
-      // customers' shipping/billing info is collected at checkout.
+      // Providers can also create an account through the sign-in button.
+      let profileForInvite: { storefront_tenant_id?: string | null; role?: string | null } | null = null;
+      const recent = Date.now() - Date.parse(session.user.created_at) < ONBOARDING_WINDOW_MS;
+      const headers = { Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" };
+      try {
+        const res = await fetch("/api/auth/me", { headers });
+        if (!res.ok && (recent || isSignup)) throw new Error("Profile unavailable");
+        const profile = res.ok ? await res.json() : {};
+        profileForInvite = profile;
+        if (cancelled) return;
+        if (isSignup || (recent && contactProblem(profile) && ["operator", "locator", "location_manager", "customer"].includes(profile.role))) {
+          const email = session.user.email;
+          if (!email) throw new Error("Missing email");
+          await new Promise<void>((resolve) => {
+            setStep({
+              email,
+              initial: profile,
+              async save(contact) {
+                const saved = await fetch("/api/auth/signup-lead", {
+                  method: "POST", headers, body: JSON.stringify(contact),
+                });
+                if (!saved.ok) throw new Error("Save failed");
+                setStep(null);
+                resolve();
+              },
+            });
+          });
+        }
+      } catch {
+        if (cancelled) return;
+        setError("Unable to load your account. Sign in again with an email address.");
+        setTimeout(() => window.location.replace("/login"), 2500);
+        return;
+      }
+      if (cancelled) return;
       const inviteToken = consumeInviteToken();
 
-      // No stashed token (lost across the OAuth/verify redirects,
-      // different browser, privacy mode)? Server-side fallback
-      // BEFORE the completeness gate below can bounce anyone:
-      // claim any pending invitation addressed to this account's
-      // email — authenticating as the email is proof of ownership.
-      // 404 NO_INVITATION = not a storefront customer; continue.
+      // Claim an invitation by authenticated email when the token was lost.
       if (!inviteToken) {
         try {
           const claimRes = await fetch("/api/storefront/enrollment/claim-by-email", {
@@ -242,26 +241,6 @@ function CallbackContent({ initialBrand }: { initialBrand: AuthBrand | null }) {
           }
         } catch {}
       }
-
-      // Verify profile completeness — for BOTH signup and login.
-      // localStorage data can be lost during OAuth redirect (domain
-      // mismatch, browser clearing storage, etc.), so the signup
-      // PATCH may silently fail. Skipped for invite-carrying
-      // visitors and already-enrolled customers per above.
-      let profileForInvite: {
-        storefront_tenant_id?: string | null;
-        role?: string | null;
-      } | null = null;
-      try {
-        const profileRes = await fetch("/api/auth/me", {
-          headers: { Authorization: `Bearer ${session.access_token}` },
-        });
-        if (profileRes.ok) {
-          // Sprint 2: no profile-completeness gate here any more; details
-          // are collected where a step needs them.
-          profileForInvite = await profileRes.json();
-        }
-      } catch {}
 
       // Storefront invite Option B: if a token was stashed via
       // /coffee/invite/{token} → /signup?invite_token=… flow,
@@ -334,6 +313,8 @@ function CallbackContent({ initialBrand }: { initialBrand: AuthBrand | null }) {
       cancelled = true;
     };
   }, [searchParams]);
+
+  if (step) return <OAuthContact {...step} />;
 
   if (error) {
     return (

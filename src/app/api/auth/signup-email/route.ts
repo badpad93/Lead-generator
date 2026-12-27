@@ -1,3 +1,4 @@
+import { contactProblem } from "@/lib/signupContact";
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { createAndSendVerificationEmail } from "@/lib/emailVerification";
@@ -13,7 +14,7 @@ interface SignupBody {
   intent: string | null; next: string | null;
 }
 
-const text = (v: unknown): string => String(v ?? "").trim();
+const text = (v: unknown): string => typeof v === "string" ? v.trim() : "";
 
 /** Parse the request. Role is untrusted (SEC-01); intent/next are sanitized. */
 function parseBody(body: Record<string, unknown>): SignupBody {
@@ -25,8 +26,6 @@ function parseBody(body: Record<string, unknown>): SignupBody {
     companyName: text(body.company_name),
     salesRepName: text(body.sales_rep_name),
     email: text(body.email).toLowerCase(),
-    // Sprint 2: contact and address details are optional at signup and
-    // collected later where a step needs them. Older clients may still send them.
     phone: text(body.phone),
     address: text(body.address),
     city: text(body.city),
@@ -45,13 +44,13 @@ function parseBody(body: Record<string, unknown>): SignupBody {
 }
 
 /** The first problem with the submission, or null. */
-function signupProblem(b: Pick<SignupBody, "firstName" | "lastName" | "email" | "password">): string | null {
+function signupProblem(b: SignupBody): string | null {
   if (!b.firstName) return "First name is required";
   if (!b.lastName) return "Last name is required";
   if (!b.email) return "Email is required";
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email)) return "Please enter a valid email address";
   if (b.password.length < 8) return "Password must be at least 8 characters";
-  return null;
+  return contactProblem(b);
 }
 
 export async function POST(req: NextRequest) {
@@ -130,11 +129,11 @@ export async function POST(req: NextRequest) {
           id: userId,
           full_name: fullName,
           email,
-          phone: phone || null,
-          address: address || null,
-          city: city || null,
-          state: state || null,
-          zip: zip || null,
+          phone,
+          address,
+          city,
+          state,
+          zip,
           role,
           company_name: companyName || null,
           referring_sales_rep_name: salesRepName || null,

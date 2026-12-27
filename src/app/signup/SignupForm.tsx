@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 
-export interface SignupFields {
+import { emptyContact, type SignupContact } from "@/lib/signupContact";
+
+export interface SignupFields extends SignupContact {
   firstName: string;
   lastName: string;
   email: string;
@@ -24,6 +26,34 @@ function Field({ id, label, children }: { id: string; label: string; children: R
   );
 }
 
+const CONTACT_FIELDS = [
+  ["phone", "Phone number", "tel"],
+  ["address", "Street address", "address-line1"],
+  ["city", "City", "address-level2"],
+  ["state", "State", "address-level1"],
+  ["zip", "ZIP code", "postal-code"],
+] as const;
+
+export function ContactFields({ value, busy, onChange }: {
+  value: SignupContact;
+  busy: boolean;
+  onChange: (key: keyof SignupContact, value: string) => void;
+}) {
+  return (
+    <div className="grid grid-cols-2 gap-3">
+      {CONTACT_FIELDS.map(([key, label, autoComplete]) => (
+        <div key={key} className={key === "state" || key === "zip" ? "" : "col-span-2"}>
+          <Field id={key} label={label}>
+            <input id={key} type={key === "phone" ? "tel" : "text"} autoComplete={autoComplete}
+              className={INPUT} required disabled={busy} value={value[key]}
+              onChange={(event) => onChange(key, event.target.value)} />
+          </Field>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export default function SignupForm({
   busy,
   submitStyle,
@@ -33,7 +63,7 @@ export default function SignupForm({
   submitStyle?: React.CSSProperties;
   onSubmit: (f: SignupFields) => void;
 }) {
-  const [f, setF] = useState<SignupFields>({ firstName: "", lastName: "", email: "", password: "" });
+  const [f, setF] = useState<SignupFields>({ ...emptyContact, firstName: "", lastName: "", email: "", password: "" });
   const [show, setShow] = useState(false);
   const set = (k: keyof SignupFields) => (e: React.ChangeEvent<HTMLInputElement>) => setF((prev) => ({ ...prev, [k]: e.target.value }));
   return (
@@ -56,6 +86,7 @@ export default function SignupForm({
       <Field id="email" label="Email">
         <input id="email" type="email" value={f.email} onChange={set("email")} disabled={busy} placeholder="you@example.com" className={INPUT} autoComplete="email" inputMode="email" required />
       </Field>
+      <ContactFields busy={busy} value={f} onChange={(key, value) => setF((prev) => ({ ...prev, [key]: value }))} />
       <Field id="password" label="Password">
         <div className="relative">
           <input

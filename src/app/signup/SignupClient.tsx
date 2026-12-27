@@ -21,13 +21,7 @@ import OAuthButtons, { type OAuthProvider } from "./OAuthButtons";
 import { storeIntent } from "@/lib/experience/returnPath";
 import { intentFromParams, signupRoleFor, validateSignup, type SignupRole } from "./signupHelpers";
 
-/**
- * Sprint 2 simplified signup: first name, last name, email and password
- * (or Google). Address, phone, business and equipment details are asked
- * for later, only where a step actually needs them. Storefront invitations
- * keep their operator-branded flow; the CRM lead, verification email,
- * welcome email and attribution all stay server-side (REG-07).
- */
+
 
 interface Brand {
   slug: string;
@@ -118,7 +112,7 @@ function Header({ brand, storefrontMode, intent }: { brand: Brand | null; storef
   return (
     <div className="mb-8 text-center">
       <h1 className="text-2xl font-bold text-navy sm:text-3xl">Create your free account</h1>
-      <p className="mt-2 text-gray-600">{service ? `Get started with ${service.title}.` : "It takes less than a minute."}</p>
+      <p className="mt-2 text-gray-600">{service ? `Get started with ${service.title}.` : "Enter your contact details to get started."}</p>
     </div>
   );
 }
@@ -210,6 +204,11 @@ function SignupContent({ initialBrand }: { initialBrand: AuthBrand | null }) {
           first_name: f.firstName.trim(),
           last_name: f.lastName.trim(),
           email,
+          phone: f.phone.trim(),
+          address: f.address.trim(),
+          city: f.city.trim(),
+          state: f.state.trim(),
+          zip: f.zip.trim(),
           password: f.password,
           role,
           intent: intent.intent,
