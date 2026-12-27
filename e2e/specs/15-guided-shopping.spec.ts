@@ -3,8 +3,7 @@ import type { Page } from "@playwright/test";
 import { e2eEnv } from "../../playwright.config";
 import { test, expect, MOCK } from "../support";
 
-// Guided smart-cooler checkout. The default server has the rollout switch unset;
-// a second one, started here, enables it. Checkout POSTs never reach the server.
+// The default server has the guided switch unset; one started here enables it. Checkout POSTs never reach either.
 
 const MACHINE = "70000000-0000-4000-8000-000000000015";
 const PATH = `/smart-coolers/${MACHINE}/checkout`;
@@ -29,11 +28,7 @@ const WITH_COFFEE = {
   },
 };
 
-let server: ChildProcess;
-let posts: unknown[];
-let templateUp: boolean;
-let failNext: boolean;
-let release: () => void;
+let server: ChildProcess, posts: unknown[], templateUp: boolean, failNext: boolean, release: () => void;
 
 test.beforeAll(async () => {
   test.setTimeout(150_000);
@@ -46,25 +41,21 @@ test.beforeAll(async () => {
 test.afterAll(() => { server.kill(); });
 
 test.beforeEach(async ({ page, request, blockedRequests: _ }) => {
-  posts = [];
-  templateUp = true;
-  failNext = false;
+  [posts, templateUp, failNext] = [[], true, false];
   const pending = new Promise<void>((resolve) => { release = resolve; });
   await request.post(`${MOCK}/rest/v1/smart_cooler_machines`, {
     data: { id: MACHINE, name: "Synthetic Cooler", price_cents: 400000, active: true },
   });
   await page.route("**/api/coffee/products", (route) =>
     route.fulfill({ json: { products: [{ id: "synthetic-beans", name: "Synthetic Beans", price: 20 }] } }));
-  await page.route("**/api/smart-coolers/coffee-agreement", (route) => {
-    if (!templateUp) return route.fulfill({ status: 503, json: { error: "No active agreement template" } });
-    return route.fulfill({ json: { template: { version: 7, title: "Synthetic Agreement", content_html: "<p>Synthetic terms</p>" } } });
-  });
+  const template = { version: 7, title: "Synthetic Agreement", content_html: "<p>Synthetic terms</p>" };
+  await page.route("**/api/smart-coolers/coffee-agreement", (route) =>
+    route.fulfill(templateUp ? { json: { template } } : { status: 503, json: { error: "No active agreement template" } }));
   await page.route("**/api/smart-coolers/machines/*/checkout", async (route) => {
     posts.push(route.request().postDataJSON());
-    if (failNext) {
-      failNext = false;
-      return route.fulfill({ status: 500, json: { error: "Synthetic failure" } });
-    }
+    const fail = failNext;
+    failNext = false;
+    if (fail) return route.fulfill({ status: 500, json: { error: "Synthetic failure" } });
     await pending;
     await route.fulfill({ json: { invoiceSent: true, invoiceId: "synthetic" } });
   });
@@ -75,26 +66,25 @@ const next = (page: Page) => page.getByRole("button", { name: "Continue", exact:
 const heading = (page: Page, n: number) => expect(page.getByRole("heading", { name: `Step ${n} of 6` })).toBeVisible();
 const submitButton = (page: Page) => page.locator('main form button[type="submit"]');
 const forceSubmit = (page: Page) => page.locator("main form").evaluate((f: HTMLFormElement) => f.requestSubmit());
+const nextTo = async (page: Page, n: number) => { await next(page); await heading(page, n); };
 
 async function fillContact(page: Page) {
   await field(page, "Full name").fill(CONTACT.full_name);
   await field(page, "Email").fill(CONTACT.email);
 }
+// Direct checkout can show machine and coffee City, State, and ZIP together; the coffee fields come last.
+async function fillAddress(page: Page, street: string, address: typeof DELIVERY) {
+  await field(page, street).fill(address.delivery_address);
+  for (const [name, value] of [["City", address.delivery_city], ["State", address.delivery_state], ["ZIP", address.delivery_zip]]) await field(page, name).last().fill(value);
+}
 async function fillDelivery(page: Page) {
-  await field(page, "Street address").fill(DELIVERY.delivery_address);
-  await field(page, "City").fill(DELIVERY.delivery_city);
-  await field(page, "State").fill(DELIVERY.delivery_state);
-  await field(page, "ZIP").fill(DELIVERY.delivery_zip);
+  await fillAddress(page, "Street address", DELIVERY);
   await page.getByLabel(/White-glove/).check();
   await page.getByLabel(/Haul away/).check();
 }
 async function fillCoffee(page: Page) {
   await page.getByLabel("Coffee ships to the same delivery address").uncheck();
-  // Direct checkout also shows the machine's City, State, and ZIP; the coffee fields come last.
-  await field(page, "Coffee street address").fill(COFFEE_ADDRESS.delivery_address);
-  await field(page, "City").last().fill(COFFEE_ADDRESS.delivery_city);
-  await field(page, "State").last().fill(COFFEE_ADDRESS.delivery_state);
-  await field(page, "ZIP").last().fill(COFFEE_ADDRESS.delivery_zip);
+  await fillAddress(page, "Coffee street address", COFFEE_ADDRESS);
   await page.getByRole("button", { name: "+", exact: true }).click();
   for (const ack of ACKS) await page.getByLabel(ack).check();
   await page.getByPlaceholder("Your full name").fill("Synthetic Signer");
@@ -125,6 +115,11 @@ async function startGuided(page: Page) {
   await page.goto(`${ENABLED}${PATH}?checkout=guided`, { waitUntil: "networkidle" });
   await heading(page, 1);
 }
+async function expectSignatureNotStored(page: Page) {
+  await page.reload();
+  const stored = await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]));
+  expect(stored + page.url()).not.toContain("Synthetic Signer");
+}
 
 test("guided mode needs both the switch and the explicit selection", async ({ page }) => {
   for (const url of [PATH, `${PATH}?checkout=guided`, `${ENABLED}${PATH}`]) {
@@ -152,47 +147,42 @@ test("guided machine-only order: validation, financing, review edits, one reques
   await startGuided(page);
   await expect(page.getByTestId("financing-fab")).toBeHidden();
   await field(page, "Full name").press("Enter");
-  await next(page);
-  await heading(page, 1);
+  await nextTo(page, 1);
   await field(page, "Full name").fill(CONTACT.full_name);
   await field(page, "Email").fill("buyer@");
-  await next(page);
-  await heading(page, 1);
+  await nextTo(page, 1);
   await fillContact(page);
   await field(page, "Email").press("Enter");
   await next(page);
-  await next(page);
-  await heading(page, 2);
+  await nextTo(page, 2);
   await fillDelivery(page);
   await field(page, "ZIP").press("Enter");
   await next(page);
-
   await expect(page.getByRole("radio", { name: "Pay in full" })).not.toBeChecked();
   await page.getByRole("radio", { name: "Financing" }).check();
   await page.getByRole("radio", { name: "Financing" }).press("Enter");
-  await next(page);
-  await heading(page, 3);
+  await nextTo(page, 3);
   await expect(page.getByText("Financing is coming soon here")).toBeVisible();
   expect(new URL(page.url()).pathname).toBe(PATH);
   await page.getByRole("radio", { name: "Pay in full" }).check();
   await next(page);
   await expect(page.getByLabel("No coffee for now")).toBeChecked();
+  // Configure and sign coffee, then remove it: the order below must be machine-only.
+  await page.getByLabel("Yes, add coffee service").check();
+  await fillCoffee(page);
+  await page.getByLabel("No coffee for now").check();
   await next(page);
-
   const review = page.getByTestId("order-review");
   await expect(review).toContainText(CONTACT.email);
   await expect(review).toContainText("Haul-away: yes");
   await forceSubmit(page);
-  await page.getByRole("button", { name: "Edit Contact" }).click();
-  await field(page, "Full name").fill("Edited Buyer");
-  for (let step = 1; step < 5; step++) await next(page);
-  await expect(review).toContainText("Edited Buyer");
-  await page.getByRole("button", { name: "Edit Contact" }).click();
-  await field(page, "Full name").fill(CONTACT.full_name);
-  for (let step = 1; step < 5; step++) await next(page);
-  await expect(review).toContainText(CONTACT.full_name);
-  await next(page);
-  await heading(page, 6);
+  for (const name of ["Edited Buyer", CONTACT.full_name]) {
+    await page.getByRole("button", { name: "Edit Contact" }).click();
+    await field(page, "Full name").fill(name);
+    for (let step = 1; step < 5; step++) await next(page);
+    await expect(review).toContainText(name);
+  }
+  await nextTo(page, 6);
   expect(posts).toHaveLength(0);
   // A failed request unlocks navigation and leaves retrying to the customer.
   failNext = true;
@@ -204,6 +194,8 @@ test("guided machine-only order: validation, financing, review edits, one reques
   expect(posts).toStrictEqual([MACHINE_ONLY]);
   posts = [];
   await placeOnce(page, MACHINE_ONLY);
+  expect(posts[0]).not.toHaveProperty("coffee");
+  await expectSignatureNotStored(page);
 });
 
 test("guided coffee needs the agreement and consent, and skipping discards both", async ({ page }) => {
@@ -217,22 +209,18 @@ test("guided coffee needs the agreement and consent, and skipping discards both"
   await next(page);
   await page.getByLabel("Yes, add coffee service").check();
   await expect(page.getByText("We couldn't load the coffee agreement")).toBeVisible();
-  await next(page);
-  await heading(page, 4);
+  await nextTo(page, 4);
   templateUp = true;
   await page.getByRole("button", { name: "Retry" }).click();
   await expect(page.getByText("Synthetic terms")).toBeVisible();
-
   await fillCoffee(page);
   for (const ack of ACKS) {
     await page.getByLabel(ack).uncheck();
-    await next(page);
-    await heading(page, 4);
+    await nextTo(page, 4);
     await page.getByLabel(ack).check();
   }
   await page.getByPlaceholder("Your full name").fill(" ");
-  await next(page);
-  await heading(page, 4);
+  await nextTo(page, 4);
 
   await page.getByLabel("No coffee for now").check();
   await page.getByLabel("Yes, add coffee service").check();
@@ -245,8 +233,5 @@ test("guided coffee needs the agreement and consent, and skipping discards both"
   await next(page);
   expect(posts).toHaveLength(0);
   await placeOnce(page, WITH_COFFEE);
-
-  await page.reload();
-  const stored = await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]));
-  expect(stored + page.url()).not.toContain("Synthetic Signer");
+  await expectSignatureNotStored(page);
 });

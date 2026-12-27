@@ -9,6 +9,7 @@ const TITLES: Record<WizardStep, string> = {
 };
 const card = "rounded-2xl border border-gray-200 bg-white p-5 text-sm text-gray-700";
 const secondary = "rounded-lg border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-700";
+type Go = (s: WizardStep, problem?: string | null) => void;
 
 export function Stage({ on, step, children }: { on: WizardStep; step: WizardStep | null; children: React.ReactNode }) {
   return !step || step === on ? children : null;
@@ -55,19 +56,14 @@ export function CoffeeRecovery({ step, show, onRetry, onSkip }: { step: WizardSt
   );
 }
 
-export function Review({ step, order, products, onEdit }: {
-  step: WizardStep | null; order: WizardOrder; products: { id: string; name: string; price: number }[]; onEdit: (s: WizardStep) => void;
-}) {
+export function Review({ step, order, products, onEdit }: { step: WizardStep | null; order: WizardOrder; products: { id: string; name: string; price: number }[]; onEdit: Go }) {
   if (step !== "review") return null;
   const { contact, delivery, coffee } = order;
   const picked = products.filter((p) => order.qty[p.id] > 0);
   const rows: [WizardStep, string[]][] = [
     ["contact", [contact.full_name, contact.email, contact.phone]],
-    ["delivery", [
-      `${delivery.delivery_address}, ${delivery.delivery_city}, ${delivery.delivery_state} ${delivery.delivery_zip}`,
-      order.whiteGlove ? "White-glove delivery & install" : "Standard delivery",
-      order.haulAway ? "Haul-away: yes" : "Haul-away: no",
-    ]],
+    ["delivery", [`${delivery.delivery_address}, ${delivery.delivery_city}, ${delivery.delivery_state} ${delivery.delivery_zip}`,
+      order.whiteGlove ? "White-glove delivery & install" : "Standard delivery", order.haulAway ? "Haul-away: yes" : "Haul-away: no"]],
     ["payment", ["Pay in full"]],
     ["coffee", order.wantsCoffee ? [
       "Coffee service added",
@@ -92,21 +88,15 @@ export function Review({ step, order, products, onEdit }: {
 }
 
 /** Back and Continue never send the order. They lock while it is pending and go away once it is placed. */
-export function StepNav({ step, status, order, onGo, onProblem }: {
-  step: WizardStep | null; status: "idle" | "sending" | "done"; order: WizardOrder; onGo: (s: WizardStep) => void; onProblem: (message: string) => void;
-}) {
+export function StepNav({ step, status, order, onGo }: { step: WizardStep | null; status: "idle" | "sending" | "done"; order: WizardOrder; onGo: Go }) {
   if (!step) return null;
   if (status === "done") return <p role="status" className={card}>Order placed. This checkout is complete.</p>;
   const at = WIZARD_STEPS.indexOf(step);
-  function next(current: WizardStep) {
-    const problem = stepProblem(current, order);
-    if (problem) onProblem(problem);
-    else onGo(WIZARD_STEPS[at + 1]);
-  }
+  const problem = stepProblem(step, order);
   return (
     <div className="flex justify-between gap-3">
       {at > 0 ? <button key="back" type="button" disabled={status === "sending"} className={`${secondary} disabled:opacity-50`} onClick={() => onGo(WIZARD_STEPS[at - 1])}>Back</button> : <span />}
-      {step !== "confirm" && <button key={step} type="button" className={secondary} onClick={() => next(step)}>Continue</button>}
+      {step !== "confirm" && <button key={step} type="button" className={secondary} onClick={() => onGo(problem ? step : WIZARD_STEPS[at + 1], problem)}>Continue</button>}
     </div>
   );
 }

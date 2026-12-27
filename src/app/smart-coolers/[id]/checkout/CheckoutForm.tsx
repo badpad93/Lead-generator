@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, ArrowRight, Coffee, Truck, Gift, FileText } from "lucide-react";
 import { isUsableCoffeeSnapshot } from "@/lib/agreements/coffeeSupplyPackage";
-import { checkoutPayload, coffeeAfterChoice, firstStep, submitGate, type WizardPayment, type WizardStep } from "@/lib/coolerOrderWizard";
+import { checkoutPayload, coffeeAfterChoice, submitGate, type WizardPayment, type WizardStep } from "@/lib/coolerOrderWizard";
 import { CoffeeRecovery, PaymentStage, Review, Stage, StepHeading, StepNav } from "./GuidedCoolerSteps";
 
 // Mirrors the server fee constants in smartCoolerCheckout.ts. Kept inline so
@@ -60,7 +60,7 @@ function priceTotals(a: { machinePrice: number; whiteGlove: boolean; haulAway: b
   return { deliveryFee, haulFee, coffeeProductsTotal, brewerShip, total };
 }
 
-export default function CheckoutForm({ machineId, machineName, priceCents, guided }: { machineId: string; machineName: string; priceCents: number; guided: boolean }) {
+export default function CheckoutForm({ machineId, machineName, priceCents, initialStep }: { machineId: string; machineName: string; priceCents: number; initialStep: WizardStep | null }) {
   const machinePrice = Math.round(priceCents / 100);
   const [contact, setContact] = useState({ full_name: "", email: "", phone: "" });
   const [delivery, setDelivery] = useState({ delivery_address: "", delivery_city: "", delivery_state: "", delivery_zip: "" });
@@ -75,7 +75,7 @@ export default function CheckoutForm({ machineId, machineName, priceCents, guide
   const [signature, setSignature] = useState("");
   const [status, setStatus] = useState<"idle" | "sending" | "done">("idle");
   const [error, setError] = useState<string | null>(null);
-  const [step, setStep] = useState(() => firstStep(guided));
+  const [step, setStep] = useState(initialStep); // Null: direct checkout.
   const [payment, setPayment] = useState<WizardPayment>(null);
   const [agreementFailed, setAgreementFailed] = useState(false);
   const locked = useRef(false); // Blocks a second POST before React re-renders.
@@ -107,12 +107,13 @@ export default function CheckoutForm({ machineId, machineName, priceCents, guide
   const folSigned = ACK_LABELS.every((a) => acks[a.key]) && signature.trim().length > 0;
   const canSubmit = status === "idle" && (!wantsCoffee || folSigned);
   const order = { contact, delivery, whiteGlove, haulAway, payment, wantsCoffee, coffee, qty, acks, fol_signature: signature, agreement };
+  const go = (next: WizardStep, problem: string | null = null) => { setError(problem); setStep(next); };
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (locked.current) return;
     const gate = submitGate(step, order);
-    if (gate) { setStep(gate.step); setError(gate.message); return; }
+    if (gate) return go(gate.step, gate.message);
     locked.current = true;
     setStatus("sending");
     setError(null);
@@ -140,26 +141,17 @@ export default function CheckoutForm({ machineId, machineName, priceCents, guide
   const setD = (k: keyof typeof delivery, v: string) => setDelivery((f) => ({ ...f, [k]: v }));
   const setCoffeeField = (k: keyof CoffeeFields, v: string | boolean) => setCoffee((f) => ({ ...f, [k]: v }));
 
-  function go(next: WizardStep) {
-    setError(null);
-    setStep(next);
-  }
   function chooseCoffee(wants: boolean) {
     setWantsCoffee(wants);
-    if (!guided) return;
+    if (!step) return;
     const next = coffeeAfterChoice(wants, { coffee, qty, acks, signature }, EMPTY_COFFEE);
-    setCoffee(next.coffee);
-    setQty(next.qty);
-    setAcks(next.acks);
-    setSignature(next.signature);
-  }
-  // A double-click that began on Continue must not land on the final button.
-  function ignoreRepeatClick(e: React.MouseEvent) {
-    if (guided && e.detail > 1 && (e.target as Element).closest('[type="submit"]')) e.preventDefault();
+    setCoffee(next.coffee); setQty(next.qty);
+    setAcks(next.acks); setSignature(next.signature);
   }
 
   return (
-    <form onSubmit={submit} onClickCapture={ignoreRepeatClick} className="space-y-6">
+    // A double-click that began on Continue must not land on the final button.
+    <form onSubmit={submit} onClickCapture={(e) => { if (step && e.detail > 1 && (e.target as Element).closest('[type="submit"]')) e.preventDefault(); }} className="space-y-6">
       <StepHeading step={step} />
       <Stage on="contact" step={step}>
       <Section title="Your details">
@@ -219,10 +211,8 @@ export default function CheckoutForm({ machineId, machineName, priceCents, guide
       </Stage>
 
       {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}
-      <Stage on="confirm" step={step}>
-        <SubmitBar canSubmit={canSubmit} submitting={status === "sending"} total={total} showFolWarning={wantsCoffee && !folSigned} />
-      </Stage>
-      <StepNav step={step} status={status} order={order} onGo={go} onProblem={setError} />
+      <Stage on="confirm" step={step}><SubmitBar canSubmit={canSubmit} submitting={status === "sending"} total={total} showFolWarning={wantsCoffee && !folSigned} /></Stage>
+      <StepNav step={step} status={status} order={order} onGo={go} />
     </form>
   );
 }

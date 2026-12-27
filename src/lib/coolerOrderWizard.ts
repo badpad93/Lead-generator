@@ -8,24 +8,18 @@ export type WizardPayment = "full" | "financing" | null;
 export interface WizardOrder {
   contact: { full_name: string; email: string; phone: string };
   delivery: { delivery_address: string; delivery_city: string; delivery_state: string; delivery_zip: string };
-  whiteGlove: boolean;
-  haulAway: boolean;
-  payment: WizardPayment;
-  wantsCoffee: boolean;
+  whiteGlove: boolean; haulAway: boolean;
+  payment: WizardPayment; wantsCoffee: boolean;
   coffee: {
     business_name: string; num_locations: string; estimated_volume: string; notes: string; same_as_delivery: boolean;
     delivery_address: string; delivery_city: string; delivery_state: string; delivery_zip: string;
   };
-  qty: Record<string, number>;
-  acks: Record<string, boolean>;
+  qty: Record<string, number>; acks: Record<string, boolean>;
   fol_signature: string;
   agreement: { version?: number; content_html: string } | null;
 }
 
-/** Null means direct checkout. */
-export const firstStep = (guided: boolean): WizardStep | null => (guided ? "contact" : null);
-
-// The browser's type=email rule; non-ASCII domains are checked in their punycode form.
+// The browser's type=email rule, untrimmed (the input already sanitizes its value); IDN domains as punycode.
 const LABEL = "[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?";
 const EMAIL = new RegExp(`^[\\w.!#$%&'*+/=?^\`{|}~-]+@${LABEL}(\\.${LABEL})*$`);
 
@@ -48,13 +42,9 @@ function coffeeProblem(o: WizardOrder): string | null {
 }
 
 const CHECKS: Partial<Record<WizardStep, (o: WizardOrder) => string | null>> = {
-  contact: ({ contact }) =>
-    filled([contact.full_name]) && validEmail(contact.email.trim()) ? null : "Enter your full name and a valid email.",
+  contact: ({ contact }) => (filled([contact.full_name]) && validEmail(contact.email) ? null : "Enter your full name and a valid email."),
   delivery: ({ delivery }) => (filled(Object.values(delivery)) ? null : "Enter the street address, city, state, and ZIP."),
-  payment: ({ payment }) => {
-    if (payment === "full") return null;
-    return payment ? "Financing isn't available here yet. Choose pay in full to continue." : "Choose how you'd like to pay.";
-  },
+  payment: ({ payment }) => (payment === "full" ? null : "Choose pay in full to continue. Financing isn't available here yet."),
   coffee: coffeeProblem,
 };
 
@@ -83,7 +73,6 @@ function coffeePart({ contact, delivery, coffee, qty, acks, fol_signature, agree
   };
 }
 
-/** The JSON body of the checkout request. */
 export function checkoutPayload(order: WizardOrder) {
   return {
     ...order.contact, ...order.delivery,

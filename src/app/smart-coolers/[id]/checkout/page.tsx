@@ -48,7 +48,7 @@ export default async function SmartCoolerCheckoutPage({ params, searchParams }: 
           </div>
         </div>
 
-        <CheckoutForm machineId={machine.id} machineName={machine.name} priceCents={machine.priceCents} guided={guided} />
+        <CheckoutForm machineId={machine.id} machineName={machine.name} priceCents={machine.priceCents} initialStep={guided ? "contact" : null} />
       </div>
     </main>
   );
