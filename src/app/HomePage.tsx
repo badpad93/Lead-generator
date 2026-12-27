@@ -126,11 +126,30 @@ function Hero() {
   );
 }
 
-function ServiceRow({ s }: { s: Service }) {
+type Row = Pick<Service, "slug" | "title" | "summary"> & { href: string };
+
+/** The homepage shows both equipment services as one row. */
+const EQUIPMENT_ROW: Row = {
+  slug: "equipment",
+  href: "/smart-coolers",
+  title: "AI Coolers, Machines, and Other Products",
+  summary: "Smart coolers, vending machines and other products for your locations.",
+};
+
+function serviceRows(audience: Service["audience"]): Row[] {
+  return SERVICES.filter((s) => s.audience === audience).flatMap((s) => {
+    // The combined row takes the first equipment service's position.
+    if (s.slug === "ai-vending") return [EQUIPMENT_ROW];
+    if (s.slug === "equipment") return [];
+    return [{ slug: s.slug, href: `/services/${s.slug}`, title: s.title, summary: s.summary }];
+  });
+}
+
+function ServiceRow({ s }: { s: Row }) {
   return (
     <li>
       <Link
-        href={`/services/${s.slug}`}
+        href={s.href}
         className="group flex items-start gap-4 rounded-xl px-3 py-3 transition-colors hover:bg-navy-50"
       >
         <span className="mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-green-50 text-green-dark">
@@ -163,7 +182,7 @@ function Services() {
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
               <ul className="mt-4 -mx-3 space-y-1">
-                {SERVICES.filter((s) => s.audience === g.id).map((s) => (
+                {serviceRows(g.id).map((s) => (
                   <ServiceRow key={s.slug} s={s} />
                 ))}
               </ul>

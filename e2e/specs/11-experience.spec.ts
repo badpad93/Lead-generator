@@ -195,7 +195,7 @@ test.describe("guest", () => {
     await expect(nav).toContainText("Services");
     await expect(nav).not.toContainText("CRM");
     await nav.getByRole("button", { name: "Services" }).click();
-    for (const slug of SERVICE_SLUGS) await expect(page.locator(`a[href="/services/${slug}"]`).first()).toBeVisible();
+    for (const slug of SERVICE_SLUGS) await expect(nav.locator(`a[href="/services/${slug}"]`)).toBeVisible();
   });
 
   test("every service journey ends in registration that remembers where it started", async ({ page, blockedRequests: _blocked }) => {

@@ -92,20 +92,27 @@ function TileText({ id, count }: { id: CategoryId; count: number }) {
 const TILE =
   "group flex overflow-hidden rounded-3xl border border-gray-200 bg-white transition-shadow hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-primary";
 
-function ImageTile({ id, count, image }: { id: CategoryId; count: number; image: string | null }) {
-  const c = categoryById(id);
+/** One homepage entry for all equipment: smart coolers, machines and other products. */
+function EquipmentTile() {
   return (
-    <TrackedLink href={c.href} event={EVENT} eventProps={{ category: id }} className={`${TILE} flex-col`} data-testid={`home-marketplace-${id}`}>
-      <div className="relative h-24 bg-navy-50 sm:h-36">
-        {image ? (
-          <Image src={image} alt="" fill sizes="(min-width: 1024px) 30vw, 100vw" className="object-contain p-3" />
-        ) : (
-          <span className="absolute inset-0 flex items-center justify-center text-navy-700/40">
-            <ServiceIcon slug={c.icon} className="h-12 w-12" />
-          </span>
-        )}
+    <TrackedLink
+      href="/smart-coolers"
+      event={EVENT}
+      eventProps={{ category: "smart-coolers" }}
+      className={`${TILE} col-span-2 min-w-0 flex-col lg:col-span-1 lg:row-span-2`}
+      data-testid="home-marketplace-equipment"
+    >
+      <div className="relative h-36 bg-navy-50 sm:h-48 lg:h-auto lg:min-h-48 lg:flex-1">
+        <Image src="/images/marketing/marketplace-vending.svg" alt="" fill sizes="(min-width: 1024px) 30vw, 100vw" className="object-contain p-3" />
       </div>
-      <TileText id={id} count={count} />
+      <div className="p-4 sm:p-5">
+        <h3 className="break-words text-base font-bold text-navy sm:text-lg">AI Coolers, Machines, and Other Products</h3>
+        <p className="mt-1 text-sm leading-snug text-gray-600">Equipment and products to start or grow your vending locations.</p>
+        <span className="mt-3 block text-sm font-semibold text-green-dark">
+          Browse Products
+          <ArrowRight className="ml-1 inline h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+        </span>
+      </div>
     </TrackedLink>
   );
 }
@@ -171,8 +178,7 @@ export default async function HomeMarketplace() {
         <Header />
         <div className="mt-10 grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-3">
           <LocationsFeature pv={pv.locations} />
-          <ImageTile id="smart-coolers" count={pv.smartCoolers.count} image={pv.smartCoolers.items.find((m) => m.imageUrl)?.imageUrl ?? null} />
-          <ImageTile id="machines" count={pv.machines.count} image="/images/marketing/marketplace-vending.svg" />
+          <EquipmentTile />
           <CompactTile id="routes" count={pv.routes.count} />
           <CompactTile id="coffee" count={0} />
           <CompactTile id="locators" count={pv.locatorOpportunities.count} wide />
@@ -191,8 +197,7 @@ export function HomeMarketplaceSkeleton() {
         <div className="h-10 w-80 max-w-full animate-pulse rounded-lg bg-gray-200" />
         <div className="mt-10 grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-3">
           <div className="col-span-2 h-96 animate-pulse rounded-3xl bg-gray-200 lg:row-span-2" />
-          <div className="h-44 animate-pulse rounded-3xl bg-gray-200" />
-          <div className="h-44 animate-pulse rounded-3xl bg-gray-200" />
+          <div className="col-span-2 h-72 animate-pulse rounded-3xl bg-gray-200 lg:col-span-1 lg:row-span-2 lg:h-auto" />
         </div>
       </div>
     </section>
