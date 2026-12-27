@@ -9,6 +9,7 @@ import { LocationCard, LocatorCard, MachineCard, RouteCard, SmartCoolerCard } fr
 import { getMarketplacePreviews } from "@/lib/discovery/previews";
 import { ACCESS_LEVELS, MARKETPLACE_CATEGORIES, categoryById, type CategoryId } from "@/lib/discovery/categories";
 import { socialMetadata } from "@/lib/experience/socialMetadata";
+import { serviceBySlug } from "@/lib/experience/services";
 
 /**
  * Public marketplace discovery (Sprint 3). A preview of every live
@@ -99,6 +100,31 @@ function Category({ id, count, cards = [] }: { id: CategoryId; count: number; ca
   );
 }
 
+/** Suppliers sell to the marketplace rather than buy from it: one line, not a category. */
+function SupplierStrip() {
+  const supplier = serviceBySlug("suppliers");
+  if (!supplier) return null;
+  return (
+    <section className="border-t border-gray-100 bg-white" data-testid="explore-suppliers">
+      <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-10 sm:px-6 md:flex-row md:items-center md:justify-between lg:px-8">
+        <div className="flex items-start gap-4">
+          <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-green-50 text-green-dark">
+            <ServiceIcon slug="suppliers" className="h-5 w-5" />
+          </span>
+          <div>
+            <h2 className="text-lg font-bold text-navy">{supplier.title}</h2>
+            <p className="mt-1 max-w-2xl text-gray-600">{supplier.summary}</p>
+          </div>
+        </div>
+        <TrackedLink href={`/services/${supplier.slug}`} event={EVENT} eventProps={{ category: "suppliers" }} className="inline-flex shrink-0 items-center gap-1.5 self-start font-semibold text-green-dark hover:underline md:self-center">
+          See supplier opportunities
+          <ArrowRight className="h-4 w-4" aria-hidden="true" />
+        </TrackedLink>
+      </div>
+    </section>
+  );
+}
+
 function AccessLevels() {
   return (
     <section className="bg-light" aria-labelledby="unlock-heading">
@@ -144,6 +170,7 @@ export default async function ExplorePage() {
         <Category id="coffee" count={0} />
         <Category id="locators" count={pv.locatorOpportunities.count} cards={pv.locatorOpportunities.items.map((p) => <LocatorCard key={p.id} p={p} event={EVENT} />)} />
       </div>
+      <SupplierStrip />
       <AccessLevels />
     </>
   );

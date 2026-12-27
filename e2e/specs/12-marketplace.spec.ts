@@ -51,6 +51,7 @@ test("explore shows every category, and listings stay behind sign-in", async ({ 
   await expect(page.getByTestId("preview-locator")).toContainText("3 locations wanted");
   await expect(page.getByTestId("preview-smart-cooler").first()).toBeVisible();
   await expect(page.getByTestId("access-account")).toContainText("Full listing details and prices");
+  await expect(page.getByTestId("explore-suppliers").getByRole("link", { name: /supplier opportunities/i })).toHaveAttribute("href", "/services/suppliers");
   expectNoRestricted(await page.content(), "/explore DOM");
 
   // A signed-out visitor who picks a listing is asked to sign in, and the
