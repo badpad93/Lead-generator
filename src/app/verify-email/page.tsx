@@ -1,6 +1,9 @@
 import { cookies } from "next/headers";
 import { resolveAuthBrand } from "@/lib/storefrontAuthContext";
 import VerifyEmailClient from "./VerifyEmailClient";
+import { privatePageMetadata } from "@/lib/seo/pageMetadata";
+
+export const metadata = privatePageMetadata("Verify Your Email");
 
 export default async function VerifyEmailPage({
   searchParams,

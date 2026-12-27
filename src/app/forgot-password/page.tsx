@@ -1,6 +1,9 @@
 import { cookies } from "next/headers";
 import { resolveAuthBrand } from "@/lib/storefrontAuthContext";
 import ForgotPasswordClient from "./ForgotPasswordClient";
+import { privatePageMetadata } from "@/lib/seo/pageMetadata";
+
+export const metadata = privatePageMetadata("Reset Your Password");
 
 /**
  * Server-resolve the operator brand so the reset-request screen (and

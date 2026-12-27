@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
+import { PUBLIC_PAGE_METADATA } from "@/lib/seo/pageMetadata";
 
-export const metadata: Metadata = {
-  title: "Privacy Policy",
-};
+export const metadata: Metadata = PUBLIC_PAGE_METADATA["/privacy-policy"];
 
 export default function PrivacyPolicyPage() {
   const lastUpdated = "May 27, 2025";

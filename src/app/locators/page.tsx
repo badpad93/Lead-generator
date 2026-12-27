@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PUBLIC_PAGE_METADATA } from "@/lib/seo/pageMetadata";
 import Link from "next/link";
 import Image from "next/image";
 import { MapPin, ArrowRight, Phone, Clock, Users, PhoneCall, ShieldAlert } from "lucide-react";
@@ -6,11 +7,7 @@ import { getPublicLocators, getLowestLocatorRateCents, HOURS_MIN, type PublicLoc
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Request Location Services | Vending Connector",
-  description:
-    "Choose a locator (or any available specialist), tell us your location needs, and we'll start securing placements for your machines. Charged by the hour, billed weekly.",
-};
+export const metadata: Metadata = PUBLIC_PAGE_METADATA["/locators"];
 
 const money = (cents: number) => `$${Math.round(cents / 100).toLocaleString()}`;
 

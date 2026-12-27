@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { publicPageMetadata } from "@/lib/seo/pageMetadata";
 import Link from "next/link";
 import Image from "next/image";
 import { notFound } from "next/navigation";
@@ -14,11 +15,8 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const brand = await getBrandBySlug(slug);
-  if (!brand) return { title: "Brand | Vending Connector" };
-  return {
-    title: `${brand.name} machines | Vending Connector`,
-    description: brand.blurb || `Browse the ${brand.name} smart cooler and vending machine lineup.`,
-  };
+  if (!brand) return { title: "Brand", robots: { index: false, follow: false } };
+  return publicPageMetadata(`/brands/${slug}`, `${brand.name} Machines`, brand.blurb || `Browse the ${brand.name} smart cooler and vending machine lineup.`);
 }
 
 export default async function BrandLineupPage({ params }: { params: Promise<{ slug: string }> }) {

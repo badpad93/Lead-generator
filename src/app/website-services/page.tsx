@@ -19,7 +19,7 @@ import {
  */
 
 export const metadata: Metadata = {
-  title: "Website Services | Vending Connector",
+  title: "Website Services",
   description:
     "Professional vending websites designed to build credibility, showcase your route, and generate real opportunities. Guided intake, tailored to your business.",
   alternates: { canonical: "/website-services" },

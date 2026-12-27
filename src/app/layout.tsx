@@ -23,7 +23,6 @@ export const metadata: Metadata = {
     title: "Vending Connector — The Marketplace for Vending Opportunities",
     description:
       "Connect operators with locations. Find vending routes, post listings, and grow your business.",
-    url: "https://vendingconnector.com",
     images: [
       {
         url: "/og-image.png",
@@ -39,9 +38,6 @@ export const metadata: Metadata = {
     description:
       "Connect operators with locations. Find vending routes, post listings, and grow your business.",
     images: ["/og-image.png"],
-  },
-  alternates: {
-    canonical: "/",
   },
 };
 

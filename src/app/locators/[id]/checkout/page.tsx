@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { privatePageMetadata } from "@/lib/seo/pageMetadata";
 import Link from "next/link";
 import Image from "next/image";
 import { notFound } from "next/navigation";
@@ -8,7 +9,7 @@ import CheckoutForm from "./CheckoutForm";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = { title: "Request Location Services | Vending Connector" };
+export const metadata: Metadata = privatePageMetadata("Hire a Locator: Checkout");
 
 const money = (cents: number) => `$${Math.round(cents / 100).toLocaleString()}`;
 

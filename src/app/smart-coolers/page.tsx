@@ -5,6 +5,7 @@ import HeroVideo from "@/app/components/experience/HeroVideo";
 import { HERO_POSTER } from "@/lib/media/heroVideo";
 import Reveal from "@/app/components/Reveal";
 import MachinePurchaseBanner from "@/app/components/MachinePurchaseBanner";
+import { PUBLIC_PAGE_METADATA } from "@/lib/seo/pageMetadata";
 import { getSmartCoolerMachines, type SmartCoolerMachine } from "@/lib/smartCoolerMachines";
 import { getPublicBrands, getBrandShowcase, type VendingBrand, type BrandShowcaseItem } from "@/lib/vendingBrands";
 import {
@@ -25,11 +26,7 @@ import {
 // show up immediately instead of being frozen into the build-time HTML.
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Smart Coolers & AI Vending Machines | Vending Connector",
-  description:
-    "AI-powered smart coolers and vending machines. Customers tap, grab, and go — autonomous retail that runs any space around the clock.",
-};
+export const metadata: Metadata = PUBLIC_PAGE_METADATA["/smart-coolers"];
 
 /* ------------------------------------------------------------------ *
  * PLACEHOLDER CONTENT — replace before launch.
