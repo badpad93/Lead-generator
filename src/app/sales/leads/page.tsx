@@ -7,6 +7,8 @@ import { Plus, Loader2, Search, X, UserPlus, ArrowRight, Trash2, PhoneOff, Phone
 import { ENTITY_TYPES, IMMEDIATE_NEEDS, type SalesLead, type EntityType, type ImmediateNeed } from "@/lib/salesTypes";
 import { exportRowsToCsv } from "@/lib/spreadsheetExport";
 import LeadActivitySection from "./LeadActivitySection";
+import FollowUpQueue from "./FollowUpQueue";
+import FollowUpControl from "./FollowUpControl";
 
 const LEAD_FIELDS: { key: LeadFieldKey; label: string; required?: boolean }[] = [
   { key: "business_name", label: "Business Name", required: true },
@@ -1032,6 +1034,9 @@ export default function LeadsPage() {
         </div>
       </div>
 
+      {/* S4-01: follow-ups due today and new leads nobody has contacted yet. */}
+      {token && <FollowUpQueue token={token} refreshKey={leads} onOpenLead={openEdit} onChanged={fetchLeads} />}
+
       {/* Add form */}
       {showAdd && (
         <div className="mb-6 rounded-xl border border-gray-200 bg-white p-5">
@@ -1738,6 +1743,11 @@ export default function LeadsPage() {
               <p className="mt-3 text-xs text-gray-400">
                 Changes to business name, contact, phone, email, address, and entity type will also update the linked account.
               </p>
+            )}
+            {token && (
+              <div className="mt-4 border-t border-gray-100 pt-4">
+                <FollowUpControl key={editingLead.id} leadId={editingLead.id} token={token} followUpAt={editingLead.next_followup_at} onSaved={fetchLeads} />
+              </div>
             )}
             {token && <LeadActivitySection leadId={editingLead.id} token={token} />}
             <div className="mt-5 flex gap-2 justify-end">

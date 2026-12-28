@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
-import { getSalesUser, isElevatedRole, canSeeTeamAssignedLeads } from "@/lib/salesAuth";
+import { getSalesUser } from "@/lib/salesAuth";
+import { leadScopeFor } from "@/lib/sales/followUps";
+import { scopeFilter, withAssignedProfiles } from "@/lib/sales/leadOwners";
 import { createAndSendAgreement } from "@/lib/locationAgreement";
 
 export async function GET(req: NextRequest) {
@@ -13,47 +15,19 @@ export async function GET(req: NextRequest) {
     .order("created_at", { ascending: false })
     .limit(500);
 
-  // Lead visibility by role:
+  // Lead visibility by role (leadScopeFor, shared with the follow-up queue):
   //  - admin / director_of_sales / market_leader: all leads, assigned + unassigned
   //  - sales_manager: all ASSIGNED leads across the team, NO unassigned
   //  - sales: only their own assigned leads
-  if (isElevatedRole(user.role)) {
-    // no filter — see everything
-  } else if (canSeeTeamAssignedLeads(user.role)) {
-    // sales_manager — assigned leads only, across the whole team
-    query = query.not("assigned_to", "is", null);
-  } else {
-    query = query.eq("assigned_to", user.id);
-  }
+  const filter = scopeFilter(leadScopeFor(user));
+  if (filter?.op === "not-null") query = query.not(filter.column, "is", null);
+  if (filter?.op === "eq") query = query.eq(filter.column, filter.value as string);
 
   const { data, error } = await query;
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-  // Hydrate assigned profile names from profiles (separate query — sales_leads
-  // FK references auth.users, not profiles, so we can't embed via PostgREST).
-  const leads = data || [];
-  const ids = Array.from(
-    new Set(leads.map((l) => l.assigned_to).filter(Boolean))
-  ) as string[];
-
-  let nameById: Record<string, { full_name: string | null; email: string | null }> = {};
-  if (ids.length > 0) {
-    const { data: profiles } = await supabaseAdmin
-      .from("profiles")
-      .select("id, full_name, email")
-      .in("id", ids);
-    nameById = Object.fromEntries(
-      (profiles || []).map((p) => [p.id, { full_name: p.full_name, email: p.email }])
-    );
-  }
-
-  const hydrated = leads.map((l) => ({
-    ...l,
-    assigned_profile: l.assigned_to ? nameById[l.assigned_to] || null : null,
-  }));
-
-  return NextResponse.json(hydrated);
+  return NextResponse.json(await withAssignedProfiles(data || []));
 }
 
 const HOURS_MAP: Record<string, string> = { "8": "low", "12": "medium", "16": "high", "24": "24/7" };
