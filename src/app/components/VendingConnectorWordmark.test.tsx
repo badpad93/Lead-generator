@@ -6,10 +6,11 @@ import VendingConnectorWordmark, { type WordmarkVariant } from "./VendingConnect
 const render = (variant?: WordmarkVariant) => renderToStaticMarkup(createElement(VendingConnectorWordmark, { variant }));
 
 describe("VendingConnectorWordmark", () => {
-  it("stacks bold navy Vending over green Connector on a navy backing by default", () => {
+  it("stacks bold navy Vending over unbacked green Connector by default", () => {
     const html = render();
     expect(html).toMatch(/flex-col[^"]*font-sans font-bold/);
-    expect(html).toMatch(/<span class="[^"]*text-navy[^"]*">Vending<\/span><span class="[^"]*text-vinnie-green[^"]*bg-navy[^"]*">Connector<\/span>/);
+    expect(html).toMatch(/<span class="[^"]*text-navy[^"]*">Vending<\/span><span class="px-1 text-vinnie-green">Connector<\/span>/);
+    expect(html).not.toMatch(/bg-navy|rounded-sm/);
     expect(render("stacked")).toBe(html);
   });
 

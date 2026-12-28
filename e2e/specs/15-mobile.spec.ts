@@ -33,6 +33,7 @@ async function expectWordmark(logo: Locator) {
     expect(b.x + b.width, `${word} right edge`).toBeLessThanOrEqual(outer.x + outer.width + 0.5);
     expect(b.y + b.height, `${word} bottom edge`).toBeLessThanOrEqual(outer.y + outer.height + 0.5);
   }
+  await expect(logo.getByText("Connector", { exact: true })).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
 }
 
 /** Neither old logo PNG, directly or through the image optimizer's URL. */
