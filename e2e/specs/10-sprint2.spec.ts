@@ -3,15 +3,18 @@ import { test, expect, signIn, tokenFor, email, mockState } from "../support";
 // ONB-06: an applicant with an existing account signs in and finds their answers kept.
 test("financing answers survive the sign-in detour, without the date of birth", async ({ page, blockedRequests: _blocked }) => {
   await page.goto("/financing?machine=11111111-2222-4333-8444-555555555555");
-  const form = page.locator("form");
-  await form.locator('input[type="text"]').first().fill("Synthetic Operator");
-  await form.locator('input[type="email"]').fill(email("operator"));
-  await form.locator('input[type="tel"]').fill("512-555-0150");
-  await form.locator('input[type="date"]').fill("1990-01-01");
-  await form.locator("select").first().selectOption("US Citizen");
-  await form.locator("select").nth(1).selectOption("750+");
-  for (const box of await form.locator('input[type="checkbox"]').all()) await box.check();
-  await form.locator('button[type="submit"]').click();
+  const next = page.getByRole("button", { name: "Continue", exact: true });
+  await page.getByLabel("Full Name *").fill("Synthetic Operator");
+  await page.getByLabel("Email *").fill(email("operator"));
+  await page.getByLabel("Phone *").fill("512-555-0150");
+  await page.getByLabel("Date of Birth").fill("1990-01-01");
+  await page.getByLabel("Citizenship Status").selectOption("US Citizen");
+  await next.click();
+  await page.getByLabel("Credit Score Range").selectOption("750+");
+  await next.click();
+  for (const box of await page.getByRole("checkbox").all()) await box.check();
+  await next.click();
+  await page.getByRole("button", { name: "Submit Pre-Qualification Application" }).click();
 
   const link = page.getByRole("link", { name: /Sign in to finish your application/ });
   await expect(link).toBeVisible();
@@ -27,9 +30,11 @@ test("financing answers survive the sign-in detour, without the date of birth", 
 
   await expect(page).toHaveURL(/\/financing\?machine=11111111-2222-4333-8444-555555555555&resume=1/);
   await expect(page.getByTestId("financing-restored")).toBeVisible();
-  await expect(page.locator("form select").nth(1)).toHaveValue("750+");
-  await expect(page.locator('form input[type="date"]')).toHaveValue("");
+  await expect(page.getByLabel("Date of Birth")).toHaveValue("");
+  await expect(page.getByLabel("Citizenship Status")).toHaveValue("US Citizen");
   expect(await page.evaluate(() => sessionStorage.getItem("vc_financing_draft"))).toBeNull();
+  await next.click();
+  await expect(page.getByLabel("Credit Score Range")).toHaveValue("750+");
 });
 
 // ANA-01: leads from the location request form carry their first touch.
