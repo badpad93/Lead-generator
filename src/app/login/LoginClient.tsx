@@ -1,6 +1,7 @@
 "use client";
 import { safeRedirectPath } from "@/lib/safeRedirect";
 import { afterSignIn } from "@/lib/experience/onboardingGate";
+import { LoginRecovery, useLoginRecovery } from "./LoginRecovery";
 
 import { Suspense, useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
@@ -23,11 +24,58 @@ interface LoginBrand {
   accent_color: string;
 }
 
+// Storefront invite consumption for EMAIL/PASSWORD tenants. The
+// invite token stashed at signup was only ever consumed by the
+// OAuth /auth/callback — email signups verify → land here → sign
+// in, and the token sat unconsumed, so the tenant never enrolled
+// and fell into the generic operator flow. Consume it here after
+// a successful sign-in and land them directly on the storefront.
+async function tryConsumeInvite(accessToken: string): Promise<string | null> {
+  const inviteToken = consumeInviteToken();
+  if (inviteToken) {
+    try {
+      const res = await fetch("/api/storefront/enrollment/consume", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({ token: inviteToken }),
+      });
+      if (res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { tenant_slug?: string | null };
+        return data.tenant_slug ? `/coffee/o/${data.tenant_slug}` : "/dashboard";
+      }
+      // Invalid / expired / linked-to-another-tenant — the invite
+      // page renders the correct explanatory state for each.
+      return `/coffee/invite/${inviteToken}`;
+    } catch {
+      return `/coffee/invite/${inviteToken}`;
+    }
+  }
+  // No stashed token (lost across redirects / different browser).
+  // Server-side fallback: if a pending invitation is addressed to
+  // this account's email, claim it — authenticating as the email
+  // is proof of ownership. 404 NO_INVITATION just means "not a
+  // storefront customer" and the normal flow continues.
+  try {
+    const res = await fetch("/api/storefront/enrollment/claim-by-email", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    if (res.ok) {
+      const data = (await res.json().catch(() => ({}))) as { tenant_slug?: string | null };
+      if (data.tenant_slug) return `/coffee/o/${data.tenant_slug}`;
+    }
+  } catch {}
+  return null;
+}
+
 function LoginContent({ initialBrand }: { initialBrand: AuthBrand | null }) {
   const searchParams = useSearchParams();
   const [loading, setLoading] = useState<"google" | "microsoft" | "yahoo" | "email" | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [checking, setChecking] = useState(true);
+  const { checking, recovery } = useLoginRecovery(searchParams.get("redirect"), tryConsumeInvite);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
@@ -39,52 +87,6 @@ function LoginContent({ initialBrand }: { initialBrand: AuthBrand | null }) {
   // auth flow is identical and an unknown slug falls back to generic.
   const storefrontSlug = searchParams.get("storefront") || initialBrand?.slug || null;
 
-  // Storefront invite consumption for EMAIL/PASSWORD tenants. The
-  // invite token stashed at signup was only ever consumed by the
-  // OAuth /auth/callback — email signups verify → land here → sign
-  // in, and the token sat unconsumed, so the tenant never enrolled
-  // and fell into the generic operator flow. Consume it here after
-  // a successful sign-in and land them directly on the storefront.
-  async function tryConsumeInvite(accessToken: string): Promise<string | null> {
-    const inviteToken = consumeInviteToken();
-    if (inviteToken) {
-      try {
-        const res = await fetch("/api/storefront/enrollment/consume", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${accessToken}`,
-          },
-          body: JSON.stringify({ token: inviteToken }),
-        });
-        if (res.ok) {
-          const data = (await res.json().catch(() => ({}))) as { tenant_slug?: string | null };
-          return data.tenant_slug ? `/coffee/o/${data.tenant_slug}` : "/dashboard";
-        }
-        // Invalid / expired / linked-to-another-tenant — the invite
-        // page renders the correct explanatory state for each.
-        return `/coffee/invite/${inviteToken}`;
-      } catch {
-        return `/coffee/invite/${inviteToken}`;
-      }
-    }
-    // No stashed token (lost across redirects / different browser).
-    // Server-side fallback: if a pending invitation is addressed to
-    // this account's email, claim it — authenticating as the email
-    // is proof of ownership. 404 NO_INVITATION just means "not a
-    // storefront customer" and the normal flow continues.
-    try {
-      const res = await fetch("/api/storefront/enrollment/claim-by-email", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${accessToken}` },
-      });
-      if (res.ok) {
-        const data = (await res.json().catch(() => ({}))) as { tenant_slug?: string | null };
-        if (data.tenant_slug) return `/coffee/o/${data.tenant_slug}`;
-      }
-    } catch {}
-    return null;
-  }
   const [storefront, setStorefront] = useState<LoginBrand | null>(initialBrand);
   useEffect(() => {
     // Refresh from the public endpoint only when an explicit slug is in
@@ -118,38 +120,6 @@ function LoginContent({ initialBrand }: { initialBrand: AuthBrand | null }) {
   useEffect(() => {
     const urlError = searchParams.get("error");
     if (urlError) setError(decodeURIComponent(urlError));
-  }, [searchParams]);
-
-  useEffect(() => {
-    const supabase = createBrowserClient();
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
-      if (session?.user) {
-        // Invite consumption first — enrollment is what makes an
-        // invited visitor a customer, so it must run before the
-        // completeness gate can bounce them. Header-auth'd, so it
-        // carries THIS session regardless of stale cookie state.
-        const inviteRedirect = await tryConsumeInvite(session.access_token);
-        if (inviteRedirect) {
-          window.location.href = inviteRedirect;
-          return;
-        }
-        try {
-          const res = await fetch("/api/auth/me", {
-            headers: { Authorization: `Bearer ${session.access_token}` },
-          });
-          // Sprint 2: no profile-completeness gate. A brand-new account
-          // answers "What brings you here?" first; everyone else goes
-          // straight to where they were headed.
-          const profile = res.ok ? await res.json() : null;
-          window.location.href = afterSignIn(session.user, profile, safeRedirectPath(searchParams.get("redirect")));
-          return;
-        } catch {}
-        const redirect = safeRedirectPath(searchParams.get("redirect"));
-        window.location.href = redirect;
-      } else {
-        setChecking(false);
-      }
-    });
   }, [searchParams]);
 
   async function handleGoogleLogin() {
@@ -245,6 +215,8 @@ function LoginContent({ initialBrand }: { initialBrand: AuthBrand | null }) {
       setLoading(null);
     }
   }
+
+  if (recovery) return <LoginRecovery result={recovery} />;
 
   if (checking) {
     // Keep the operator's brand on screen during the session-restore

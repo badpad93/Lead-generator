@@ -5,10 +5,11 @@ import { NextRequest } from "next/server";
  * Middleware-level behavior. The Supabase clients are stubbed so no
  * network call happens; the auth gate is exercised with "no session".
  */
+const authMock = vi.hoisted(() => ({ user: null as Record<string, unknown> | null }));
 vi.mock("@supabase/ssr", () => ({
   createServerClient: () => ({
     auth: {
-      getUser: async () => ({ data: { user: null }, error: null }),
+      getUser: async () => ({ data: { user: authMock.user }, error: null }),
       getSession: async () => ({ data: { session: null } }),
     },
   }),
@@ -33,6 +34,7 @@ function req(path: string, host = PREVIEW_HOST, cookies: Record<string, string> 
 }
 
 beforeEach(() => {
+  authMock.user = null;
   for (const k of ["VERCEL_ENV", "NODE_ENV"]) saved[k] = process.env[k];
   process.env.NEXT_PUBLIC_SUPABASE_URL ||= "https://example.supabase.co";
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||= "anon-placeholder";
@@ -272,3 +274,36 @@ describe("Marketplace discovery is public", () => {
   });
 });
 
+
+describe("native social login recovery entry", () => {
+  const nativeUser = (provider: string) => ({
+    id: "abcd1234-0000-4000-8000-000000000001",
+    email: "synthetic@example.test",
+    email_confirmed_at: "2026-12-01T00:00:00Z",
+    app_metadata: { provider },
+  });
+  const unlocked = { vc_sf_lock: "abcd1234.-" };
+  beforeEach(() => { process.env.VERCEL_ENV = "preview"; });
+  it.each(["google", "azure", "microsoft"])("lets verified %s sessions render login with non-dashboard return intact", async (provider) => {
+    authMock.user = nativeUser(provider);
+    const res = await proxy(req("/login?redirect=%2Ffinancing", PREVIEW_HOST, unlocked));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("location")).toBeNull();
+  });
+  it.each(["email", "yahoo"])("retains immediate redirect for %s accounts", async (provider) => {
+    authMock.user = { ...nativeUser(provider), user_metadata: { provider: "google" } };
+    const res = await proxy(req("/login?redirect=%2Ffinancing", PREVIEW_HOST, unlocked));
+    expect(res.headers.get("location")).toBe(`https://${PREVIEW_HOST}/financing`);
+  });
+  it("retains the enrolled storefront lock before native recovery", async () => {
+    authMock.user = nativeUser("google");
+    const res = await proxy(req("/login?redirect=%2Ffinancing", PREVIEW_HOST, { vc_sf_lock: "abcd1234.twelve28" }));
+    expect(res.headers.get("location")).toBe(`https://${PREVIEW_HOST}/coffee/o/twelve28`);
+  });
+  it("does not change the root, signup, or join redirects", async () => {
+    authMock.user = nativeUser("google");
+    for (const p of ["/", "/signup", "/join"]) {
+      expect((await proxy(req(p, PREVIEW_HOST, unlocked))).headers.get("location")).toBe(`https://${PREVIEW_HOST}/dashboard`);
+    }
+  });
+});
