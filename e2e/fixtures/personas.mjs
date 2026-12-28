@@ -45,8 +45,16 @@ function profileFor(key) {
 
 function salesFixtures() {
   const rep = personaId("salesRep");
+  const leader = personaId("salesLeader");
   return {
-    sales_leads: [{ id: "10000000-0000-4000-8000-000000000001", business_name: "Synthetic Prospect", owner_id: rep, assigned_to: rep, status: "new", created_at: "2026-12-02T00:00:00.000Z" }],
+    sales_leads: [
+      { id: "10000000-0000-4000-8000-000000000001", business_name: "Synthetic Prospect", owner_id: rep, assigned_to: rep, status: "new", created_at: "2026-12-02T00:00:00.000Z" },
+      // S4-01 follow-up queue: one overdue follow-up for the rep, and three it must never show them.
+      { id: "10000000-0000-4000-8000-000000000002", business_name: "Synthetic Overdue Prospect", contact_name: "Synthetic Contact", phone: "512-555-0170", owner_id: rep, assigned_to: rep, status: "contacted", last_contacted_at: "2026-12-04T15:00:00.000Z", next_followup_at: "2026-12-10T06:00:00.000Z", created_at: "2026-12-03T00:00:00.000Z" },
+      { id: "10000000-0000-4000-8000-000000000003", business_name: "Synthetic Team Prospect", owner_id: leader, assigned_to: leader, status: "call_1", last_contacted_at: "2026-12-05T15:00:00.000Z", next_followup_at: "2026-12-11T06:00:00.000Z", created_at: "2026-12-03T00:00:00.000Z" },
+      { id: "10000000-0000-4000-8000-000000000004", business_name: "Synthetic Lost Prospect", owner_id: rep, assigned_to: rep, status: "lost", last_contacted_at: "2026-12-05T15:00:00.000Z", next_followup_at: "2026-12-09T06:00:00.000Z", created_at: "2026-12-03T00:00:00.000Z" },
+      { id: "10000000-0000-4000-8000-000000000005", business_name: "Synthetic Later Prospect", owner_id: rep, assigned_to: rep, status: "contacted", last_contacted_at: "2026-12-05T15:00:00.000Z", next_followup_at: "2099-01-05T06:00:00.000Z", created_at: "2026-12-03T00:00:00.000Z" },
+    ],
     sales_orders: [{
       id: "20000000-0000-4000-8000-000000000001", order_number: "SO-E2E-0001", lead_id: "10000000-0000-4000-8000-000000000001",
       rep_id: rep, created_by: rep, status: "approved", payment_status: "unpaid", total: 4999, deposit_amount: 1000,

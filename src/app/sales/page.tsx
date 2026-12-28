@@ -25,6 +25,7 @@ import {
   UserCheck,
 } from "lucide-react";
 import Link from "next/link";
+import FollowUpSummary from "./FollowUpSummary";
 
 type Period = "daily" | "weekly" | "monthly" | "quarterly" | "yearly" | "ytd" | "custom";
 
@@ -264,6 +265,9 @@ export default function SalesDashboard() {
         </div>
       ) : (
         <div className="space-y-6">
+          {/* S4-01: lead follow-ups due and leads not yet contacted. */}
+          {token && <FollowUpSummary token={token} />}
+
           {/* Referral link for commission tracking */}
           {userId && (
             <div className="rounded-xl border border-green-200 bg-green-50/50 p-5">
