@@ -1,9 +1,10 @@
-import { test, expect } from "../support";
+import { test, expect, signIn } from "../support";
 import type { Locator, Page } from "@playwright/test";
 
 // Sprint 3 mobile pass: logo, touch targets, horizontal overflow, the
 // floating financing button and hero video loading on phone, tablet and
-// desktop widths. Public pages only; no accounts or data involved.
+// desktop widths. Public pages, plus one header check signed in as a synthetic
+// persona.
 
 const DEVICES = {
   "small phone": { width: 320, height: 640 },
@@ -18,6 +19,36 @@ async function box(l: Locator) {
   const b = await l.boundingBox();
   expect(b, "element is laid out").not.toBeNull();
   return b!;
+}
+
+/** Both words are rendered inside the home link's box. */
+async function expectWordmark(logo: Locator) {
+  const outer = await box(logo);
+  for (const word of ["Vending", "Connector"]) {
+    const line = logo.getByText(word, { exact: true });
+    await expect(line).toBeVisible();
+    const b = await box(line);
+    expect(b.x, `${word} left edge`).toBeGreaterThanOrEqual(outer.x - 0.5);
+    expect(b.y, `${word} top edge`).toBeGreaterThanOrEqual(outer.y - 0.5);
+    expect(b.x + b.width, `${word} right edge`).toBeLessThanOrEqual(outer.x + outer.width + 0.5);
+    expect(b.y + b.height, `${word} bottom edge`).toBeLessThanOrEqual(outer.y + outer.height + 0.5);
+  }
+}
+
+/** Neither old logo PNG, directly or through the image optimizer's URL. */
+async function expectNoOldLogo(region: Locator) {
+  await expect(region.first()).toBeAttached();
+  for (const html of await region.evaluateAll((nodes) => nodes.map((n) => n.outerHTML))) {
+    expect(html).not.toMatch(/logo-vc(-wordmark)?\.png/);
+  }
+}
+
+/** Keyboard focus landed here and draws an outline a person can see. */
+async function expectVisibleFocus(link: Locator) {
+  await expect(link).toBeFocused();
+  await expect(link).toHaveCSS("outline-style", "solid");
+  await expect(link).toHaveCSS("outline-width", "2px");
+  await expect(link).not.toHaveCSS("outline-color", "rgba(0, 0, 0, 0)");
 }
 
 async function horizontalOverflow(page: Page): Promise<number> {
@@ -36,8 +67,10 @@ for (const [name, viewport] of Object.entries(DEVICES)) {
       }
       await page.goto("/");
       const logo = page.getByTestId("navbar-logo");
-      await expect(logo.locator("img")).toHaveAttribute("alt", "Vending Connector");
-      await expect(logo.locator("img")).toHaveAttribute("src", /logo-vc-wordmark/);
+      await expect(logo).toHaveAccessibleName("Vending Connector home");
+      await expectWordmark(logo);
+      await expectNoOldLogo(page.locator("header").filter({ has: logo }));
+      await expectNoOldLogo(page.locator("footer"));
       const logoBox = await box(logo);
       expect(logoBox.width, "wordmark, not the bare mark").toBeGreaterThan(60);
       if (viewport.width < 1280) {
@@ -51,10 +84,54 @@ for (const [name, viewport] of Object.entries(DEVICES)) {
           expect(s.x, "mode switch clears the logo").toBeGreaterThanOrEqual(logoBox.x + logoBox.width);
           expect(s.x + s.width, "mode switch clears the menu button").toBeLessThanOrEqual(menuBox.x);
         }
+        await menu.click();
+        const drawer = page.getByTestId("mobile-nav");
+        await expect(drawer).toBeVisible();
+        await expectNoOldLogo(drawer);
       }
     });
   });
 }
+
+test.describe("keyboard", () => {
+  test("the header and footer home links take focus and show it", async ({ page, blockedRequests: _blocked }) => {
+    await page.goto("/how-it-works");
+    const logo = page.getByTestId("navbar-logo");
+    await expect(logo).toBeVisible();
+    for (let i = 0; i < 10; i++) {
+      await page.keyboard.press("Tab");
+      if (await logo.evaluate((el) => el === document.activeElement)) break;
+    }
+    await expectVisibleFocus(logo);
+
+    // Step back into the footer's home link from the phone link that follows it.
+    const footer = page.locator("footer");
+    await footer.locator('a[href^="tel:"]').focus();
+    await page.keyboard.press("Shift+Tab");
+    await expectVisibleFocus(footer.getByRole("link", { name: "Vending Connector home" }));
+  });
+});
+
+test.describe("signed in on a small phone", () => {
+  test.use({ viewport: DEVICES["small phone"] });
+
+  test("the wordmark, mode switch and menu button do not overlap", async ({ page, blockedRequests: _blocked }) => {
+    await signIn(page, "operator");
+    await page.goto("/how-it-works");
+    const header = page.locator("header").filter({ has: page.getByTestId("navbar-logo") });
+    const switchSlot = header.locator('[data-testid="mode-switch"], [data-testid="mode-switch-placeholder"]');
+    await expect(switchSlot).toHaveCount(1);
+    const logo = header.getByTestId("navbar-logo");
+    await expectWordmark(logo);
+    const l = await box(logo);
+    const s = await box(switchSlot);
+    const m = await box(header.getByRole("button", { name: "Open menu" }));
+    expect(s.x, "mode switch clears the wordmark").toBeGreaterThanOrEqual(l.x + l.width);
+    expect(s.x + s.width, "mode switch clears the menu button").toBeLessThanOrEqual(m.x);
+    expect(m.x + m.width).toBeLessThanOrEqual(DEVICES["small phone"].width);
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  });
+});
 
 test.describe("phone", () => {
   test.use({ viewport: DEVICES.phone, hasTouch: true });
