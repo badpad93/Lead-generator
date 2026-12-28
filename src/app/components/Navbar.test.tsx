@@ -42,6 +42,13 @@ describe("Navbar mode switch", () => {
     expect(html).not.toMatch(/logo-vc(-wordmark)?\.png/);
   });
 
+  it("keeps the brand link keyboard-focusable with a visible focus outline", () => {
+    const brand = html.match(/<a [^>]*aria-label="Vending Connector home"[^>]*>/)?.[0] ?? "";
+    expect(brand).toContain('href="/"');
+    expect(brand).not.toContain("tabindex");
+    for (const cls of ["focus-visible:outline-2", "focus-visible:outline-offset-2", "focus-visible:outline-navy"]) expect(brand).toContain(cls);
+  });
+
   it("marks the drawer's V as decorative beside the visible brand name", () => {
     expect(html).toMatch(/<span aria-hidden="true" class="[^"]*rounded-full bg-white[^"]*"><span class="[^"]*">V<\/span><\/span><span class="[^"]*">Vending Connector<\/span>/);
   });

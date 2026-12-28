@@ -43,6 +43,14 @@ async function expectNoOldLogo(region: Locator) {
   }
 }
 
+/** Keyboard focus landed here and draws an outline a person can see. */
+async function expectVisibleFocus(link: Locator) {
+  await expect(link).toBeFocused();
+  await expect(link).toHaveCSS("outline-style", "solid");
+  await expect(link).toHaveCSS("outline-width", "2px");
+  await expect(link).not.toHaveCSS("outline-color", "rgba(0, 0, 0, 0)");
+}
+
 async function horizontalOverflow(page: Page): Promise<number> {
   return page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 }
@@ -84,6 +92,25 @@ for (const [name, viewport] of Object.entries(DEVICES)) {
     });
   });
 }
+
+test.describe("keyboard", () => {
+  test("the header and footer home links take focus and show it", async ({ page, blockedRequests: _blocked }) => {
+    await page.goto("/how-it-works");
+    const logo = page.getByTestId("navbar-logo");
+    await expect(logo).toBeVisible();
+    for (let i = 0; i < 10; i++) {
+      await page.keyboard.press("Tab");
+      if (await logo.evaluate((el) => el === document.activeElement)) break;
+    }
+    await expectVisibleFocus(logo);
+
+    // Step back into the footer's home link from the phone link that follows it.
+    const footer = page.locator("footer");
+    await footer.locator('a[href^="tel:"]').focus();
+    await page.keyboard.press("Shift+Tab");
+    await expectVisibleFocus(footer.getByRole("link", { name: "Vending Connector home" }));
+  });
+});
 
 test.describe("signed in on a small phone", () => {
   test.use({ viewport: DEVICES["small phone"] });
