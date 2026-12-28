@@ -25,7 +25,10 @@ export function isNativeContactRecoveryUser(user: {
   app_metadata?: Record<string, unknown> | null;
 } | null | undefined): boolean {
   if (!user?.email || !user.email_confirmed_at) return false;
-  const meta = user.app_metadata;
+  return isNativeProviderMetadata(user.app_metadata);
+}
+
+function isNativeProviderMetadata(meta: Record<string, unknown> | null | undefined): boolean {
   const native = (p: unknown) => typeof p === "string" && ["google", "azure", "microsoft"].includes(p.toLowerCase());
   if (typeof meta?.provider === "string") return native(meta.provider);
   return Array.isArray(meta?.providers) && meta.providers.length > 0 && meta.providers.every(native);

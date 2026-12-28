@@ -1,8 +1,7 @@
 "use client";
 import { safeRedirectPath } from "@/lib/safeRedirect";
 import { afterSignIn } from "@/lib/experience/onboardingGate";
-import { isNativeContactRecoveryUser, needsNativeSignupContact } from "@/lib/signupContact";
-import OAuthContact, { type ContactStep } from "@/app/signup/OAuthContact";
+import { LoginRecovery, useLoginRecovery } from "./LoginRecovery";
 
 import { Suspense, useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
@@ -25,14 +24,58 @@ interface LoginBrand {
   accent_color: string;
 }
 
+// Storefront invite consumption for EMAIL/PASSWORD tenants. The
+// invite token stashed at signup was only ever consumed by the
+// OAuth /auth/callback — email signups verify → land here → sign
+// in, and the token sat unconsumed, so the tenant never enrolled
+// and fell into the generic operator flow. Consume it here after
+// a successful sign-in and land them directly on the storefront.
+async function tryConsumeInvite(accessToken: string): Promise<string | null> {
+  const inviteToken = consumeInviteToken();
+  if (inviteToken) {
+    try {
+      const res = await fetch("/api/storefront/enrollment/consume", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({ token: inviteToken }),
+      });
+      if (res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { tenant_slug?: string | null };
+        return data.tenant_slug ? `/coffee/o/${data.tenant_slug}` : "/dashboard";
+      }
+      // Invalid / expired / linked-to-another-tenant — the invite
+      // page renders the correct explanatory state for each.
+      return `/coffee/invite/${inviteToken}`;
+    } catch {
+      return `/coffee/invite/${inviteToken}`;
+    }
+  }
+  // No stashed token (lost across redirects / different browser).
+  // Server-side fallback: if a pending invitation is addressed to
+  // this account's email, claim it — authenticating as the email
+  // is proof of ownership. 404 NO_INVITATION just means "not a
+  // storefront customer" and the normal flow continues.
+  try {
+    const res = await fetch("/api/storefront/enrollment/claim-by-email", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    if (res.ok) {
+      const data = (await res.json().catch(() => ({}))) as { tenant_slug?: string | null };
+      if (data.tenant_slug) return `/coffee/o/${data.tenant_slug}`;
+    }
+  } catch {}
+  return null;
+}
+
 function LoginContent({ initialBrand }: { initialBrand: AuthBrand | null }) {
   const searchParams = useSearchParams();
   const [loading, setLoading] = useState<"google" | "microsoft" | "yahoo" | "email" | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [checking, setChecking] = useState(true);
-  const [contactStep, setContactStep] = useState<ContactStep | null>(null);
-  const [recoveryError, setRecoveryError] = useState(false);
-  const [signingOut, setSigningOut] = useState(false);
+  const { checking, recovery } = useLoginRecovery(searchParams.get("redirect"), tryConsumeInvite);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
@@ -44,52 +87,6 @@ function LoginContent({ initialBrand }: { initialBrand: AuthBrand | null }) {
   // auth flow is identical and an unknown slug falls back to generic.
   const storefrontSlug = searchParams.get("storefront") || initialBrand?.slug || null;
 
-  // Storefront invite consumption for EMAIL/PASSWORD tenants. The
-  // invite token stashed at signup was only ever consumed by the
-  // OAuth /auth/callback — email signups verify → land here → sign
-  // in, and the token sat unconsumed, so the tenant never enrolled
-  // and fell into the generic operator flow. Consume it here after
-  // a successful sign-in and land them directly on the storefront.
-  async function tryConsumeInvite(accessToken: string): Promise<string | null> {
-    const inviteToken = consumeInviteToken();
-    if (inviteToken) {
-      try {
-        const res = await fetch("/api/storefront/enrollment/consume", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${accessToken}`,
-          },
-          body: JSON.stringify({ token: inviteToken }),
-        });
-        if (res.ok) {
-          const data = (await res.json().catch(() => ({}))) as { tenant_slug?: string | null };
-          return data.tenant_slug ? `/coffee/o/${data.tenant_slug}` : "/dashboard";
-        }
-        // Invalid / expired / linked-to-another-tenant — the invite
-        // page renders the correct explanatory state for each.
-        return `/coffee/invite/${inviteToken}`;
-      } catch {
-        return `/coffee/invite/${inviteToken}`;
-      }
-    }
-    // No stashed token (lost across redirects / different browser).
-    // Server-side fallback: if a pending invitation is addressed to
-    // this account's email, claim it — authenticating as the email
-    // is proof of ownership. 404 NO_INVITATION just means "not a
-    // storefront customer" and the normal flow continues.
-    try {
-      const res = await fetch("/api/storefront/enrollment/claim-by-email", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${accessToken}` },
-      });
-      if (res.ok) {
-        const data = (await res.json().catch(() => ({}))) as { tenant_slug?: string | null };
-        if (data.tenant_slug) return `/coffee/o/${data.tenant_slug}`;
-      }
-    } catch {}
-    return null;
-  }
   const [storefront, setStorefront] = useState<LoginBrand | null>(initialBrand);
   useEffect(() => {
     // Refresh from the public endpoint only when an explicit slug is in
@@ -123,77 +120,6 @@ function LoginContent({ initialBrand }: { initialBrand: AuthBrand | null }) {
   useEffect(() => {
     const urlError = searchParams.get("error");
     if (urlError) setError(decodeURIComponent(urlError));
-  }, [searchParams]);
-
-  useEffect(() => {
-    const supabase = createBrowserClient();
-    let cancelled = false;
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
-      if (cancelled) return;
-      if (session?.user) {
-        // Invite consumption first — enrollment is what makes an
-        // invited visitor a customer, so it must run before the
-        // completeness gate can bounce them. Header-auth'd, so it
-        // carries THIS session regardless of stale cookie state.
-        const inviteRedirect = await tryConsumeInvite(session.access_token);
-        if (cancelled) return;
-        if (inviteRedirect) {
-          window.location.href = inviteRedirect;
-          return;
-        }
-        // Re-read the authenticated identity rather than relying on a stale
-        // browser session's metadata. This recovery is a login UX step, not
-        // an access-control check on unrelated pages.
-        let native = isNativeContactRecoveryUser(session.user);
-        try {
-          const { data: { user }, error: userError } = await supabase.auth.getUser();
-          if (cancelled) return;
-          if (userError || !user || user.id !== session.user.id) throw new Error("Identity unavailable");
-          native = isNativeContactRecoveryUser(user);
-          const res = await fetch("/api/auth/me", {
-            headers: { Authorization: `Bearer ${session.access_token}` },
-          });
-          const profile = res.ok ? await res.json() : null;
-          if (cancelled) return;
-          const requested = safeRedirectPath(searchParams.get("redirect"));
-          // Do not return a recovered session to another auth entry and
-          // repeat the same login flow.
-          const target = native && ["/login", "/signup", "/join"].includes(new URL(requested, window.location.origin).pathname.replace(/\/+$/, ""))
-            ? "/dashboard" : requested;
-          if (native && (!profile || typeof profile.role !== "string")) throw new Error("Profile unavailable");
-          if (native && needsNativeSignupContact(profile)) {
-            if (!user.email) throw new Error("Email unavailable");
-            setContactStep({
-              email: user.email,
-              initial: profile,
-              async save(contact) {
-                const saved = await fetch("/api/auth/signup-lead", {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
-                  body: JSON.stringify(contact),
-                });
-                if (!saved.ok) throw new Error("Save failed");
-                if (!cancelled) window.location.href = afterSignIn(user, profile, target);
-              },
-            });
-            return;
-          }
-          window.location.href = afterSignIn(user, profile, target);
-          return;
-        } catch {
-          if (cancelled) return;
-          if (native) {
-            setRecoveryError(true);
-            return;
-          }
-        }
-        const redirect = safeRedirectPath(searchParams.get("redirect"));
-        window.location.href = redirect;
-      } else {
-        setChecking(false);
-      }
-    }).catch(() => { if (!cancelled) setRecoveryError(true); });
-    return () => { cancelled = true; };
   }, [searchParams]);
 
   async function handleGoogleLogin() {
@@ -290,33 +216,7 @@ function LoginContent({ initialBrand }: { initialBrand: AuthBrand | null }) {
     }
   }
 
-  if (contactStep || recoveryError) {
-    return (
-      <div className="mx-auto max-w-md px-4 py-8">
-        {contactStep && <OAuthContact {...contactStep} />}
-        {recoveryError && (
-          <div role="alert" className="space-y-4 text-center">
-            <p>Unable to load your account details. Please try again.</p>
-            <button type="button" className="underline" onClick={() => window.location.reload()}>Retry</button>
-          </div>
-        )}
-        <button type="button" disabled={signingOut} className="block mx-auto mt-4 text-sm underline"
-          onClick={async () => {
-            setSigningOut(true);
-            try {
-              const { error: signOutError } = await createBrowserClient().auth.signOut();
-              if (signOutError) throw signOutError;
-              window.location.replace("/login");
-            } catch {
-              setSigningOut(false);
-              setRecoveryError(true);
-            }
-          }}>
-          {signingOut ? "Signing out…" : "Sign out"}
-        </button>
-      </div>
-    );
-  }
+  if (recovery) return <LoginRecovery result={recovery} />;
 
   if (checking) {
     // Keep the operator's brand on screen during the session-restore
