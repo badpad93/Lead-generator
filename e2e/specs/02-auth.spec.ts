@@ -44,7 +44,9 @@ test("restored native signup session resumes required contact before the origina
   await fillSignupContact(page);
   await page.route("**/api/auth/signup-lead", (route) => route.fulfill({ status: 503, body: "{}" }));
   await page.getByRole("button", { name: "Save and continue" }).click();
-  await expect(page.getByRole("alert")).toContainText("couldn\x27t save");
+  await expect(
+    page.getByRole("alert").filter({ hasText: "couldn't save" })
+  ).toBeVisible();
   await expect(page).toHaveURL(/\/login\?/);
   await page.unroute("**/api/auth/signup-lead");
   await page.getByRole("button", { name: "Save and continue" }).click();
