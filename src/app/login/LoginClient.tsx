@@ -1,6 +1,8 @@
 "use client";
 import { safeRedirectPath } from "@/lib/safeRedirect";
 import { afterSignIn } from "@/lib/experience/onboardingGate";
+import { isNativeContactRecoveryUser, needsNativeSignupContact } from "@/lib/signupContact";
+import OAuthContact, { type ContactStep } from "@/app/signup/OAuthContact";
 
 import { Suspense, useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
@@ -28,6 +30,9 @@ function LoginContent({ initialBrand }: { initialBrand: AuthBrand | null }) {
   const [loading, setLoading] = useState<"google" | "microsoft" | "yahoo" | "email" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [checking, setChecking] = useState(true);
+  const [contactStep, setContactStep] = useState<ContactStep | null>(null);
+  const [recoveryError, setRecoveryError] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
@@ -122,34 +127,73 @@ function LoginContent({ initialBrand }: { initialBrand: AuthBrand | null }) {
 
   useEffect(() => {
     const supabase = createBrowserClient();
+    let cancelled = false;
     supabase.auth.getSession().then(async ({ data: { session } }) => {
+      if (cancelled) return;
       if (session?.user) {
         // Invite consumption first — enrollment is what makes an
         // invited visitor a customer, so it must run before the
         // completeness gate can bounce them. Header-auth'd, so it
         // carries THIS session regardless of stale cookie state.
         const inviteRedirect = await tryConsumeInvite(session.access_token);
+        if (cancelled) return;
         if (inviteRedirect) {
           window.location.href = inviteRedirect;
           return;
         }
+        // Re-read the authenticated identity rather than relying on a stale
+        // browser session's metadata. This recovery is a login UX step, not
+        // an access-control check on unrelated pages.
+        let native = isNativeContactRecoveryUser(session.user);
         try {
+          const { data: { user }, error: userError } = await supabase.auth.getUser();
+          if (cancelled) return;
+          if (userError || !user || user.id !== session.user.id) throw new Error("Identity unavailable");
+          native = isNativeContactRecoveryUser(user);
           const res = await fetch("/api/auth/me", {
             headers: { Authorization: `Bearer ${session.access_token}` },
           });
-          // Sprint 2: no profile-completeness gate. A brand-new account
-          // answers "What brings you here?" first; everyone else goes
-          // straight to where they were headed.
           const profile = res.ok ? await res.json() : null;
-          window.location.href = afterSignIn(session.user, profile, safeRedirectPath(searchParams.get("redirect")));
+          if (cancelled) return;
+          const requested = safeRedirectPath(searchParams.get("redirect"));
+          // Do not return a recovered session to another auth entry and
+          // repeat the same login flow.
+          const target = native && ["/login", "/signup", "/join"].includes(new URL(requested, window.location.origin).pathname.replace(/\/+$/, ""))
+            ? "/dashboard" : requested;
+          if (native && (!profile || typeof profile.role !== "string")) throw new Error("Profile unavailable");
+          if (native && needsNativeSignupContact(profile)) {
+            if (!user.email) throw new Error("Email unavailable");
+            setContactStep({
+              email: user.email,
+              initial: profile,
+              async save(contact) {
+                const saved = await fetch("/api/auth/signup-lead", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
+                  body: JSON.stringify(contact),
+                });
+                if (!saved.ok) throw new Error("Save failed");
+                if (!cancelled) window.location.href = afterSignIn(user, profile, target);
+              },
+            });
+            return;
+          }
+          window.location.href = afterSignIn(user, profile, target);
           return;
-        } catch {}
+        } catch {
+          if (cancelled) return;
+          if (native) {
+            setRecoveryError(true);
+            return;
+          }
+        }
         const redirect = safeRedirectPath(searchParams.get("redirect"));
         window.location.href = redirect;
       } else {
         setChecking(false);
       }
-    });
+    }).catch(() => { if (!cancelled) setRecoveryError(true); });
+    return () => { cancelled = true; };
   }, [searchParams]);
 
   async function handleGoogleLogin() {
@@ -244,6 +288,34 @@ function LoginContent({ initialBrand }: { initialBrand: AuthBrand | null }) {
       setError(e instanceof Error ? e.message : "Sign in failed");
       setLoading(null);
     }
+  }
+
+  if (contactStep || recoveryError) {
+    return (
+      <div className="mx-auto max-w-md px-4 py-8">
+        {contactStep && <OAuthContact {...contactStep} />}
+        {recoveryError && (
+          <div role="alert" className="space-y-4 text-center">
+            <p>Unable to load your account details. Please try again.</p>
+            <button type="button" className="underline" onClick={() => window.location.reload()}>Retry</button>
+          </div>
+        )}
+        <button type="button" disabled={signingOut} className="block mx-auto mt-4 text-sm underline"
+          onClick={async () => {
+            setSigningOut(true);
+            try {
+              const { error: signOutError } = await createBrowserClient().auth.signOut();
+              if (signOutError) throw signOutError;
+              window.location.replace("/login");
+            } catch {
+              setSigningOut(false);
+              setRecoveryError(true);
+            }
+          }}>
+          {signingOut ? "Signing out…" : "Sign out"}
+        </button>
+      </div>
+    );
   }
 
   if (checking) {

@@ -13,6 +13,7 @@ import { canonicalRedirectTarget } from "@/lib/canonicalHost";
 import { isTokenPage, TOKEN_PAGE_PREFIXES, TOKEN_PAGE_ROBOTS } from "@/lib/tokenPages";
 import { EXPERIENCE_V2 } from "@/lib/experience/flag";
 import { joinNext, usesJoinPage } from "@/lib/experience/joinContexts";
+import { isNativeContactRecoveryUser } from "@/lib/signupContact";
 
 /**
  * Auth model: allowlist-based.
@@ -399,6 +400,13 @@ export async function proxy(req: NextRequest) {
     }
     return res;
   };
+
+  // Only the login entry can recover an interrupted native social signup.
+  // Keep tenant lock precedence and let the existing login client read the
+  // persisted profile; never add a global contact gate or inspect editable metadata here.
+  if (pathname === "/login" && user && !customerLockSlug && isNativeContactRecoveryUser(user)) {
+    return stampLock(response);
+  }
 
   if ((isAuthPage || pathname === "/") && user) {
     return stampLock(NextResponse.redirect(signedInLanding(req, customerLockSlug)));
