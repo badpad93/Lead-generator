@@ -1,7 +1,7 @@
 import Link from "next/link";
-import Image from "next/image";
 import { Phone } from "lucide-react";
 import { TOOLTIP_COPY } from "@/lib/tooltipCopy";
+import VendingConnectorWordmark from "@/app/components/VendingConnectorWordmark";
 
 /**
  * Footer links (Sprint 3): the public service and marketing pages, so
@@ -56,15 +56,8 @@ export default function Footer() {
         <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-5">
           {/* Brand Column */}
           <div className="lg:col-span-1">
-            <Link href="/" className="inline-flex items-center gap-2.5" aria-label="Vending Connector home">
-              <Image
-                src="/logo-vc.png"
-                alt="Vending Connector"
-                width={653}
-                height={1029}
-                className="h-8 w-auto"
-              />
-              <span className="text-lg font-bold text-white">Vending Connector</span>
+            <Link href="/" className="inline-flex rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" aria-label="Vending Connector home">
+              <VendingConnectorWordmark variant="dark" className="text-lg" />
             </Link>
             <p className="mt-3 text-sm leading-relaxed text-gray-400">
               The smarter way to connect vending machine operators with prime

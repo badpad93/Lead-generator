@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { usePathname } from "next/navigation";
-import Image from "next/image";
 import Link from "next/link";
 import { Menu } from "lucide-react";
+import VendingConnectorWordmark from "@/app/components/VendingConnectorWordmark";
 import { ModeSwitch } from "@/app/components/ModeSwitch";
 import { useVinnieEnabled } from "@/app/components/useVinnieEnabled";
 import { guestNavigation } from "@/lib/experience/guestNav";
@@ -21,13 +21,13 @@ import { useNavState, type NavState } from "./nav/useNavState";
  * seven), with settings and support in the account menu.
  */
 
-/** The full wordmark at every width (the bare VC mark on phones didn't say
+/** The full wordmark at every width (a bare initial on phones wouldn't say
  * whose site this is), a size smaller on phones so it fits beside the mode
  * switch and the menu button on a 320px screen. */
 function Brand({ home }: { home: string }) {
   return (
-    <Link href={home} className="flex shrink-0 items-center" aria-label="Vending Connector home" data-testid="navbar-logo">
-      <Image src="/logo-vc-wordmark.png" alt="Vending Connector" width={1055} height={466} priority className="h-8 w-auto min-[520px]:h-10" />
+    <Link href={home} className="flex shrink-0 items-center rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy" aria-label="Vending Connector home" data-testid="navbar-logo">
+      <VendingConnectorWordmark className="text-[13px] min-[520px]:text-[16px]" />
     </Link>
   );
 }

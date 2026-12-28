@@ -33,12 +33,21 @@ describe("Navbar mode switch", () => {
 
   it("swaps the wordmark for the compact mark below 520px so mark, switch, and menu button always fit", () => {
     // Legacy header (NEXT_PUBLIC_EXPERIENCE_V2=off); the live header is PrimaryNav.
-    expect(html).toMatch(/src="[^"]*logo-vc\.png[^"]*"[^>]*class="h-8 w-auto min-\[520px\]:hidden"|class="h-8 w-auto min-\[520px\]:hidden"[^>]*src="[^"]*logo-vc\.png/);
-    expect(html).toMatch(/logo-vc-wordmark\.png[^>]*class="hidden h-10 w-auto min-\[520px\]:block"|class="hidden h-10 w-auto min-\[520px\]:block"[^>]*logo-vc-wordmark\.png/);
+    expect(html).toMatch(/<span class="min-\[520px\]:hidden"><span class="[^"]*">V<\/span><\/span>/);
+    expect(html).toMatch(/<span class="hidden min-\[520px\]:block"><span class="[^"]*"><span class="[^"]*">Vending<\/span><span class="[^"]*">Connector<\/span>/);
+  });
+
+  it("names the home link and references neither old logo image", () => {
+    expect(html).toMatch(/<a [^>]*aria-label="Vending Connector home"[^>]*href="\/"/);
+    expect(html).not.toMatch(/logo-vc(-wordmark)?\.png/);
+  });
+
+  it("marks the drawer's V as decorative beside the visible brand name", () => {
+    expect(html).toMatch(/<span aria-hidden="true" class="[^"]*rounded-full bg-white[^"]*"><span class="[^"]*">V<\/span><\/span><span class="[^"]*">Vending Connector<\/span>/);
   });
 
   it("keeps every pre-existing top-level element", () => {
-    expect(html).toContain('alt="Vending Connector"');
+    expect(html).toContain('aria-label="Vending Connector home"');
     expect(html).toContain('aria-label="Open menu"');
     expect(html).toContain("Request Location Services");
   });

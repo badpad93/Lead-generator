@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
-import Image from "next/image";
+import VendingConnectorWordmark from "@/app/components/VendingConnectorWordmark";
 import { useRouter, usePathname } from "next/navigation";
 import { Menu, X, ChevronRight, ChevronDown, LogOut, LayoutDashboard, User, Shield, ShoppingBag, ScrollText, Heart, Briefcase, Coffee, Globe } from "lucide-react";
 import { createBrowserClient } from "@/lib/supabase";
@@ -341,27 +341,17 @@ export default function Navbar() {
         }`}
       >
         <nav className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-          {/* Brand — full wordmark on wider screens; the compact VC mark
+          {/* Brand — full wordmark on wider screens; the compact V mark
               alone below 520px, where the wordmark, mode selector, and menu
               button no longer fit side by side. */}
           <div className="flex shrink-0 items-center gap-3">
-            <Link href="/" className="flex shrink-0 items-center" aria-label="Vending Connector home">
-              <Image
-                src="/logo-vc.png"
-                alt="Vending Connector"
-                width={653}
-                height={1029}
-                priority
-                className="h-8 w-auto min-[520px]:hidden"
-              />
-              <Image
-                src="/logo-vc-wordmark.png"
-                alt="Vending Connector"
-                width={1055}
-                height={466}
-                priority
-                className="hidden h-10 w-auto min-[520px]:block"
-              />
+            <Link href="/" className="flex shrink-0 items-center rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy" aria-label="Vending Connector home">
+              <span className="min-[520px]:hidden">
+                <VendingConnectorWordmark variant="compact" className="text-[32px]" />
+              </span>
+              <span className="hidden min-[520px]:block">
+                <VendingConnectorWordmark className="text-[16px]" />
+              </span>
             </Link>
             <ModeSwitch authenticated={isLoggedIn} vinnieEnabled={vinnieEnabled} />
           </div>
@@ -635,15 +625,10 @@ export default function Navbar() {
         {/* Drawer Header */}
         <div className="flex items-center justify-between border-b border-white/20 px-4 py-4">
           <div className="flex items-center gap-2">
-            {/* White disc so the bolt mark stays legible on the drawer header. */}
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white p-1">
-              <Image
-                src="/logo-vc.png"
-                alt="Vending Connector"
-                width={653}
-                height={1029}
-                className="h-6 w-auto"
-              />
+            {/* White disc so the navy mark stays legible on the drawer header.
+                Decorative: the name is spelled out beside it. */}
+            <span aria-hidden="true" className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white p-1">
+              <VendingConnectorWordmark variant="compact" className="text-xl" />
             </span>
             <span className="text-base font-bold text-white">Vending Connector</span>
           </div>
