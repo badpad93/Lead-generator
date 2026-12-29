@@ -7,6 +7,7 @@ import { Plus, Loader2, Search, X, UserPlus, ArrowRight, Trash2, PhoneOff, Phone
 import { ENTITY_TYPES, IMMEDIATE_NEEDS, type SalesLead, type EntityType, type ImmediateNeed } from "@/lib/salesTypes";
 import { exportRowsToCsv } from "@/lib/spreadsheetExport";
 import LeadActivitySection from "./LeadActivitySection";
+import LeadGoalsSection from "./LeadGoalsSection";
 import FollowUpQueue from "./FollowUpQueue";
 import FollowUpControl from "./FollowUpControl";
 
@@ -1749,6 +1750,7 @@ export default function LeadsPage() {
                 <FollowUpControl key={editingLead.id} leadId={editingLead.id} token={token} followUpAt={editingLead.next_followup_at} onSaved={fetchLeads} />
               </div>
             )}
+            {token && <LeadGoalsSection leadId={editingLead.id} token={token} />}
             {token && <LeadActivitySection leadId={editingLead.id} token={token} />}
             <div className="mt-5 flex gap-2 justify-end">
               <button onClick={() => setEditingLead(null)} className="rounded-lg border border-gray-200 px-4 py-2 text-sm text-gray-600 hover:bg-gray-50 cursor-pointer">
