@@ -1,5 +1,7 @@
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { attributionSummary, type Attribution } from "@/lib/attribution";
+import { signupIntentNote } from "@/lib/experience/wizardCopy";
+import type { SignupIntent } from "@/lib/experience/returnPath";
 
 /**
  * REG-07: every legitimate registration becomes a CRM lead and gets one
@@ -28,6 +30,10 @@ export interface SignupLeadInput {
   role: string;
   channel: "email" | "google" | "microsoft" | "yahoo" | "oauth";
   attribution?: Attribution | null;
+  /** S4-01B: what they signed up for (already sanitized). Only the page, never its query, is noted. */
+  intent?: SignupIntent | null;
+  /** Sales rep credit from a ?rep= link, as typed (trimmed). */
+  salesRep?: string | null;
 }
 
 export interface SignupLeadResult {
@@ -92,6 +98,22 @@ async function accountIdFor(input: SignupLeadInput, businessName: string, assign
 
 interface LeadKeys { email: string; businessName: string; accountId: string | null; assignee: string | null }
 
+/**
+ * The lead's notes: how they registered, first-touch source and, since
+ * S4-01B, what they signed up for and any rep credit. Registering is not an
+ * application, a purchase, a request or marketing consent, and the notes
+ * say only what happened.
+ */
+export function signupLeadNotes(input: SignupLeadInput): string {
+  const intent = input.intent ? signupIntentNote(input.intent) : null;
+  const rep = (input.salesRep ?? "").trim().slice(0, 100);
+  return [
+    `Registered via ${input.channel} as ${input.role}. Source: ${attributionSummary(input.attribution ?? null)}`,
+    intent ? `Signed up for: ${intent}` : null,
+    rep ? `Sales rep credit: ${rep}` : null,
+  ].filter(Boolean).join("\n");
+}
+
 function leadRow(input: SignupLeadInput, { email, businessName, accountId, assignee }: LeadKeys) {
   return {
     business_name: businessName,
@@ -104,7 +126,7 @@ function leadRow(input: SignupLeadInput, { email, businessName, accountId, assig
     zip_code: orNull(input.zip),
     source: "website_signup",
     entity_type: entityTypeForRole(input.role),
-    notes: `Registered via ${input.channel} as ${input.role}. Source: ${attributionSummary(input.attribution ?? null)}`,
+    notes: signupLeadNotes(input),
     account_id: accountId,
     assigned_to: assignee,
     created_by: assignee,

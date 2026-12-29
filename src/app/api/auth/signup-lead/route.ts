@@ -3,6 +3,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { attributionFromCookieHeader } from "@/lib/attribution";
 import { captureSignupLead, notifyLocatorApplication, sendWelcomeOnce } from "@/lib/signupLead";
+import { readIntent } from "@/lib/experience/returnPath";
+import { cleanRep } from "@/lib/experience/signupHandoff";
 
 /**
  * POST /api/auth/signup-lead — called once by the OAuth callback (Google,
@@ -12,6 +14,8 @@ import { captureSignupLead, notifyLocatorApplication, sendWelcomeOnce } from "@/
  * Idempotent: the lead is deduplicated by normalized email and the welcome
  * email is sent at most once per account, so a retried or repeated call
  * never creates a second lead or email. No business name is required.
+ * S4-01B: the signup intent (sanitized) and any ?rep= credit are noted on a
+ * new lead; a rep credit is kept on the profile only when it has none yet.
  */
 export async function POST(req: NextRequest) {
   const token = req.headers.get("authorization")?.replace("Bearer ", "");
@@ -22,7 +26,7 @@ export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   const { data: profile, error: readError } = await supabaseAdmin
     .from("profiles")
-    .select("full_name, company_name, role")
+    .select("full_name, company_name, role, referring_sales_rep_name")
     .eq("id", user.id)
     .maybeSingle();
 
@@ -35,8 +39,10 @@ export async function POST(req: NextRequest) {
   const problem = contactProblem(contact);
   if (problem) return NextResponse.json({ error: problem }, { status: 400 });
 
+  const salesRep = cleanRep(body.sales_rep_name);
+  const keepRep = salesRep && !profile.referring_sales_rep_name ? { referring_sales_rep_name: salesRep } : {};
   const { error: saveError } = await supabaseAdmin.from("profiles")
-    .update(contact).eq("id", user.id).select("id").single();
+    .update({ ...contact, ...keepRep }).eq("id", user.id).select("id").single();
   if (saveError) return NextResponse.json({ error: "Unable to save profile" }, { status: 503 });
 
   const role = String(profile?.role || "operator");
@@ -52,6 +58,8 @@ export async function POST(req: NextRequest) {
     role,
     channel,
     attribution: attributionFromCookieHeader(req.headers.get("cookie")),
+    intent: readIntent({ intent: body.intent, next: body.next }),
+    salesRep,
   });
   if (lead.created && role === "locator") await notifyLocatorApplication(fullName || user.email, user.email);
   const welcomed = await sendWelcomeOnce(user.id);

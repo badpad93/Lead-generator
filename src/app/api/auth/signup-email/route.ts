@@ -5,7 +5,7 @@ import { createAndSendVerificationEmail } from "@/lib/emailVerification";
 import { resolveSignupRole } from "@/lib/auth/selfServiceRoles";
 import { attributionFromCookieHeader } from "@/lib/attribution";
 import { captureSignupLead, notifyLocatorApplication } from "@/lib/signupLead";
-import { readIntent } from "@/lib/experience/returnPath";
+import { readIntent, type SignupIntent } from "@/lib/experience/returnPath";
 
 interface SignupBody {
   firstName: string; lastName: string; companyName: string; salesRepName: string;
@@ -158,7 +158,10 @@ export async function POST(req: NextRequest) {
     // server-side. Best-effort: never blocks the account. The welcome email
     // follows email verification (/api/auth/verify-email).
     if (!storefrontSlug) {
-      await recordSignupLead(req, { email, fullName, phone, address, city, state, zip, companyName, role });
+      await recordSignupLead(req, {
+        email, fullName, phone, address, city, state, zip, companyName, role,
+        intent: { intent: parsed.intent, next: parsed.next }, salesRep: salesRepName,
+      });
     }
 
     // Send verification email
@@ -185,6 +188,7 @@ export async function POST(req: NextRequest) {
 interface NewSignup {
   email: string; fullName: string; phone: string; address: string; city: string;
   state: string; zip: string; companyName: string; role: string;
+  intent: SignupIntent; salesRep: string;
 }
 
 /** CRM lead + locator alert. A CRM problem never blocks the account. */

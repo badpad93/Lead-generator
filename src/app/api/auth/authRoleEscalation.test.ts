@@ -177,6 +177,15 @@ describe("POST /api/auth/signup-email (required contact details)", () => {
     expect(meta.signup_next).toBeUndefined();
   });
 
+  it("gives the CRM lead the signup intent and rep credit, never the password (S4-01B)", async () => {
+    const { POST } = await import("./signup-email/route");
+    const { captureSignupLead } = await import("@/lib/signupLead");
+    await POST(jsonReq("http://localhost/api/auth/signup-email", "POST", { ...complete, intent: "financing", next: "/financing?machine=m1", sales_rep_name: "Jane Rep" }, false));
+    const input = vi.mocked(captureSignupLead).mock.lastCall?.[0] as unknown as Record<string, unknown>;
+    expect(input).toMatchObject({ intent: { intent: "financing", next: "/financing?machine=m1" }, salesRep: "Jane Rep", channel: "email" });
+    expect(JSON.stringify(input)).not.toContain(complete.password);
+  });
+
   it("answers a duplicate email with 409 even when it is not on the first page of users", async () => {
     const { supabaseAdmin } = await import("@/lib/supabaseAdmin");
     vi.mocked(supabaseAdmin.auth.admin.createUser).mockResolvedValueOnce({ data: { user: null }, error: { message: "A user with this email address has already been registered" } } as never);
