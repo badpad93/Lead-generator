@@ -10,6 +10,8 @@ import { getCapabilities } from "@/lib/capabilities/server";
 import { has, type ResolvedCapabilities } from "@/lib/capabilities/model";
 import { sanitizeInterests } from "./interests";
 import { locatorStatusNotice } from "@/lib/locatorApproval";
+import { loadGuideView } from "@/lib/journeys/server/guideData";
+import type { GuideView } from "@/lib/journeys/view";
 import type { BusinessHome, CoffeeHome, HomeSummary, LocatorHome, OperatorHome, RecentItem, SupplierHome } from "./home";
 
 type Row = Record<string, unknown>;
@@ -136,9 +138,15 @@ function noticeFor(user: User, r: Awaited<ReturnType<typeof getCapabilities>>) {
   return locatorStatusNotice(p?.role, p?.locator_status, p, typeof note === "string" ? note : null);
 }
 
+/** Guided journeys are for customers: not staff, and not storefront-only accounts the proxy restricts. */
+function guideFor(user: User, r: ResolvedCapabilities): Promise<GuideView | null> {
+  if (r.kind === "admin" || r.kind === "staff" || r.storefrontLocked) return Promise.resolve(null);
+  return loadGuideView(user, r).catch(() => null);
+}
+
 export async function loadHomeSummary(user: User): Promise<HomeSummary> {
   const r = await getCapabilities(user);
-  const sections = await Promise.all(sectionLoaders(user, r));
+  const [sections, guide] = await Promise.all([Promise.all(sectionLoaders(user, r)), guideFor(user, r)]);
   const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
   const name = str(r.profile?.full_name) || str(meta.full_name);
 
@@ -152,6 +160,7 @@ export async function loadHomeSummary(user: User): Promise<HomeSummary> {
     onboarded: !!meta.onboarding_completed_at,
     locatorNotice: noticeFor(user, r),
     featured: r.profile?.featured === true,
+    guide,
     ...Object.assign({}, ...sections),
   };
 }

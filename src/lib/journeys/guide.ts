@@ -38,10 +38,15 @@ export interface CustomerGuide {
   partial: boolean;
 }
 
+/** The customer's goals: explicit choices first, otherwise suggestions from signals. */
+export function goalsFor(input: Omit<GuideInput, "opportunities">): ResolvedGoals {
+  const inferred = inferGoals({ signupIntent: input.signupIntent, signupNext: input.signupNext, evidence: input.evidence, kind: input.kind, capabilities: input.capabilities });
+  return resolveGoals(input.prefs, input.legacyInterests, inferred);
+}
+
 export function buildGuide(input: GuideInput): CustomerGuide {
   const prefs = input.prefs ?? EMPTY_PREFERENCES;
-  const inferred = inferGoals({ signupIntent: input.signupIntent, signupNext: input.signupNext, evidence: input.evidence, kind: input.kind, capabilities: input.capabilities });
-  const goals = resolveGoals(input.prefs, input.legacyInterests, inferred);
+  const goals = goalsFor(input);
   const ctx: StepContext = { evidence: input.evidence, capabilities: input.capabilities, kind: input.kind, goals: goals.active };
   const journeys = orderedGoals(goals.active, goals.primary).map((g) => journeyProgress(g, ctx, prefs));
   const resumables = resumableItems(input.evidence);

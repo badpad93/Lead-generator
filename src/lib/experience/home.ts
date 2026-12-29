@@ -6,6 +6,7 @@
 import type { AccountKind, Capability, ResolvedCapabilities } from "@/lib/capabilities/model";
 import type { InterestKey } from "./interests";
 import type { LocatorNotice } from "@/lib/locatorApproval";
+import type { GuideView } from "@/lib/journeys/view";
 
 export interface RecentItem {
   id: string;
@@ -65,6 +66,8 @@ export interface HomeSummary {
   locator?: LocatorHome;
   business?: BusinessHome;
   supplier?: SupplierHome;
+  /** S4-01C guided journeys; null for staff and storefront-only accounts. */
+  guide?: GuideView | null;
 }
 
 export interface LaunchStep {

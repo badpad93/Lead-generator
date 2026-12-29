@@ -1,8 +1,9 @@
 /**
  * When a signed-in person should see "What brings you to Vending
  * Connector?" before continuing. Only new accounts that have not answered
- * yet; never storefront customers, staff or partner accounts, and never
- * a blocking requirement (the welcome page can always be skipped).
+ * yet or skipped it; never storefront customers, staff or partner
+ * accounts, and never a blocking requirement (the welcome page can always
+ * be skipped, and a skip is remembered across devices).
  * Pure module, safe for client components.
  */
 import { STAFF_ROLES } from "@/lib/capabilities/model";
@@ -32,7 +33,8 @@ function exempt(profile: ProfileLike | null | undefined): boolean {
 }
 
 export function shouldOnboard(user: SessionUserLike | null | undefined, profile: ProfileLike | null | undefined, now = Date.now()): boolean {
-  if (!user || user.user_metadata?.onboarding_completed_at || exempt(profile)) return false;
+  const meta = user?.user_metadata ?? {};
+  if (!user || meta.onboarding_completed_at || meta.onboarding_skipped_at || exempt(profile)) return false;
   return isRecent(user.created_at, now);
 }
 
