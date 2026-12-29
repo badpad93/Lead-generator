@@ -111,7 +111,7 @@ export default function RequestCard({
 
       {/* Details Row */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-4 text-sm text-gray-600">
-        {request.estimated_daily_traffic !== null && (
+        {request.estimated_daily_traffic != null && (
           <div className="flex items-center gap-1.5">
             <Users className="w-4 h-4 text-gray-400" />
             <span>

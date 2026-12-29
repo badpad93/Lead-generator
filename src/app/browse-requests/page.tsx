@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
+import MarketplaceEmpty from "@/app/components/experience/MarketplaceEmpty";
 import { useRouter } from "next/navigation";
 import { useRealtimeSubscription } from "@/lib/useRealtimeSubscription";
 import {
@@ -12,7 +13,6 @@ import {
   Check,
   Heart,
   Loader2,
-  SearchX,
   PlusCircle,
   MapPin,
   DollarSign,
@@ -860,38 +860,18 @@ export default function BrowseRequestsPage() {
           </div>
         )}
 
-        {/* Empty state */}
+        {/* Empty state (S4-01D: real next steps for operators, not "post a request") */}
         {!loading && requests.length === 0 && marketplaceListings.length === 0 && (
-          <div className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-gray-200 bg-white px-6 py-16 text-center">
-            <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-green-50">
-              <SearchX className="h-7 w-7 text-green-primary" />
-            </div>
-            <h3 className="text-lg font-semibold text-black-primary">
-              No requests match your filters
-            </h3>
-            <p className="mx-auto mt-2 max-w-sm text-sm text-gray-500">
-              Try adjusting your search or filters. You can also post a new
-              request to let operators find you.
-            </p>
-            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-              {activeFilterCount > 0 && (
-                <button
-                  type="button"
-                  onClick={clearAllFilters}
-                  className="rounded-lg border border-gray-200 px-5 py-2.5 text-sm font-medium text-black-primary transition-colors hover:bg-gray-50"
-                >
-                  Clear All Filters
-                </button>
-              )}
-              <Link
-                href="/post-request"
-                className="inline-flex items-center gap-2 rounded-lg bg-green-primary px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-green-hover"
-              >
-                <PlusCircle className="h-4 w-4" />
-                Post a Request
-              </Link>
-            </div>
-          </div>
+          <MarketplaceEmpty
+            testId="locations-empty"
+            title={activeFilterCount > 0 || debouncedSearch ? "No locations match your filters" : "Looking for a specific location?"}
+            body="Explore other opportunities or request assistance finding a location for your vending equipment."
+            actions={[
+              { label: "Request location help", href: "/request-location" },
+              ...(activeFilterCount > 0 || debouncedSearch ? [{ label: "Clear all filters", onClick: clearAllFilters }] : []),
+              { label: "Browse routes for sale", href: "/routes-for-sale" },
+            ]}
+          />
         )}
 
         {viewMode === "list" ? (

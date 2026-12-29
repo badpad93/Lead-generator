@@ -2,6 +2,8 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import SubmissionConfirmation from "@/app/components/experience/SubmissionConfirmation";
+import { relatedItems } from "@/lib/journeys/related";
 import {
   Loader2,
   ChevronLeft,
@@ -334,27 +336,24 @@ export default function PostMachinePage() {
 
   if (submitted) {
     return (
-      <div className="min-h-[calc(100vh-160px)] px-4 py-10 sm:py-14 flex items-center justify-center">
-        <div className="mx-auto max-w-md text-center">
-          <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-2xl bg-green-50">
-            <CheckCircle2 className="h-8 w-8 text-green-primary" />
-          </div>
-          <h1 className="text-2xl font-bold text-black-primary mb-2">
-            Machine Submitted for Review
-          </h1>
-          <p className="text-black-primary/60 mb-6">
-            Your machine listing has been submitted and is pending admin
-            approval. You will be notified once it is approved and visible to
-            buyers.
-          </p>
-          <Link
-            href="/machines-for-sale"
-            className="inline-flex items-center gap-2 rounded-xl bg-green-primary px-6 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-green-hover"
-          >
-            Back to Machines for Sale
-          </Link>
-        </div>
-      </div>
+      <SubmissionConfirmation
+        testId="machine-listing-confirmation"
+        title="Your machine listing was submitted"
+        lead="Our team reviews every listing before buyers can see it."
+        summary={[
+          { label: "Listing", value: title.trim() },
+          { label: "Location", value: [city.trim(), state].filter(Boolean).join(", ") },
+          { label: "Quantity", value: quantity },
+        ]}
+        next={[
+          "We review the listing details and photos.",
+          "Once approved, your listing appears on Machines for Sale for signed-in buyers.",
+          "Questions about your listing? Call us at the number below.",
+        ]}
+        primary={{ label: "Back to my dashboard", href: "/dashboard" }}
+        secondary={{ label: "Browse machines for sale", href: "/machines-for-sale" }}
+        related={relatedItems(["routes", "website"])}
+      />
     );
   }
 

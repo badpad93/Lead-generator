@@ -1,9 +1,10 @@
 "use client";
 
 import { useState, useEffect, Suspense } from "react";
-import { useSearchParams, useRouter } from "next/navigation";
-import Link from "next/link";
-import { MapPin, Plus, X, CheckCircle2, Loader2 } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import SubmissionConfirmation from "@/app/components/experience/SubmissionConfirmation";
+import { relatedItems } from "@/lib/journeys/related";
+import { MapPin, Plus, X, Loader2 } from "lucide-react";
 import { getAccessToken } from "@/lib/auth";
 import { accountAddressLine, fillBlanks, type AccountProfile } from "@/lib/accountPrefill";
 import { useAccountProfile } from "@/app/components/onboarding/useAccountProfile";
@@ -73,7 +74,6 @@ function withAccountAddress(form: FormState, p: AccountProfile | null, use: bool
 
 function RequestLocationInner() {
   const searchParams = useSearchParams();
-  const router = useRouter();
   const [ref, setRef] = useState<string>("");
   const [form, setForm] = useState<FormState>(initial);
   const [sameAddress, setSameAddress] = useState(false);
@@ -154,9 +154,9 @@ function RequestLocationInner() {
         return;
       }
 
-      // No deposit — show the thank-you, then route to available locations.
+      // No deposit. S4-01D: the confirmation stays put (it used to move on
+      // after five seconds, taking "what happens next" away mid-read).
       setSubmitted(true);
-      setTimeout(() => router.push("/browse-requests"), 5000);
     } catch {
       setError("Network error. Please try again.");
       setSubmitting(false);
@@ -165,29 +165,24 @@ function RequestLocationInner() {
 
   if (submitted) {
     return (
-      <div className="min-h-screen bg-gradient-to-b from-light to-light-warm py-16">
-        <div className="mx-auto max-w-2xl px-4 sm:px-6">
-          <div className="rounded-2xl border border-green-100 bg-white p-6 text-center shadow-lg sm:p-10">
-            <div className="mx-auto mb-5 inline-flex h-16 w-16 items-center justify-center rounded-full bg-green-50">
-              <CheckCircle2 className="h-9 w-9 text-green-600" />
-            </div>
-            <h1 className="text-2xl font-bold text-black-primary sm:text-3xl">Thank you for the info!</h1>
-            <p className="mx-auto mt-3 max-w-md text-base leading-relaxed text-black-primary/60">
-              A location specialist will be with you within 24 hours. Until then, please view our available
-              locations. Thank you!
-            </p>
-            <Link
-              href="/browse-requests"
-              className="mt-7 inline-flex items-center justify-center gap-2 rounded-xl bg-green-primary px-6 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-green-hover"
-            >
-              View available locations
-            </Link>
-            <p className="mt-4 flex items-center justify-center gap-2 text-xs text-gray-400">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" /> Taking you there…
-            </p>
-          </div>
-        </div>
-      </div>
+      <SubmissionConfirmation
+        testId="location-request-confirmation"
+        title="Your location services request was received"
+        lead="Thank you. Our location team has your request."
+        summary={[
+          { label: "Business", value: form.business_name.trim() },
+          { label: "Where", value: [form.state, form.zip_codes.map((z) => z.trim()).filter(Boolean).join(", ")].filter(Boolean).join(" · ") },
+          { label: "Machines", value: `${form.machine_count.trim()} · ${form.machine_type}` },
+        ]}
+        next={[
+          "A location specialist reviews what you need and contacts you to talk it through.",
+          "No payment is required to get started.",
+          "Once it's set up, you can follow it from Order Status in your account.",
+        ]}
+        primary={{ label: "Back to my dashboard", href: "/dashboard" }}
+        secondary={{ label: "View available locations", href: "/browse-requests" }}
+        related={relatedItems(["equipment", "financing"])}
+      />
     );
   }
 
