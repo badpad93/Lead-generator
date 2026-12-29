@@ -66,13 +66,16 @@ function externalReferrer(referrer: string, ownHost: string): string | undefined
 
 const CAMPAIGN_KEYS = KEYS.filter((k) => k.startsWith("utm_") || k === "gclid");
 
+/** Campaign parameters the sign-in bounce copies onto the signup URL (S4-01B). */
+export const CAMPAIGN_PARAMS: readonly string[] = CAMPAIGN_KEYS;
+
 /**
  * The page the visitor actually landed on. A signed-out visit to a gated
- * marketplace page is bounced to /join?next=<page>; record that page, not
- * the bounce (path only, same-origin only).
+ * page is bounced to /signup?next=<page> (before S4-01B, /join?next=);
+ * record that page, not the bounce (path only, same-origin only).
  */
 function landingPath(url: URL): string {
-  const next = url.pathname === "/join" ? url.searchParams.get("next") : null;
+  const next = url.pathname === "/join" || url.pathname === "/signup" ? url.searchParams.get("next") : null;
   if (next && next.startsWith("/") && !next.startsWith("//")) return next.split(/[?#]/)[0];
   return url.pathname;
 }

@@ -1,5 +1,6 @@
 import { safeRedirectPath } from "@/lib/safeRedirect";
-import { signupHref } from "./returnPath";
+import { isAuthFlowPath, signupHref } from "./returnPath";
+import { CAMPAIGN_PARAMS } from "@/lib/attribution";
 
 /**
  * Contextual registration (Sprint 3).
@@ -45,6 +46,24 @@ const CONTEXTS: Entry[] = [
     benefits: ["Compare equipment", "Access available purchasing information", "Explore financing", "Manage your orders"],
     intent: "equipment",
     useCase: "equipment",
+  },
+  {
+    id: "financing",
+    prefixes: ["/financing"],
+    headline: "Explore Financing for Your Equipment",
+    lead: "Create a free account to explore financing options and begin your application.",
+    benefits: ["Start your financing application", "Pick up where you left off", "Keep your machine and quote details together"],
+    intent: "financing",
+    useCase: "financing",
+  },
+  {
+    id: "location-services",
+    prefixes: ["/request-location"],
+    headline: "Get Help Finding Vending Locations",
+    lead: "Create a free account to request help finding locations for your machines.",
+    benefits: ["Tell us where you want to place machines", "A location specialist follows up", "Track your request from your account"],
+    intent: "location-services",
+    useCase: "location-services",
   },
   {
     id: "routes",
@@ -133,9 +152,10 @@ export function joinContextFor(next: string | null | undefined): JoinContext {
   return ctx;
 }
 
-/** The safe same-origin destination, or null. */
+/** The safe same-origin destination (never a sign-in screen), or null. */
 export function joinNext(raw: string | null | undefined): string | null {
-  return raw ? safeRedirectPath(raw, "") || null : null;
+  const path = raw ? safeRedirectPath(raw, "") || null : null;
+  return path && !isAuthFlowPath(path) ? path : null;
 }
 
 /** Signup keeps the destination, the intent and any sales-rep credit. */
@@ -144,6 +164,21 @@ export function joinSignupHref(ctx: JoinContext, next: string | null, rep?: stri
   const r = rep?.trim().slice(0, 100);
   if (!r) return href;
   return `${href}${href.includes("?") ? "&" : "?"}rep=${encodeURIComponent(r)}`;
+}
+
+/**
+ * S4-01B: where the sign-in gate sends a signed-out visitor: the signup
+ * wizard worded for the destination, with any ?rep= credit and the campaign
+ * tags (UTM, gclid) kept on top so first-touch attribution still sees them.
+ */
+export function signupBounceHref(destination: string, params: URLSearchParams): string {
+  const next = joinNext(destination);
+  const url = new URL(joinSignupHref(joinContextFor(next), next, params.get("rep")), "http://x");
+  for (const k of CAMPAIGN_PARAMS) {
+    const v = params.get(k);
+    if (v) url.searchParams.set(k, v);
+  }
+  return url.pathname + url.search;
 }
 
 export function joinLoginHref(next: string | null): string {

@@ -12,7 +12,7 @@ import {
 import { canonicalRedirectTarget } from "@/lib/canonicalHost";
 import { isTokenPage, TOKEN_PAGE_PREFIXES, TOKEN_PAGE_ROBOTS } from "@/lib/tokenPages";
 import { EXPERIENCE_V2 } from "@/lib/experience/flag";
-import { joinNext, usesJoinPage } from "@/lib/experience/joinContexts";
+import { joinNext, signupBounceHref, usesJoinPage } from "@/lib/experience/joinContexts";
 import { isNativeContactRecoveryUser } from "@/lib/signupContact";
 
 /**
@@ -20,15 +20,16 @@ import { isNativeContactRecoveryUser } from "@/lib/signupContact";
  *
  * Every page requires a signed-in session by default. The only
  * exceptions are the paths in PUBLIC_EXACT / PUBLIC_PREFIXES —
- * auth flows themselves, the marketing homepage, legal pages,
- * token-based portals whose URL IS the credential, and the two
- * lead-capture surfaces (/request-location and /financing) the
- * funnel depends on.
+ * auth flows themselves, the marketing homepage, legal pages and
+ * token-based portals whose URL IS the credential. S4-01B: the financing
+ * application (/financing) and location requests (/request-location) need
+ * an account; financing information stays public at /services/financing.
  *
  * Anything not on either list is treated as "protected" and unauth
- * visitors are bounced to /login?redirect=<original> (marketplace pages to
- * the contextual /join?next=<original> instead); signed-in ones
- * continue through the isolation / contact / verification gates below.
+ * visitors are bounced to /login?redirect=<original> (customer-facing pages
+ * straight to the "Let's Get Started" signup with ?next=<original>
+ * instead); signed-in ones continue through the isolation / contact /
+ * verification gates below.
  */
 const PUBLIC_EXACT = new Set<string>([
   "/",
@@ -45,8 +46,6 @@ const PUBLIC_EXACT = new Set<string>([
   "/eula",
   "/non-circumvention",
   "/careers",
-  "/request-location",
-  "/financing",
   "/smart-coolers",          // public machine-focused marketing landing page
   "/locators",               // public "hire a locator" location-services page
   "/get-locations",          // Sprint 3 customer journeys (marketing, route into existing workflows)
@@ -80,7 +79,7 @@ const PUBLIC_PREFIXES = [
   "/coffee/o/",              // public branded storefront tenant pages
   "/api/storefront/public/",  // anonymous storefront reads (product list, tenant hero)
   "/api/storefront/enrollment/", // token-verify + consume from the invite page
-  "/financing/",             // /financing/complete-application + any future step
+  "/financing/",             // /financing/complete-application (emailed ?ref= link) + any future step
   "/brands/",                // public AI Vending Brands lineup pages
   "/smart-coolers/",         // smart-cooler direct checkout + any sub-pages
   "/locators/",              // locator checkout + any sub-pages
@@ -202,19 +201,15 @@ async function resolveCustomerLockSlug(
 
 /**
  * Where a signed-out visit to a protected page goes. The original path and
- * query (filters, selected listing) become the destination, and the query
- * also stays on the bounce URL so campaign tags and ?rep= links are seen
- * there. Marketplace pages get the contextual /join page; storefront
- * visitors and everything else get the (branded) login.
+ * query (filters, selected listing) become the destination. Customer-facing
+ * pages go straight to the "Let's Get Started" signup (S4-01B; campaign tags
+ * and ?rep= kept on top); storefront visitors and everything else get the
+ * (branded) login, with the query kept on the bounce URL.
  */
 function signedOutBounce(req: NextRequest, brandSlug: string | null): URL {
   const url = req.nextUrl.clone();
   const destination = req.nextUrl.pathname + req.nextUrl.search;
-  if (!brandSlug && usesJoinPage(req.nextUrl.pathname)) {
-    url.pathname = "/join";
-    url.searchParams.set("next", destination);
-    return url;
-  }
+  if (!brandSlug && usesJoinPage(req.nextUrl.pathname)) return new URL(signupBounceHref(destination, req.nextUrl.searchParams), req.url);
   url.pathname = "/login";
   url.searchParams.set("redirect", destination);
   if (brandSlug) url.searchParams.set("storefront", brandSlug);

@@ -12,10 +12,12 @@ const footerColumns = [
   {
     title: "For Operators",
     links: [
-      { label: "Equipment Financing", href: "/financing" },
+      // S4-01B: the application and request forms need an account; the
+      // footer links their public, indexable service pages.
+      { label: "Equipment Financing", href: "/services/financing" },
       { label: "Smart Coolers", href: "/smart-coolers" },
       { label: "Hire a Locator", href: "/locators" },
-      { label: "Location Assistance", href: "/request-location" },
+      { label: "Location Assistance", href: "/services/location-services" },
       { label: "Commercial Coffee", href: "/services/coffee" },
     ],
   },

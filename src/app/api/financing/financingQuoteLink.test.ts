@@ -6,8 +6,8 @@ import { createSupabaseStub, type StubStore } from "@/lib/assistant/__testutils_
  * POST /api/financing with a Vinnie quote_ref: the application is
  * saved exactly as before and the quote is linked only when the
  * signed-in applicant owns it. The financing form's own fields are
- * never written to the quote. Resend, CRM, workflows, and account
- * provisioning are stubbed; no network.
+ * never written to the quote. Resend, CRM and workflows are stubbed; no
+ * network. Account provisioning is stubbed only to prove it is never called.
  */
 const store: StubStore = {};
 const stub = createSupabaseStub(store, []);
@@ -15,8 +15,12 @@ vi.mock("@/lib/supabaseAdmin", () => ({ supabaseAdmin: { from: (t: string) => st
 const auth = { userId: null as string | null };
 vi.mock("@/lib/apiAuth", () => ({ getUserIdFromRequest: async () => auth.userId }));
 vi.mock("@/lib/confirmationEmail", () => ({ sendFormConfirmationEmails: async () => undefined }));
+const provisioned: unknown[] = [];
 vi.mock("@/lib/auth/provisionalAccount", () => ({
-  provisionAccountForGuestCheckout: async () => ({ userId: "44444444-4444-4444-8444-000000000004" }),
+  provisionAccountForGuestCheckout: async (input: unknown) => {
+    provisioned.push(input);
+    return { userId: "44444444-4444-4444-8444-000000000004" };
+  },
   generateGuestToken: () => "tok",
   guestTokenExpiry: () => new Date("2030-01-01T00:00:00Z"),
 }));
@@ -68,13 +72,17 @@ describe("POST /api/financing quote linkage", () => {
     expect(quote().financing_application_id).toBeNull();
     expect(quote().financing_status).toBe("interested");
   });
-  it("ignores a forged reference and a reference from an anonymous applicant", async () => {
+  // S4-01B: an anonymous applicant is now refused outright (401, nothing
+  // saved) instead of being given a provisioned guest account.
+  it("ignores a forged reference and refuses an anonymous applicant", async () => {
     expect((await post({ ...BODY, quote_ref: `${Q1}.forged-signature-value-0000000000000` })).status).toBe(200);
     expect(quote().financing_application_id).toBeNull();
     auth.userId = null;
-    expect((await post({ ...BODY, quote_ref: signQuoteRef(Q1) })).status).toBe(200);
+    const anonymous = await post({ ...BODY, quote_ref: signQuoteRef(Q1) });
+    expect(anonymous.status).toBe(401);
+    expect(await anonymous.json()).toMatchObject({ requires_sign_in: true });
     expect(quote().financing_application_id).toBeNull();
-    expect(store.financing_applications).toHaveLength(2);
+    expect(store.financing_applications).toHaveLength(1);
   });
   it("behaves exactly as before when no quote_ref is sent", async () => {
     const res = await post(BODY);

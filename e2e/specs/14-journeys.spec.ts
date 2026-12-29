@@ -34,9 +34,10 @@ test("operator location journey: four existing ways in, each to its own page", a
   await expect(href("locator")).toHaveAttribute("href", "/locators");
   await expect(page.getByTestId("journey-section-good-to-know")).toContainText("not a guaranteed placement");
 
-  // Public workflows open directly; gated ones ask a signed-out visitor to sign in first.
+  // Gated workflows ask a signed-out visitor to create an account first and
+  // keep the destination. S4-01B: location assistance is now one of them.
   await href("assistance").click();
-  await expect(page).toHaveURL(/\/request-location$/);
+  await expect(page).toHaveURL(/\/signup\?intent=location-services&next=%2Frequest-location$/);
   await page.goto("/get-locations");
   await href("leads").click();
   await expect(page).toHaveURL(/(redirect|next)=%2Fbrowse-requests/);
@@ -104,12 +105,15 @@ test("locator recruitment signs up a locator who still needs approval", async ({
   }
   await expect(page.getByTestId("journey-signup")).toHaveAttribute("href", "/signup?intent=locators&next=%2Fplacement");
   await page.getByTestId("journey-signup").click();
+  // S4-01B: the same fields over two wizard steps.
+  await expect(page.getByTestId("onboarding-wizard")).toContainText("Create your free account to get started as a Vending Connector locator.");
   await page.getByLabel("First name").fill(LOCATOR.first);
   await page.getByLabel("Last name").fill(LOCATOR.last);
   await page.getByLabel("Email").fill(LOCATOR.email);
-  await fillSignupContact(page);
   await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
-  await page.getByRole("button", { name: "Create Your Free Account" }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await fillSignupContact(page);
+  await page.getByRole("button", { name: "Create My Free Account" }).click();
   await expect(page).toHaveURL(/\/check-email/);
 
   const profile = (await mockState<Profile>(request, "profiles")).find((p) => p.email === LOCATOR.email);

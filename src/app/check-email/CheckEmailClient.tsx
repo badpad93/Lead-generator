@@ -7,6 +7,7 @@ import { Mail } from "lucide-react";
 import { useStorefrontBrand } from "@/lib/useStorefrontBrand";
 import AuthBrandHeader from "@/app/components/AuthBrandHeader";
 import type { AuthBrand } from "@/lib/storefrontAuthContext";
+import VerificationStep from "./VerificationStep";
 
 function CheckEmailContent({ initialBrand }: { initialBrand: AuthBrand | null }) {
   const searchParams = useSearchParams();
@@ -18,6 +19,9 @@ function CheckEmailContent({ initialBrand }: { initialBrand: AuthBrand | null })
   const storefrontSlug = searchParams.get("storefront") || initialBrand?.slug || null;
   const liveBrand = useStorefrontBrand(searchParams.get("storefront"));
   const brand: AuthBrand | null = liveBrand ?? initialBrand;
+  // S4-01B: a Vending Connector signup sees step 3 of the wizard; storefront
+  // invites keep their operator-branded screen below.
+  if (!storefrontSlug && !brand) return <VerificationStep nextParam={searchParams.get("next")} emailParam={email} />;
   const loginHref = storefrontSlug
     ? `/login?storefront=${encodeURIComponent(storefrontSlug)}`
     : "/login";

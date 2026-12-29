@@ -1,4 +1,4 @@
-import { test, expect, mockState, outbox } from "../support";
+import { test, expect, mockState, outbox, tokenFor } from "../support";
 import type { APIRequestContext } from "@playwright/test";
 
 // REG-07: every registration becomes one CRM lead and gets one welcome email,
@@ -38,10 +38,14 @@ test("a retried registration creates no second lead and no second email", async 
 });
 
 test("an email that is already a lead (any letter case) is not duplicated", async ({ request, blockedRequests: _blocked }) => {
-  await request.post("/api/request-location", {
+  // S4-01B: the request form needs an account; any signed-in caller may
+  // submit for a business contact, which is how this earlier lead appears.
+  const seeded = await request.post("/api/request-location", {
+    headers: { Authorization: `Bearer ${await tokenFor(request, "operator")}` },
     data: { business_name: "Prospect Cafe", contact_name: "Synthetic Prospect", phone: "512-555-0142", email: "E2E+Prospect@Example.test",
       address: "4 Test Way", state: "TX", zip_code: "78701", machine_count: 1, machine_type: "Combo" },
   });
+  expect(seeded.ok()).toBe(true);
   await signUp(request);
   const all = (await mockState<Lead>(request, "sales_leads")).filter((l) => l.email?.toLowerCase() === SIGNUP.email);
   expect(all).toHaveLength(1);

@@ -1,7 +1,8 @@
 /**
- * ONB-06: financing continuity. When the financing form finds an existing
- * account for the email, the applicant signs in and comes straight back
- * with their answers restored, instead of starting over.
+ * ONB-06: financing continuity. When the financing API asks the applicant
+ * to sign in (since S4-01B: their session ended before they submitted),
+ * they sign in and come straight back with their answers restored,
+ * instead of starting over.
  *
  * The draft lives in sessionStorage (this tab only, gone when it closes),
  * is restored only to a signed-in applicant, and is cleared once used.

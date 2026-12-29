@@ -1,15 +1,20 @@
 import { createResend } from "@/lib/monitoring/resend";
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { sendLocationRequestConfirmation } from "@/lib/intakeEmail";
 import { APEX_ADMIN_NOTIFY } from "@/lib/adminNotifyRecipients";
 import { attributionFromCookieHeader, attributionSummary } from "@/lib/attribution";
+import { getUserIdFromRequest } from "@/lib/apiAuth";
 
 /**
  * Location services intake. No deposit is collected — the submission creates a
  * sales lead (auto-assigned to the lightest-loaded rep), dedups a sales
  * account, and notifies the location team + the customer. The client then
  * shows a thank-you and routes the visitor to /browse-requests.
+ *
+ * S4-01B: requests come from a signed-in account. The workflow belongs to
+ * the verified caller (never an id from the body); anonymous submissions
+ * are refused.
  */
 
 const TO_EMAILS = [...APEX_ADMIN_NOTIFY, "louis.cirino@apexaivending.com"];
@@ -146,18 +151,9 @@ async function insertLead(row: Record<string, unknown>, machine_type: MachineTyp
   return data?.id ?? null;
 }
 
-/** A valid profiles.id for the workflow's customer_id: match by email, else the owning rep. */
-async function resolveWorkflowCustomer(email: string, repId: string | null): Promise<string | null> {
-  const { data } = await supabaseAdmin.from("profiles").select("id").ilike("email", email.trim()).maybeSingle();
-  if (data) return data.id as string;
-  return repId;
-}
-
-/** Spawn the location-services workflow for the locations team (best-effort). */
-async function spawnWorkflow(leadId: string, p: Parsed, owner: Owner): Promise<void> {
+/** Spawn the location-services workflow for the signed-in customer (best-effort). */
+async function spawnWorkflow(leadId: string, p: Parsed, customerId: string): Promise<void> {
   try {
-    const customerId = await resolveWorkflowCustomer(p.email, owner.rep);
-    if (!customerId) return;
     const { spawnFromLocationRequest } = await import("@/lib/workflows/hooks");
     const workflow = await spawnFromLocationRequest(leadId, { customerId, quantity: p.machine_count });
     // REV-03: on the marketplace at intake, only when the platform flag is on.
@@ -183,7 +179,9 @@ async function createAccount(p: Parsed, owner: Owner): Promise<void> {
   }
 }
 
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
+  const userId = await getUserIdFromRequest(req);
+  if (!userId) return NextResponse.json({ error: "Sign in to request location services.", requires_sign_in: true }, { status: 401 });
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return err("Invalid JSON"); }
 
@@ -196,7 +194,7 @@ export async function POST(req: Request) {
   if (!leadId) return NextResponse.json({ error: "Failed to save request" }, { status: 500 });
 
   await createAccount(p, owner);
-  await spawnWorkflow(leadId, p, owner);
+  await spawnWorkflow(leadId, p, userId);
   sendAdminNotification(p).catch((e) => console.error("[request-location] email error", e));
   sendLocationRequestConfirmation({ to: p.email, name: p.contact_name }).catch((e) => console.error("[request-location] confirmation email error", e));
 

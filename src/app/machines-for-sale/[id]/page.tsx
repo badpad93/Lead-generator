@@ -674,6 +674,15 @@ export default function MachineDetailPage() {
                 <Phone className="h-4 w-4" />
                 (888) 851-1462
               </a>
+              {/* S4-01B: financing keeps this machine attached to the application. */}
+              <Link
+                href={`/financing?machine=${encodeURIComponent(listing.id)}`}
+                data-testid="machine-financing"
+                className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-green-dark transition-colors hover:bg-green-50"
+              >
+                <DollarSign className="h-4 w-4" />
+                Explore financing for this machine
+              </Link>
 
               <div className="mt-5 pt-4 border-t border-gray-100 space-y-2">
                 <div className="flex items-center justify-between text-xs text-gray-500">
