@@ -37,6 +37,11 @@ export const GET_VENDING_SERVICES: JourneyDefinition = {
 
 // ── Locator ────────────────────────────────────────────────────────────────
 
+/** Reading about a program is behind someone who has already applied to it. */
+function coveredByApplication(applied: (c: StepContext) => EvidenceResult | null) {
+  return (c: StepContext): EvidenceResult | null => (applied(c)?.state === "completed" ? done("Covered by your application") : null);
+}
+
 function locatorApplied(c: StepContext): EvidenceResult | null {
   const l = c.evidence.locator;
   if (l.state === "incomplete") return { state: "action_required", label: "Finish your application", href: "/complete-profile", cta: "Finish my application" };
@@ -65,7 +70,8 @@ export const BECOME_LOCATOR: JourneyDefinition = {
     profileStep("Complete your profile information"),
     {
       id: "program", title: "Review the locator program", description: "How locators help operators find placements.",
-      href: "/become-a-locator", cta: "Read about the program", milestone: "reviewed_locator_program",
+      href: "/become-a-locator", cta: "Read about the program", milestone: "reviewed_locator_program", sources: ["locator"],
+      evaluate: coveredByApplication(locatorApplied),
     },
     {
       id: "apply", title: "Submit your locator application", description: "Apply through the existing placement provider application.",
@@ -147,7 +153,8 @@ export const BECOME_SUPPLIER: JourneyDefinition = {
     },
     {
       id: "program", title: "Review supplier participation", description: "What suppliers do on Vending Connector.",
-      href: "/services/suppliers", cta: "Read about suppliers", milestone: "reviewed_supplier_program",
+      href: "/services/suppliers", cta: "Read about suppliers", milestone: "reviewed_supplier_program", sources: ["supplier"],
+      evaluate: coveredByApplication(supplierApplied),
     },
     {
       id: "apply", title: "Submit your supplier application", description: "Applications are reviewed by our team.",

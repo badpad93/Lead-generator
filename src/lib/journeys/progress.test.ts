@@ -84,6 +84,13 @@ describe("S4-01C progress calculation", () => {
     expect(state(pending, "apply")).toBe("completed");
     expect(state(pending, "approval")).toBe("awaiting_review");
     expect(state(pending, "tools")).toBe("unavailable");
+    // Reading about the program is behind someone who already applied.
+    expect(state(pending, "program")).toBe("completed");
+    expect(pending.steps.find((x) => x.id === "program")?.completedBy).not.toBe("you");
+    const fresh = journeyProgress("become_locator", context({ kind: "operator" }), NO_PREFS);
+    expect(state(fresh, "program")).toBe("not_started");
+    const supplier = journeyProgress("become_supplier", context({ kind: "supplier", evidence: evidence({ supplier: { status: "submitted" } }) }), NO_PREFS);
+    expect(state(supplier, "program")).toBe("completed");
     const approved = journeyProgress("become_locator", context({ capabilities: ["locator_tools"], kind: "locator", evidence: evidence({ locator: { state: "approved" } }) }), NO_PREFS);
     expect(state(approved, "approval")).toBe("completed");
     expect(state(approved, "tools")).toBe("completed");
