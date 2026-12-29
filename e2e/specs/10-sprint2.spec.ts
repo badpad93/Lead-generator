@@ -1,8 +1,11 @@
 import { test, expect, signIn, tokenFor, email, mockState } from "../support";
 
-// ONB-06: an applicant with an existing account signs in and finds their answers kept.
+// ONB-06: an applicant whose session ends before submit signs in again and
+// finds their answers kept. S4-01B: the form needs an account, so this now
+// starts signed in and the session ends (cookies cleared, token refused).
 test("financing answers survive the sign-in detour, without the date of birth", async ({ page, blockedRequests: _blocked }) => {
-  await page.goto("/financing?machine=11111111-2222-4333-8444-555555555555");
+  await signIn(page, "operator", "/financing?machine=11111111-2222-4333-8444-555555555555");
+  await expect(page).toHaveURL(/\/financing\?machine=11111111-2222-4333-8444-555555555555$/);
   const next = page.getByRole("button", { name: "Continue", exact: true });
   await page.getByLabel("Full Name *").fill("Synthetic Operator");
   await page.getByLabel("Email *").fill(email("operator"));
@@ -14,6 +17,13 @@ test("financing answers survive the sign-in detour, without the date of birth", 
   await next.click();
   for (const box of await page.getByRole("checkbox").all()) await box.check();
   await next.click();
+  await page.context().clearCookies();
+  await page.route("**/api/financing", async (route) => {
+    const headers = { ...route.request().headers() };
+    delete headers.authorization;
+    delete headers.cookie;
+    await route.continue({ headers });
+  });
   await page.getByRole("button", { name: "Submit Pre-Qualification Application" }).click();
 
   const link = page.getByRole("link", { name: /Sign in to finish your application/ });
@@ -21,6 +31,7 @@ test("financing answers survive the sign-in detour, without the date of birth", 
   const stored = await page.evaluate(() => sessionStorage.getItem("vc_financing_draft") ?? "");
   expect(stored).toContain("750+");
   expect(stored).not.toContain("1990");
+  await page.unroute("**/api/financing");
 
   await link.click();
   await expect(page).toHaveURL(/\/login\?redirect=/);
@@ -40,8 +51,9 @@ test("financing answers survive the sign-in detour, without the date of birth", 
 // ANA-01: leads from the location request form carry their first touch.
 test("a location request lead records where the visitor came from", async ({ request, blockedRequests: _blocked }) => {
   const attr = encodeURIComponent(JSON.stringify({ utm_source: "facebook", landing: "/request-location" }));
+  // S4-01B: location requests come from a signed-in account.
   const res = await request.post("/api/request-location", {
-    headers: { cookie: `vc_attr=${attr}` },
+    headers: { cookie: `vc_attr=${attr}`, Authorization: `Bearer ${await tokenFor(request, "operator")}` },
     data: { business_name: "Attribution Cafe", contact_name: "Synthetic Owner", phone: "512-555-0160", email: "e2e+attr@example.test",
       address: "9 Test Way", state: "TX", zip_code: "78701", machine_count: 1, machine_type: "Combo" },
   });
@@ -95,6 +107,7 @@ test("Lead Generator usage report is admin-only", async ({ request, blockedReque
 test("admins publish a location request to the marketplace, once", async ({ request, blockedRequests: _blocked }) => {
   const seeded = (await mockState(request, "placement_contracts")).length;
   await request.post("/api/request-location", {
+    headers: { Authorization: `Bearer ${await tokenFor(request, "operator")}` },
     data: { business_name: "Marketplace Cafe", contact_name: "Synthetic Owner", phone: "512-555-0170", email: email("operator"),
       address: "5 Test Way", state: "TX", zip_code: "78701", machine_count: 2, machine_type: "Combo" },
   });

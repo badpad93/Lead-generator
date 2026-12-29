@@ -18,9 +18,14 @@ const APPLY_CONTEXT = "Applies to initial SBA pre-qualification only.";
 const APPLY_DESCRIPTION = `${APPLY_SUBTITLE} ${APPLY_CONTEXT}`;
 const DISCLAIMER = "SBA financing through our lending partner. Subject to lender approval.";
 
-async function expectApplyCta(section: Locator) {
+// S4-01B: guests reach the application through the signup wizard; links
+// that are not session-aware keep "/financing" and the sign-in gate sends
+// guests on to the wizard with the destination kept.
+const GUEST_APPLY_HREF = "/signup?intent=financing&next=%2Ffinancing";
+
+async function expectApplyCta(section: Locator, href = "/financing") {
   const link = section.getByRole("link", { name: APPLY_LABEL, exact: true });
-  await expect(link).toHaveAttribute("href", "/financing");
+  await expect(link).toHaveAttribute("href", href);
   await expect(section.getByText(APPLY_SUBTITLE, { exact: true })).toBeVisible();
   await expect(section.getByText(APPLY_CONTEXT, { exact: true })).toBeVisible();
   await expect(section).toContainText(DISCLAIMER);
@@ -84,104 +89,16 @@ test.describe("guest", () => {
     await expect(video).toHaveAttribute("data-variant", "full");
     await expect(video.locator("source")).toHaveCount(2);
     expect(await video.evaluate((v: HTMLVideoElement) => v.muted && v.loop && v.autoplay)).toBe(true);
+    // S4-01B: the application needs an account, so a guest lands on the
+    // financing-worded wizard and comes back to the form afterwards.
     await apply.click();
-    await expect(page).toHaveURL(/\/financing$/);
-    await expect(page.getByRole("heading", { name: "About you", exact: true })).toBeVisible();
-    await expect(page.locator('[aria-current="step"]')).toHaveText("About you");
+    await expect(page).toHaveURL(/\/signup\?intent=financing&next=%2Ffinancing$/);
+    await expect(page.getByRole("heading", { name: "Let's Get Started", exact: true })).toBeVisible();
+    await expect(page.getByTestId("onboarding-wizard")).toContainText("Create your free account to explore financing options and begin your application.");
   });
 
-  test("the SBA wizard validates, keeps answers through review and posts only on final submit", async ({ page, blockedRequests: _blocked }) => {
-    const posts: Array<Record<string, unknown>> = [];
-    page.on("request", (r) => void (r.method() === "POST" && new URL(r.url()).pathname === "/api/financing" && posts.push(r.postDataJSON())));
-    await page.goto("/financing");
-    const heading = (name: string) => page.getByRole("heading", { name, exact: true });
-    const press = async (name: string) => {
-      await page.getByRole("button", { name, exact: true }).focus();
-      await page.keyboard.press("Enter");
-    };
-    const fullName = page.getByLabel("Full Name *");
-    const emailInput = page.getByLabel("Email *");
-    await expect(page.getByText("Step 1 of 4: About you")).toBeVisible();
-    await expect(page.getByLabel("Credit Score Range")).toBeHidden();
-    await fullName.fill("   ");
-    await emailInput.fill("not-an-email");
-    await press("Continue");
-    await expect(fullName).toBeFocused();
-    await expect(fullName).toHaveAccessibleDescription("Enter your full name.");
-    await expect(emailInput).toHaveAttribute("aria-invalid", "true");
-
-    await fullName.fill(" Synthetic Applicant ");
-    await emailInput.fill("e2e+wizard@example.test");
-    await page.getByLabel("Phone *").fill("512-555-0142");
-    await emailInput.press("Enter");
-    await expect(page.getByText("Step 1 of 4: About you")).toBeVisible();
-    await press("Continue");
-    await expect(heading("Financial profile")).toBeFocused();
-    await page.getByLabel("Any outstanding tax liens?").selectOption("no");
-    await press("Back");
-    await expect(heading("About you")).toBeFocused();
-    await expect(fullName).toHaveValue(" Synthetic Applicant ");
-    await press("Continue");
-    await expect(page.getByLabel("Any outstanding tax liens?")).toHaveValue("no");
-    await press("Continue");
-
-    await expect(heading("Background and declarations")).toBeFocused();
-    await press("Continue");
-    const boxes = page.getByRole("checkbox");
-    await expect(boxes.first()).toBeFocused();
-    await expect(boxes.first()).toHaveAttribute("aria-invalid", "true");
-    await boxes.first().check();
-    await boxes.nth(1).check();
-    await press("Continue");
-
-    await expect(heading("Review and submit")).toBeFocused();
-    const profile = page.getByRole("region", { name: "Financial profile" });
-    await expect(profile.locator("dl > div", { hasText: "tax liens" }).locator("dd")).toHaveText("No");
-    await expect(profile.locator("dl > div", { hasText: "bankruptcy" }).locator("dd")).toHaveText("Not answered");
-    await press("Edit Financial profile");
-    await expect(heading("Financial profile")).toBeFocused();
-    await page.getByLabel("Annual Income").fill(" $75,000 ");
-    await press("Return to review");
-    await expect(heading("Review and submit")).toBeFocused();
-    await expect(profile).toContainText("$75,000");
-    expect(posts).toHaveLength(0);
-    await press("Submit Pre-Qualification Application");
-    await expect(page.getByRole("heading", { name: "Application Submitted" })).toBeVisible();
-    expect(posts).toEqual([{
-      full_name: "Synthetic Applicant", email: "e2e+wizard@example.test", phone: "512-555-0142",
-      date_of_birth: null, citizenship_status: null, credit_score_range: null, net_worth_range: null,
-      annual_income: "$75,000", has_verifiable_income: false, has_tax_liens: false, has_bankruptcy: false, has_judgments: false,
-      has_felony: false, has_legal_actions: false, has_federal_debt: false, agreed_provide_docs: true, agreed_accurate_info: true,
-    }]);
-  });
-
-  test("the SBA wizard restores a draft after sign-in without the date of birth or attestations", async ({ page, blockedRequests: _blocked }) => {
-    const query = "quote=synthetic-quote&plan=synthetic-plan&machine=11111111-2222-4333-8444-555555555555";
-    await page.goto(`/financing?${query}`);
-    const next = page.getByRole("button", { name: "Continue", exact: true });
-    await page.getByLabel("Full Name *").fill("Synthetic Operator");
-    await page.getByLabel("Email *").fill(email("operator"));
-    await page.getByLabel("Phone *").fill("512-555-0150");
-    await page.getByLabel("Date of Birth").fill("1990-01-01");
-    await next.click();
-    await page.getByLabel("Credit Score Range").selectOption("750+");
-    await next.click();
-    for (const box of await page.getByRole("checkbox").all()) await box.check();
-    await next.click();
-    await page.getByRole("button", { name: "Submit Pre-Qualification Application" }).click();
-
-    await page.getByRole("link", { name: /Sign in to finish your application/ }).click();
-    await page.getByPlaceholder("you@example.com").fill(email("operator"));
-    await page.getByPlaceholder("Enter your password").fill(PASSWORD);
-    await page.locator('button[type="submit"]').first().click();
-    await expect(page).toHaveURL(`/financing?${query}&resume=1`);
-    await expect(page.getByTestId("financing-restored")).toBeVisible();
-    await expect(page.getByLabel("Date of Birth")).toHaveValue("");
-    await next.click();
-    await expect(page.getByLabel("Credit Score Range")).toHaveValue("750+");
-    await next.click();
-    for (const box of await page.getByRole("checkbox").all()) await expect(box).not.toBeChecked();
-  });
+  // S4-01B: the SBA wizard and draft-recovery tests moved to
+  // 19-financing-account.spec.ts unchanged, now signed in (the form needs an account).
 
   test("the rest of the homepage still introduces every service", async ({ page, blockedRequests: _blocked }) => {
     await page.goto("/");
@@ -224,9 +141,11 @@ test.describe("guest", () => {
     await expect(cards.first()).toContainText("No credit check to apply");
     for (const slug of SERVICE_SLUGS) await expect(page.locator(`[data-testid="use-case"] a[href="/services/${slug}"]`).first()).toBeAttached();
     // Public destinations are linked directly; the rest go through signup and come back.
-    await expect(page.getByTestId("start-ten-ten-ten")).toHaveAttribute("href", "/financing");
+    // S4-01B: the application now needs a free account, so guests start through signup.
+    await expect(page.getByTestId("start-ten-ten-ten")).toHaveAttribute("href", GUEST_APPLY_HREF);
     const offerCard = page.locator("#ten-ten-ten");
-    await expectApplyCta(offerCard);
+    await expectApplyCta(offerCard, GUEST_APPLY_HREF);
+    await expect(offerCard).toContainText("Free account required.");
     await expect(offerCard.getByRole("group", { name: APPLY_LABEL })).toHaveAccessibleDescription(APPLY_DESCRIPTION);
     await expect(page.locator("#financing")).not.toContainText(APPLY_SUBTITLE);
     // Only the 10/10/10 card's arrow is kept from shrinking.
@@ -261,20 +180,22 @@ test.describe("registration and onboarding", () => {
     await page.goto("/services/coffee");
     await page.getByTestId("service-signup").click();
     await expect(page).toHaveURL(/\/signup\?intent=coffee/);
-    const form = page.locator("form");
-    await expect(form.locator("input:not([type=hidden])")).toHaveCount(9);
+    // S4-01B: the same nine fields, split over two wizard steps (4 + 5).
+    await expect(page.getByTestId("wizard-account").locator("input:not([type=hidden])")).toHaveCount(4);
     await expect(page.getByRole("button", { name: /Google/ })).toBeVisible();
 
     await page.getByLabel("First name").fill(NEWCOMER.first);
     await page.getByLabel("Last name").fill(NEWCOMER.last);
     await page.getByLabel("Email").fill(NEWCOMER.email);
+    await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await expect(page.getByTestId("wizard-contact").locator("input:not([type=hidden])")).toHaveCount(5);
     await page.getByLabel("Phone number").fill("512-555-0123");
     await page.getByLabel("Street address").fill("4 Test Way");
     await page.getByLabel("City").fill("Austin");
     await page.getByLabel("State").fill("TX");
     await page.getByLabel("ZIP code").fill("78701");
-    await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
-    await page.getByRole("button", { name: "Create Your Free Account" }).click();
+    await page.getByRole("button", { name: "Create My Free Account" }).click();
     await expect(page).toHaveURL(/\/check-email/);
     const user = (await mockState<AuthUser>(request, "auth_users")).find((u) => u.email === NEWCOMER.email);
     expect(user?.user_metadata).toMatchObject({ signup_intent: "coffee" });
@@ -285,12 +206,19 @@ test.describe("registration and onboarding", () => {
     const token = /verify-email\?token=([a-f0-9]+)/.exec(verifyMail?.html ?? "")?.[1];
     expect(token, "verification link").toBeTruthy();
     await page.goto(`/verify-email?token=${token}`);
-    await page.getByRole("link", { name: "Sign In" }).click();
+    // S4-01B: the confirmation is wizard step 3; its own link (the header also has "Sign in").
+    await page.getByTestId("wizard-verified").getByRole("link", { name: "Sign In" }).click();
+    await expect(page).toHaveURL(/\/login\?redirect=%2Fcoffee$/);
+    await expect(page.getByRole("heading", { name: "Welcome Back" })).toBeVisible();
     await page.getByPlaceholder("you@example.com").fill(NEWCOMER.email);
     await page.getByPlaceholder("Enter your password").fill(PASSWORD);
     await page.locator('button[type="submit"]').first().click();
 
-    await expect(page).toHaveURL(/\/welcome/);
+    // S4-01B: signup goes straight to the destination (no mandatory interest
+    // step). The interest step stays available; it is checked here as the
+    // same /welcome?next=&intent= URL the sign-in used to send people to.
+    await expect(page).toHaveURL(/\/coffee$/);
+    await page.goto("/welcome?next=%2Fcoffee&intent=coffee");
     await expect(page.getByRole("heading", { name: "What brings you to Vending Connector?" })).toBeVisible();
     await expect(page.locator('[data-interest="offer_coffee"]')).toHaveAttribute("aria-pressed", "true");
     await page.locator('[data-interest="purchase_equipment"]').click();

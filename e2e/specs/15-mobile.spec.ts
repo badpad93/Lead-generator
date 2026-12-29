@@ -13,7 +13,10 @@ const DEVICES = {
   desktop: { width: 1440, height: 900 },
 } as const;
 
-const PUBLIC_PAGES = ["/", "/how-it-works", "/smart-coolers", "/financing", "/request-location", "/locators", "/services/coffee", "/signup", "/login"];
+// S4-01B: /financing and /request-location need an account; their public
+// service pages take their place here, and the signup wizard is covered
+// at every width by 18-onboarding.
+const PUBLIC_PAGES = ["/", "/how-it-works", "/smart-coolers", "/services/financing", "/services/location-services", "/locators", "/services/coffee", "/signup", "/login"];
 
 async function box(l: Locator) {
   const b = await l.boundingBox();
@@ -171,7 +174,9 @@ test.describe("phone", () => {
     await page.mouse.wheel(0, -200);
     await expect(fab).toHaveAttribute("data-visible", "true");
 
-    await page.goto("/request-location");
+    // S4-01B: the request form is account-only now, so the typing check runs signed in.
+    await signIn(page, "operator", "/request-location");
+    await expect(page).toHaveURL(/\/request-location$/);
     await expect(fab).toHaveAttribute("data-visible", "true");
     await page.locator("main input:visible").first().focus();
     await expect(fab).toHaveAttribute("data-visible", "false");

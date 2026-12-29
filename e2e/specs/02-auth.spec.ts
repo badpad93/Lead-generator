@@ -29,6 +29,8 @@ test("password recovery requests a reset email for that address only (captured, 
   await expect.poll(async () => (await outbox(request)).filter((m) => m.kind === "recovery").map((m) => m.to)).toEqual([email("operator")]);
 });
 
+// S4-01B: the recovery step is now wizard step 2 ("Tell Us a Little About
+// Yourself" / "Complete My Account"); the behavior checked is unchanged.
 test("restored native signup session resumes required contact before the original login destination", async ({ page, request, blockedRequests: _blocked }) => {
   // Only the isolated mock auth service issues this synthetic provider identity.
   const updated = await request.put(`${MOCK}/auth/v1/admin/users/${id("newOperator")}`, {
@@ -38,18 +40,18 @@ test("restored native signup session resumes required contact before the origina
   // Use mock sign-in to establish actual SSR session cookies, then revisit login.
   await signIn(page, "newOperator");
   await page.goto("/login?redirect=%2Ffinancing");
-  await expect(page.getByRole("heading", { name: "Finish creating your account" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Tell Us a Little About Yourself" })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Finish creating your account" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Tell Us a Little About Yourself" })).toBeVisible();
   await fillSignupContact(page);
   await page.route("**/api/auth/signup-lead", (route) => route.fulfill({ status: 503, body: "{}" }));
-  await page.getByRole("button", { name: "Save and continue" }).click();
+  await page.getByRole("button", { name: "Complete My Account" }).click();
   await expect(
     page.getByRole("alert").filter({ hasText: "couldn't save" })
   ).toBeVisible();
   await expect(page).toHaveURL(/\/login\?/);
   await page.unroute("**/api/auth/signup-lead");
-  await page.getByRole("button", { name: "Save and continue" }).click();
+  await page.getByRole("button", { name: "Complete My Account" }).click();
   await expect(page).toHaveURL(/\/financing$/);
   const profiles = await mockState(request, "profiles");
   expect(profiles.find((p) => p.id === id("newOperator"))).toMatchObject(SIGNUP_CONTACT);
