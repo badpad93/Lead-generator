@@ -38,7 +38,7 @@ export const START_BUSINESS: JourneyDefinition = {
       sources: ["workflows"], evaluate: locationRequestSubmitted,
     },
     {
-      id: "select_equipment", title: "Select your equipment", description: "Complete a purchase through the existing checkout, or tell us you already own equipment.",
+      id: "select_equipment", title: "Select your equipment", description: "Complete a purchase through the existing checkout. Only a confirmed order completes this step.",
       href: "/machines-for-sale", cta: "Choose equipment", alsoCompletedBy: ["owns_equipment"], sources: ["purchases"], evaluate: purchaseRecorded,
     },
     {
