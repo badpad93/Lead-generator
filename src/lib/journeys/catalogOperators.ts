@@ -3,16 +3,16 @@
  * adapted to what the platform does today. Steps are guidance only: they
  * add no requirement, eligibility condition or approval. Pure module.
  */
-import type { JourneyDefinition } from "./types";
+import type { JourneyDefinition, StepDefinition } from "./types";
 import {
   accountStep, financingDecision, financingDocument, financingOptionStep, financingSubmitted, listingManagement, listingReview, listingSubmitted,
   locationRequestSubmitted, orderTracking, profileStep, purchaseRecorded, workflowTracking,
 } from "./stepLibrary";
 
-const HOW_IT_WORKS = {
+const HOW_IT_WORKS: StepDefinition = {
   id: "learn", title: "Learn how vending works", description: "How equipment, locations and financing fit together on Vending Connector.",
-  href: "/how-it-works", cta: "Read How It Works", milestone: "learned_how_it_works",
-} as const;
+  href: "/how-it-works", cta: "Read How It Works", milestone: "learned_how_it_works", notNeededWhen: ["operating_business"],
+};
 
 export const START_BUSINESS: JourneyDefinition = {
   goal: "start_business",
@@ -34,12 +34,12 @@ export const START_BUSINESS: JourneyDefinition = {
     },
     {
       id: "location_help", title: "Request location assistance", description: "Optional. Our locating team can look for placements for you.",
-      href: "/request-location", cta: "Request location services", optional: true, alsoCompletedBy: ["has_location"],
+      href: "/request-location", cta: "Request location services", optional: true, notNeededWhen: ["has_location"],
       sources: ["workflows"], evaluate: locationRequestSubmitted,
     },
     {
       id: "select_equipment", title: "Select your equipment", description: "Complete a purchase through the existing checkout. Only a confirmed order completes this step.",
-      href: "/machines-for-sale", cta: "Choose equipment", alsoCompletedBy: ["owns_equipment"], sources: ["purchases"], evaluate: purchaseRecorded,
+      href: "/machines-for-sale", cta: "Choose equipment", notNeededWhen: ["owns_equipment"], sources: ["purchases"], evaluate: purchaseRecorded,
     },
     {
       id: "track", title: "Track your orders and applications", description: "Follow anything in progress from your account.",

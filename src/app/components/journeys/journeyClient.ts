@@ -5,6 +5,7 @@
 import { createBrowserClient } from "@/lib/supabase";
 import type { GoalKey } from "@/lib/journeys/goals";
 import type { ResolvedGoals } from "@/lib/journeys/inference";
+import type { ExperienceSelection } from "@/lib/journeys/experience";
 
 export async function authHeader(): Promise<Record<string, string>> {
   const { data } = await createBrowserClient().auth.getSession();
@@ -26,6 +27,8 @@ export async function postJourney(body: Record<string, unknown>): Promise<void> 
 export interface GoalState {
   goals: ResolvedGoals;
   canSave: boolean;
+  /** S4-01D self-reported facts (absent from older responses). */
+  experience?: ExperienceSelection;
 }
 
 export async function fetchGoalState(): Promise<GoalState> {
@@ -36,4 +39,9 @@ export async function fetchGoalState(): Promise<GoalState> {
 
 export function saveGoals(goals: GoalKey[], primary: GoalKey | null, extra: Record<string, unknown> = {}) {
   return postJourney({ type: "set_goals", goals, primary, ...extra });
+}
+
+/** S4-01D: save self-reported facts ("I already own equipment", ...). */
+export function saveExperience(facts: ExperienceSelection) {
+  return postJourney({ type: "set_experience", facts });
 }

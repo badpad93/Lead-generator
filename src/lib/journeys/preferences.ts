@@ -7,6 +7,7 @@
 import { isGoal, sanitizeGoals, type GoalKey } from "./goals";
 import { stepFor } from "./catalog";
 import { isMilestone, type MilestoneKey } from "./types";
+import { parseExperience, withExperience, type ExperienceSelection } from "./experience";
 
 export interface JourneyPreferences {
   /** Active goals; array order is the customer's priority order. */
@@ -41,7 +42,8 @@ export type PreferenceAction =
   | { type: "unskip_step"; goal: GoalKey; step: string }
   | { type: "dismiss_checklist" }
   | { type: "restore_checklist" }
-  | { type: "skip_personalization" };
+  | { type: "skip_personalization" }
+  | { type: "set_experience"; facts: Partial<ExperienceSelection> };
 
 export type ActionResult = { ok: true; prefs: JourneyPreferences } | { ok: false; error: string };
 
@@ -96,6 +98,7 @@ const HANDLERS: { [T in PreferenceAction["type"]]: Handler<T> } = {
   dismiss_checklist: (p, _a, now) => ok({ ...p, checklistDismissedAt: now }),
   restore_checklist: (p) => ok({ ...p, checklistDismissedAt: null }),
   skip_personalization: (p, _a, now) => ok({ ...p, personalizationSkippedAt: p.personalizationSkippedAt ?? now }),
+  set_experience: (p, a, now) => ok({ ...p, acknowledged: withExperience(p.acknowledged, a.facts, now) }),
 };
 
 export function applyPreferenceAction(prefs: JourneyPreferences, action: PreferenceAction, now: string): ActionResult {
@@ -143,6 +146,10 @@ const PARSERS: Record<PreferenceAction["type"], (r: Raw) => PreferenceAction | n
   dismiss_checklist: () => ({ type: "dismiss_checklist" }),
   restore_checklist: () => ({ type: "restore_checklist" }),
   skip_personalization: () => ({ type: "skip_personalization" }),
+  set_experience: (r) => {
+    const facts = parseExperience(r.facts);
+    return facts ? { type: "set_experience", facts } : null;
+  },
 };
 
 /** A well-formed action, or null. Unknown goals, milestones or types are rejected. */

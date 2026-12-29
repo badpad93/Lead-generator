@@ -10,6 +10,7 @@
 import type { AccountKind, Capability } from "@/lib/capabilities/model";
 import type { LocatorState } from "@/lib/locatorApproval";
 import type { GoalKey } from "./goals";
+import type { ExperienceFact } from "./experience";
 
 /** Presentation states, mapped from authoritative statuses (brief §9). */
 export type StepState =
@@ -36,6 +37,7 @@ export const MILESTONE_KEYS = [
   "financing_not_needed",
   "owns_equipment",
   "has_location",
+  "operating_business",
   "reviewed_locations",
   "reviewed_location_services",
   "reviewed_routes",
@@ -120,8 +122,12 @@ export interface StepDefinition {
   milestone?: MilestoneKey;
   /** Other personal milestones that also satisfy this step. */
   alsoCompletedBy?: MilestoneKey[];
-  /** Personal milestone that means "skip this optional step". */
-  skippedBy?: MilestoneKey;
+  /**
+   * S4-01D: self-reported facts (src/lib/journeys/experience.ts) that make
+   * this step unnecessary. The step is then left out of the counts; it is
+   * never marked completed, and records showing activity still win.
+   */
+  notNeededWhen?: ExperienceFact[];
   /** Locked (still counted) until the account holds this capability. */
   requires?: Capability;
   /** Record families this step reads; if one failed, the step is not judged. */
@@ -150,6 +156,8 @@ export interface StepView {
   applicable: boolean;
   completedBy: CompletedBy;
   milestone: MilestoneKey | null;
+  /** S4-01D: left out because of something the customer told us (not skipped by hand). */
+  notNeeded: boolean;
   canAcknowledge: boolean;
   canSkip: boolean;
 }

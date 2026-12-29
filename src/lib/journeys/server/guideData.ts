@@ -4,6 +4,7 @@
  * the public, cached marketplace preview (no personal data).
  */
 import type { User } from "@supabase/supabase-js";
+import { experienceFrom } from "../experience";
 import type { ResolvedCapabilities } from "@/lib/capabilities/model";
 import { getMarketplacePreviews } from "@/lib/discovery/previews";
 import type { MarketplacePreviews } from "@/lib/discovery/previewShapes";
@@ -69,5 +70,5 @@ export async function loadGuideForSubject(subject: Subject, r: Resolved): Promis
 export async function loadGoalState(user: User, r: Resolved) {
   const subject = { id: user.id, email: user.email ?? null, meta: (user.user_metadata ?? {}) as Record<string, unknown> };
   const { input, stored } = await guideInput(subject, r);
-  return { goals: goalsFor(input), canSave: stored.available };
+  return { goals: goalsFor(input), canSave: stored.available, experience: experienceFrom(stored.prefs?.acknowledged ?? {}) };
 }

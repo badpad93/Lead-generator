@@ -1,10 +1,9 @@
-import { existsSync, readdirSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { INTEREST_KEYS } from "@/lib/experience/interests";
 import { GOAL_KEYS, GOALS, goalsFromInterests, isGoal, sanitizeGoals } from "./goals";
 import { JOURNEYS } from "./catalog";
 import { isMilestone } from "./types";
+import { pageExists } from "./testkit";
 
 describe("S4-01C goal catalogue", () => {
   it("offers exactly the ten approved goals with the approved copy", () => {
@@ -59,7 +58,7 @@ describe("S4-01C journey definitions", () => {
     const authoritative = /approv|payment|paid|purchase|sign|publish|submit|order/i;
     for (const goal of GOAL_KEYS) {
       for (const s of JOURNEYS[goal].steps) {
-        for (const m of [s.milestone, ...(s.alsoCompletedBy ?? []), s.skippedBy].filter(Boolean)) {
+        for (const m of [s.milestone, ...(s.alsoCompletedBy ?? []), ...(s.notNeededWhen ?? [])].filter(Boolean)) {
           expect(isMilestone(m)).toBe(true);
           expect(String(m)).not.toMatch(authoritative);
         }
@@ -84,21 +83,6 @@ describe("S4-01C journey definitions", () => {
 });
 
 describe("S4-01C journey links", () => {
-  /** Resolve an app path to a page file, allowing dynamic segments like [slug]. */
-  function pageExists(path: string): boolean {
-    const segments = path.split(/[?#]/)[0].split("/").filter(Boolean);
-    let dirs = [join(process.cwd(), "src/app")];
-    for (const seg of segments) {
-      dirs = dirs.flatMap((d) => {
-        if (!existsSync(d)) return [];
-        const exact = join(d, seg);
-        const dynamic = readdirSync(d).filter((e) => /^\[[^.\]]+\]$/.test(e)).map((e) => join(d, e));
-        return [exact, ...dynamic].filter((p) => existsSync(p));
-      });
-    }
-    return dirs.some((d) => existsSync(join(d, "page.tsx")));
-  }
-
   it("every step links to a real page that does not bounce signed-in customers", () => {
     for (const goal of GOAL_KEYS) {
       for (const s of JOURNEYS[goal].steps) {

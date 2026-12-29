@@ -70,6 +70,22 @@ describe("POST /api/account/journey", () => {
     expect(mocks.record).not.toHaveBeenCalled();
   });
 
+  it("S4-01D: saves experience answers without touching the CRM, roles or records", async () => {
+    const res = await post({ type: "set_experience", facts: { owns_equipment: true, operating_business: true } });
+    expect(res.status).toBe(200);
+    expect(mocks.save).toHaveBeenCalledWith("u-1", { type: "set_experience", facts: { owns_equipment: true, operating_business: true } });
+    expect(mocks.note).not.toHaveBeenCalled();
+    expect(mocks.record).not.toHaveBeenCalled();
+    expect(mocks.profilesWritten).not.toHaveBeenCalled();
+  });
+
+  it("S4-01D: refuses experience answers that aren't one of the four facts", async () => {
+    for (const facts of [{ approved_operator: true }, { owns_equipment: "yes" }, ["owns_equipment"]]) {
+      expect((await post({ type: "set_experience", facts })).status).toBe(400);
+    }
+    expect(mocks.save).not.toHaveBeenCalled();
+  });
+
   it("passes storage errors through without side effects", async () => {
     mocks.save.mockResolvedValueOnce({ ok: false, status: 503, error: "Saving goals is temporarily unavailable." });
     const res = await post({ type: "set_goals", goals: ["coffee_services"], primary: null });

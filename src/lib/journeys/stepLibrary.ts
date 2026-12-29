@@ -53,7 +53,7 @@ export function financingOptionStep(): StepDefinition {
     id: "financing", title: "Review financing options",
     description: "Optional. Skip it if you plan to pay for equipment another way.",
     href: "/services/financing", cta: "See financing options", optional: true,
-    milestone: "reviewed_financing", skippedBy: "financing_not_needed", sources: ["financing"],
+    milestone: "reviewed_financing", notNeededWhen: ["financing_not_needed"], sources: ["financing"],
     evaluate: financingSubmitted,
   };
 }

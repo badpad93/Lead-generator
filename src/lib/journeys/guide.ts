@@ -8,6 +8,8 @@ import { GOALS, type GoalKey } from "./goals";
 import { inferGoals, orderedGoals, resolveGoals, type ResolvedGoals } from "./inference";
 import { nextAction, resumableItems, type NextAction, type ResumeItem } from "./recommend";
 import { journeyProgress } from "./progress";
+import { experienceFrom, inferredForExperience, type ExperienceSelection } from "./experience";
+import { exploreGoals, relatedServices, type RelatedItem } from "./related";
 import { EMPTY_PREFERENCES, type JourneyPreferences } from "./preferences";
 import { opportunityAction, type OpportunityGroup } from "./opportunities";
 import type { CustomerEvidence, JourneyProgress, MilestoneKey, StepContext } from "./types";
@@ -32,6 +34,14 @@ export interface CustomerGuide {
   journeys: JourneyProgress[];
   next: NextAction;
   resumables: ResumeItem[];
+  /** S4-01D: resumable work not already shown as the next step. */
+  continueItems: ResumeItem[];
+  /** S4-01D: what the customer told us about where they are today. */
+  experience: ExperienceSelection;
+  /** S4-01D: a few existing services that pair with the customer's goals. */
+  related: RelatedItem[];
+  /** S4-01D: other goals worth exploring (not active, removed or already settled). */
+  explore: GoalKey[];
   acknowledged: MilestoneKey[];
   checklistDismissed: boolean;
   personalizationSkipped: boolean;
@@ -41,7 +51,8 @@ export interface CustomerGuide {
 /** The customer's goals: explicit choices first, otherwise suggestions from signals. */
 export function goalsFor(input: Omit<GuideInput, "opportunities">): ResolvedGoals {
   const inferred = inferGoals({ signupIntent: input.signupIntent, signupNext: input.signupNext, evidence: input.evidence, kind: input.kind, capabilities: input.capabilities });
-  return resolveGoals(input.prefs, input.legacyInterests, inferred);
+  const facts = experienceFrom(input.prefs?.acknowledged ?? {});
+  return resolveGoals(input.prefs, input.legacyInterests, inferredForExperience(inferred, facts));
 }
 
 export function buildGuide(input: GuideInput): CustomerGuide {
@@ -51,11 +62,18 @@ export function buildGuide(input: GuideInput): CustomerGuide {
   const journeys = orderedGoals(goals.active, goals.primary).map((g) => journeyProgress(g, ctx, prefs));
   const resumables = resumableItems(input.evidence);
   const next = nextAction({ journeys, resumables, opportunity: opportunityAction(input.opportunities ?? []), hasGoals: goals.active.length > 0 });
+  const experience = experienceFrom(prefs.acknowledged);
+  const ordered = orderedGoals(goals.active, goals.primary);
+  const relatedInput = { goals: ordered, retired: goals.retired, facts: experience, evidence: input.evidence };
   return {
     goals,
     journeys,
     next,
     resumables,
+    continueItems: resumables.filter((r) => r.href !== next.href || r.title !== next.title),
+    experience,
+    related: relatedServices(relatedInput),
+    explore: exploreGoals({ ...relatedInput, suggestions: goals.suggestions }),
     acknowledged: Object.keys(prefs.acknowledged) as MilestoneKey[],
     checklistDismissed: !!prefs.checklistDismissedAt,
     personalizationSkipped: !!prefs.personalizationSkippedAt,
