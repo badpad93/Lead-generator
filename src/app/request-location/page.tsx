@@ -4,6 +4,10 @@ import { useState, useEffect, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { MapPin, Plus, X, CheckCircle2, Loader2 } from "lucide-react";
+import { getAccessToken } from "@/lib/auth";
+import { accountAddressLine, fillBlanks, type AccountProfile } from "@/lib/accountPrefill";
+import { useAccountProfile } from "@/app/components/onboarding/useAccountProfile";
+import AccountAddressToggle from "@/app/components/onboarding/AccountAddressToggle";
 
 interface FormState {
   business_name: string;
@@ -55,11 +59,25 @@ export default function RequestLocationPage() {
   );
 }
 
+/** S4-01B: contact details come from the account; only blank fields are filled. */
+function prefillContact(form: FormState, p: AccountProfile): FormState {
+  return fillBlanks(form, { contact_name: p.full_name, email: p.email, phone: p.phone, business_name: p.company_name });
+}
+
+/** Reuse (or stop reusing) the account address as the business address, by explicit choice. */
+function withAccountAddress(form: FormState, p: AccountProfile | null, use: boolean): FormState {
+  const line = accountAddressLine(p);
+  if (use) return { ...form, address: line };
+  return form.address === line ? { ...form, address: "" } : form;
+}
+
 function RequestLocationInner() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const [ref, setRef] = useState<string>("");
   const [form, setForm] = useState<FormState>(initial);
+  const [sameAddress, setSameAddress] = useState(false);
+  const profile = useAccountProfile((p) => setForm((f) => prefillContact(f, p)));
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -109,9 +127,10 @@ function RequestLocationInner() {
 
     setSubmitting(true);
     try {
+      const token = await getAccessToken();
       const res = await fetch("/api/request-location", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         body: JSON.stringify({
           business_name: form.business_name,
           contact_name: form.contact_name,
@@ -195,13 +214,26 @@ function RequestLocationInner() {
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
-            <Field label="Business Name" value={form.business_name} onChange={(v) => update("business_name", v)} />
+            <SectionTitle>Your contact details</SectionTitle>
             <Field label="Contact Name" value={form.contact_name} onChange={(v) => update("contact_name", v)} />
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Phone Number" type="tel" value={form.phone} onChange={(v) => update("phone", v)} />
               <Field label="Email" type="email" value={form.email} onChange={(v) => update("email", v)} />
             </div>
+
+            <SectionTitle>Your business</SectionTitle>
+            <Field label="Business Name" value={form.business_name} onChange={(v) => update("business_name", v)} />
+            <AccountAddressToggle
+              profile={profile}
+              checked={sameAddress}
+              onChange={(use) => {
+                setSameAddress(use);
+                setForm((f) => withAccountAddress(f, profile, use));
+              }}
+            />
             <Field label="Full Address" value={form.address} onChange={(v) => update("address", v)} />
+
+            <SectionTitle>Where you want locations</SectionTitle>
 
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="block">
@@ -337,6 +369,10 @@ function RequestLocationInner() {
       </div>
     </div>
   );
+}
+
+function SectionTitle({ children }: { children: React.ReactNode }) {
+  return <h2 className="pt-2 text-sm font-semibold uppercase tracking-wide text-black-primary/50">{children}</h2>;
 }
 
 function Field({

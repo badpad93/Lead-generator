@@ -22,6 +22,7 @@ import {
   type NativeMessages, type StepIssue, type WizardAnswers,
 } from "@/lib/financingWizard";
 import FinancingStepProgress from "./FinancingStepProgress";
+import { useAccountProfile } from "@/app/components/onboarding/useAccountProfile";
 
 function HearthWidget() {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -271,6 +272,13 @@ export default function FinancingPage() {
     goTo(target);
   }
 
+  // S4-01B: applicants have an account; its saved details fill blank fields.
+  useAccountProfile((p) => {
+    setFullName((v) => v || p.full_name || "");
+    setEmail((v) => v || p.email || "");
+    setPhone((v) => v || p.phone || "");
+  });
+
   useEffect(() => {
     async function prefill() {
       try {
@@ -363,7 +371,7 @@ export default function FinancingPage() {
         const data = await res.json().catch(() => ({}));
         if (data.requires_sign_in) {
           keepDraftForSignIn();
-          setError("You already have an account with this email. Sign in and your answers will be waiting for you.");
+          setError("Please sign in again to submit. Your answers will be waiting for you.");
         } else {
           setError(data.error || "Failed to submit. Please try again.");
         }

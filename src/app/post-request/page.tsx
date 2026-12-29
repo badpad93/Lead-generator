@@ -3,6 +3,9 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { getAccessToken } from "@/lib/auth";
+import { accountAddressFields, fillBlanks, type AccountProfile } from "@/lib/accountPrefill";
+import { useAccountProfile } from "@/app/components/onboarding/useAccountProfile";
+import AccountAddressToggle from "@/app/components/onboarding/AccountAddressToggle";
 import {
   MapPin,
   Package,
@@ -156,6 +159,15 @@ const initialFormData: FormData = {
   makePublic: true,
 };
 
+/** S4-01B: the location's address is the account's only when the person says so. */
+function withAccountAddress(form: FormData, p: AccountProfile | null, use: boolean): FormData {
+  const a = accountAddressFields(p);
+  if (!a) return form;
+  if (use) return { ...form, ...a, state: (US_STATES as readonly string[]).includes(a.state) ? a.state : form.state };
+  const same = form.address === a.address && form.city === a.city && form.zip === a.zip;
+  return same ? { ...form, address: "", city: "", zip: "" } : form;
+}
+
 /* ------------------------------------------------------------------ */
 /*  Component                                                          */
 /* ------------------------------------------------------------------ */
@@ -169,6 +181,9 @@ export default function PostRequestPage() {
   const [requestId, setRequestId] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [token, setToken] = useState<string | null>(null);
+  const [sameAddress, setSameAddress] = useState(false);
+  // The business name can come from the account (blank field only).
+  const profile = useAccountProfile((p) => setFormData((f) => fillBlanks(f, { locationName: p.company_name })));
 
   useEffect(() => {
     getAccessToken().then(setToken);
@@ -500,6 +515,16 @@ export default function PostRequestPage() {
                   </p>
                 )}
               </div>
+
+              <AccountAddressToggle
+                profile={profile}
+                checked={sameAddress}
+                label="This location is at my account address"
+                onChange={(use) => {
+                  setSameAddress(use);
+                  setFormData((f) => withAccountAddress(f, profile, use));
+                }}
+              />
 
               {/* Address */}
               <div>
