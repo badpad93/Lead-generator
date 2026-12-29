@@ -2,10 +2,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { POST } from "./route";
 
-const mocks = vi.hoisted(() => ({ update: vi.fn(), capture: vi.fn(), save: vi.fn(), profile: { role: "operator" } as Record<string, unknown> }));
+const mocks = vi.hoisted(() => ({ update: vi.fn(), capture: vi.fn(), save: vi.fn(), updateUser: vi.fn(), meta: {} as Record<string, unknown>, profile: { role: "operator" } as Record<string, unknown> }));
 vi.mock("@/lib/supabaseAdmin", () => ({
   supabaseAdmin: {
-    auth: { getUser: async () => ({ data: { user: { id: "u", email: "owner@example.test" } } }) },
+    auth: {
+      getUser: async () => ({ data: { user: { id: "u", email: "owner@example.test", user_metadata: mocks.meta } } }),
+      admin: { updateUserById: mocks.updateUser },
+    },
     from: () => ({
       select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: mocks.profile }) }) }),
       update: mocks.update,
@@ -30,6 +33,16 @@ describe("OAuth contact capture", () => {
     mocks.save.mockResolvedValue({ error: null });
     mocks.capture.mockResolvedValue({ created: true, leadId: "lead" });
     mocks.profile = { role: "operator" };
+    mocks.meta = {};
+  });
+
+  it("keeps the signup intent on the account for guided journeys, without overwriting", async () => {
+    expect((await submit({ ...contact, intent: "financing", next: "/financing" })).status).toBe(201);
+    expect(mocks.updateUser).toHaveBeenCalledWith("u", { user_metadata: { signup_intent: "financing", signup_next: "/financing" } });
+    vi.clearAllMocks();
+    mocks.meta = { signup_intent: "coffee" };
+    await submit({ ...contact, intent: "financing" });
+    expect(mocks.updateUser).not.toHaveBeenCalled();
   });
 
   it.each(Object.keys(contact))("rejects missing %s before writing", async (key) => {

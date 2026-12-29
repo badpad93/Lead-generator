@@ -4,7 +4,6 @@ import { SERVICES, serviceBySlug } from "./services";
 import { readIntent, preselectedInterests, signupHref } from "./returnPath";
 import { shouldOnboard, afterSignIn, welcomeHref } from "./onboardingGate";
 import { launchSteps, isEstablishedOperator, type OperatorHome } from "./home";
-import { roleChangeFor, NEW_ACCOUNT_WINDOW_MS } from "./onboardingRules";
 
 const now = Date.parse("2026-12-26T12:00:00Z");
 const recent = "2026-12-25T12:00:00Z";
@@ -72,6 +71,8 @@ describe("onboarding gate", () => {
   it("never interrupts existing customers, those who answered, storefront customers or staff", () => {
     expect(shouldOnboard(user(old), { role: "operator" }, now)).toBe(false);
     expect(shouldOnboard(user(recent, { onboarding_completed_at: recent }), { role: "operator" }, now)).toBe(false);
+    // S4-01C: "Skip for Now" is remembered, so the welcome step is not offered again.
+    expect(shouldOnboard(user(recent, { onboarding_skipped_at: recent }), { role: "operator" }, now)).toBe(false);
     expect(shouldOnboard(user(recent), { role: "customer" }, now)).toBe(false);
     expect(shouldOnboard(user(recent), { role: "operator", storefront_tenant_id: "t1" }, now)).toBe(false);
     expect(shouldOnboard(user(recent), { role: "sales" }, now)).toBe(false);
@@ -85,20 +86,10 @@ describe("onboarding gate", () => {
   });
 });
 
-describe("first-onboarding account type", () => {
-  const p = (role: string, created = new Date(now - 60_000).toISOString()) => ({ role, full_name: "A B", created_at: created });
-  it("moves a brand-new default operator to the type that fits", () => {
-    expect(roleChangeFor(p("operator"), true, ["workplace_coffee"], now)).toBe("location_manager");
-    expect(roleChangeFor(p("operator"), true, ["sell_locations"], now)).toBe("locator");
-  });
-  it("never changes established, repeat, non-operator or operator-intent accounts", () => {
-    expect(roleChangeFor(p("operator", new Date(now - NEW_ACCOUNT_WINDOW_MS - 1).toISOString()), true, ["sell_locations"], now)).toBeNull();
-    expect(roleChangeFor(p("operator"), false, ["sell_locations"], now)).toBeNull();
-    expect(roleChangeFor(p("admin"), true, ["sell_locations"], now)).toBeNull();
-    expect(roleChangeFor(p("operator"), true, ["start_business", "sell_locations"], now)).toBeNull();
-    expect(roleChangeFor(p("operator"), true, ["sell_products"], now)).toBeNull();
-  });
-});
+// S4-01C superseded "first-onboarding account type": choosing goals no
+// longer changes the account role (brief §5/§6). See
+// src/lib/journeys/preferences.test.ts and e2e/specs/11-experience.spec.ts
+// ("choosing goals never grants access").
 
 describe("home derivations", () => {
   const op = (o: Partial<OperatorHome> = {}): OperatorHome => ({

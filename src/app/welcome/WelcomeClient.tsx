@@ -2,69 +2,37 @@
 
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Check, Loader2 } from "lucide-react";
-import { createBrowserClient } from "@/lib/supabase";
-import { INTEREST_KEYS, INTERESTS, type InterestKey } from "@/lib/experience/interests";
-import { preselectedInterests, readIntent, type SignupIntent } from "@/lib/experience/returnPath";
+import { Loader2 } from "lucide-react";
+import { GoalCards, PrimaryGoal, toggleGoal } from "@/app/components/journeys/GoalPicker";
+import { authHeader, fetchGoalState, postJourney, saveGoals, type GoalState } from "@/app/components/journeys/journeyClient";
+import { goalFromIntent } from "@/lib/journeys/inference";
+import type { GoalKey } from "@/lib/journeys/goals";
+import { readIntent, type SignupIntent } from "@/lib/experience/returnPath";
 
 /**
- * "What brings you to Vending Connector?" Personalizes navigation, home
- * and recommendations. Choosing an option never unlocks anything: access
- * is decided on the server from verified records only.
+ * S4-01C "What brings you to Vending Connector?" Optional, never a
+ * registration step: "Skip for Now" always continues to where the customer
+ * was going. Choosing goals personalizes the dashboard only; it never
+ * unlocks anything (access is decided on the server from verified records).
  */
 
-interface Experience {
-  interests: InterestKey[];
-  signup: SignupIntent;
+interface Loaded {
   name: string;
+  signup: SignupIntent | undefined;
+  state: GoalState | null;
 }
 
-async function authHeader(): Promise<Record<string, string>> {
-  const { data } = await createBrowserClient().auth.getSession();
-  return data.session ? { Authorization: `Bearer ${data.session.access_token}` } : {};
-}
-
-function useExperience(): Experience | null | "error" {
-  const [exp, setExp] = useState<Experience | null | "error">(null);
+function useWelcomeData(): Loaded | null | "error" {
+  const [data, setData] = useState<Loaded | null | "error">(null);
   useEffect(() => {
-    authHeader()
+    const experience = authHeader()
       .then((headers) => fetch("/api/account/experience", { headers }))
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then(setExp)
-      .catch(() => setExp("error"));
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))));
+    Promise.all([experience, fetchGoalState().catch(() => null)])
+      .then(([exp, state]) => setData({ name: String(exp?.name ?? ""), signup: exp?.signup, state }))
+      .catch(() => setData("error"));
   }, []);
-  return exp;
-}
-
-function Option({ k, selected, onToggle }: { k: InterestKey; selected: boolean; onToggle: () => void }) {
-  return (
-    <li>
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-pressed={selected}
-        data-interest={k}
-        className={`flex w-full items-start gap-3 rounded-xl border px-4 py-3.5 text-left transition-colors ${
-          selected ? "border-green-primary bg-green-50 ring-1 ring-green-primary" : "border-gray-200 bg-white hover:border-navy-100 hover:bg-navy-50"
-        }`}
-      >
-        <span
-          className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${selected ? "border-green-dark bg-green-dark text-white" : "border-gray-300 bg-white"}`}
-          aria-hidden="true"
-        >
-          {selected && <Check className="h-3.5 w-3.5" />}
-        </span>
-        <span>
-          <span className="block font-semibold text-navy">{INTERESTS[k].label}</span>
-          <span className="mt-0.5 block text-sm text-gray-600">{INTERESTS[k].description}</span>
-        </span>
-      </button>
-    </li>
-  );
-}
-
-function loaded(exp: Experience | null | "error"): Experience | null {
-  return exp && exp !== "error" ? exp : null;
+  return data;
 }
 
 /** URL first (the link they followed), then what was saved at signup. */
@@ -72,56 +40,32 @@ function mergeIntent(fromUrl: SignupIntent, stored: SignupIntent | undefined): S
   return { intent: fromUrl.intent ?? stored?.intent ?? null, next: fromUrl.next ?? stored?.next ?? null };
 }
 
+/** Saved goals, else the goal implied by how they arrived. */
+function initialGoals(data: Loaded | null, intent: SignupIntent): { selected: GoalKey[]; primary: GoalKey | null } {
+  const saved = data?.state?.goals;
+  if (saved?.source === "explicit") return { selected: saved.active, primary: saved.primary };
+  const fromIntent = goalFromIntent(intent.intent, intent.next);
+  return fromIntent ? { selected: [fromIntent], primary: null } : { selected: [], primary: null };
+}
+
 function Header({ name }: { name: string }) {
   const firstName = name.split(" ")[0];
   return (
-    <>
+    <header>
       <p className="text-sm font-semibold uppercase tracking-wider text-green-dark">{firstName ? `Welcome, ${firstName}` : "Welcome"}</p>
       <h1 className="mt-2 text-3xl font-bold tracking-tight text-navy">What brings you to Vending Connector?</h1>
-      <p className="mt-2 text-gray-600">Choose everything that applies. We&apos;ll set up your account around it, and you can change this any time.</p>
-    </>
+      <p className="mt-2 text-gray-700">Tell us what you&apos;d like to accomplish, and we&apos;ll personalize your experience to help you get there.</p>
+      <p className="mt-1 text-sm text-gray-500" id="goal-instructions">Select all that apply. You can update your goals at any time.</p>
+    </header>
   );
 }
 
-function initialChoice(exp: Experience | null, intent: SignupIntent): InterestKey[] {
-  return exp ? preselectedInterests(intent.intent, exp.interests) : [];
-}
-
-/** Save the choices; resolves to where to go next. */
-async function submitInterests(interests: InterestKey[], intent: SignupIntent): Promise<string> {
-  const res = await fetch("/api/account/interests", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...(await authHeader()) },
-    body: JSON.stringify({ interests, intent: intent.intent, next: intent.next }),
-  });
-  const data = (await res.json().catch(() => ({}))) as { next?: string; error?: string };
-  if (!res.ok) throw new Error(data.error || "Could not save. Please try again.");
-  return data.next || "/dashboard";
-}
-
-function Options({ pending, chosen, onToggle }: { pending: boolean; chosen: InterestKey[]; onToggle: (k: InterestKey) => void }) {
-  if (pending) {
-    return (
-      <div className="flex justify-center py-16">
-        <Loader2 className="h-8 w-8 animate-spin text-green-primary" aria-label="Loading" />
-      </div>
-    );
-  }
-  return (
-    <ul className="mt-8 grid gap-3 sm:grid-cols-2">
-      {INTEREST_KEYS.map((k) => (
-        <Option key={k} k={k} selected={chosen.includes(k)} onToggle={() => onToggle(k)} />
-      ))}
-    </ul>
-  );
-}
-
-function Actions({ skipHref, onSave, saving, disabled }: { skipHref: string; onSave: () => void; saving: boolean; disabled: boolean }) {
+function Actions({ onSkip, onSave, saving, disabled }: { onSkip: () => void; onSave: () => void; saving: boolean; disabled: boolean }) {
   return (
     <div className="mt-8 flex flex-col-reverse items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <a href={skipHref} className="text-center text-sm font-semibold text-gray-600 hover:text-navy">
-        Skip for now
-      </a>
+      <button type="button" onClick={onSkip} disabled={saving} className="rounded-xl px-4 py-3 text-center text-sm font-semibold text-gray-600 hover:text-navy disabled:opacity-60">
+        Skip for Now
+      </button>
       <button
         type="button"
         onClick={onSave}
@@ -129,46 +73,77 @@ function Actions({ skipHref, onSave, saving, disabled }: { skipHref: string; onS
         className="inline-flex items-center justify-center gap-2 rounded-xl bg-green-primary px-6 py-3.5 font-semibold text-navy transition-colors hover:bg-green-hover disabled:opacity-60"
       >
         {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-        Continue
+        Personalize My Dashboard
       </button>
     </div>
   );
 }
 
-export default function WelcomeClient() {
+function useChoice(data: Loaded | null, intent: SignupIntent) {
+  const [choice, setChoice] = useState<{ selected: GoalKey[]; primary: GoalKey | null } | null>(null);
+  const current = choice ?? initialGoals(data, intent);
+  return {
+    ...current,
+    toggle: (g: GoalKey) => setChoice(toggleGoal(current.selected, current.primary, g)),
+    setPrimary: (g: GoalKey | null) => setChoice({ ...current, primary: g }),
+  };
+}
+
+/** Loading, the current choice, and the two ways out (save or skip). */
+function useWelcomeFlow() {
   const params = useSearchParams();
-  const raw = useExperience();
-  const exp = loaded(raw);
-  const [selected, setSelected] = useState<InterestKey[] | null>(null);
+  const raw = useWelcomeData();
+  const data = raw && raw !== "error" ? raw : null;
+  const intent = mergeIntent(readIntent({ intent: params.get("intent"), next: params.get("next") }), data?.signup);
+  const choice = useChoice(data, intent);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const intent = mergeIntent(readIntent({ intent: params.get("intent"), next: params.get("next") }), exp?.signup);
-  const chosen = selected ?? initialChoice(exp, intent);
-  const pending = raw === null;
+  const destination = intent.next ?? "/dashboard";
+  const where = { intent: intent.intent, next: intent.next };
 
-  const toggle = (k: InterestKey) => setSelected(chosen.includes(k) ? chosen.filter((x) => x !== k) : [...chosen, k]);
   const save = () => {
-    if (chosen.length === 0) return setError("Choose at least one option, or skip for now.");
+    if (choice.selected.length === 0) return setError("Choose at least one goal, or skip for now.");
     setSaving(true);
     setError(null);
-    submitInterests(chosen, intent)
-      .then((next) => window.location.assign(next))
+    saveGoals(choice.selected, choice.primary, where)
+      .then(() => window.location.assign(destination))
       .catch((e: Error) => {
         setError(e.message);
         setSaving(false);
       });
   };
+  // Skipping is remembered when possible, and never blocks the customer.
+  const skip = () => {
+    setSaving(true);
+    postJourney({ type: "skip_personalization", ...where })
+      .catch(() => undefined)
+      .finally(() => window.location.assign(destination));
+  };
+  return { name: data?.name ?? "", pending: raw === null, choice, saving, error, save, skip };
+}
 
+export default function WelcomeClient() {
+  const flow = useWelcomeFlow();
+  const { choice } = flow;
   return (
-    <div className="mx-auto max-w-2xl px-4 py-10 sm:py-14">
-      <Header name={exp ? exp.name : ""} />
-      <Options pending={pending} chosen={chosen} onToggle={toggle} />
-      {error && (
+    <div className="mx-auto max-w-3xl px-4 py-10 sm:py-14" data-testid="goal-selection">
+      <Header name={flow.name} />
+      {flow.pending ? (
+        <div className="flex justify-center py-16">
+          <Loader2 className="h-8 w-8 animate-spin text-green-primary" aria-label="Loading" />
+        </div>
+      ) : (
+        <div className="mt-8 space-y-5" aria-describedby="goal-instructions">
+          <GoalCards selected={choice.selected} onToggle={choice.toggle} />
+          <PrimaryGoal selected={choice.selected} primary={choice.primary} onChange={choice.setPrimary} />
+        </div>
+      )}
+      {flow.error && (
         <p role="alert" className="mt-4 text-sm text-red-700">
-          {error}
+          {flow.error}
         </p>
       )}
-      <Actions skipHref={intent.next ?? "/dashboard"} onSave={save} saving={saving} disabled={saving || pending} />
+      <Actions onSkip={flow.skip} onSave={flow.save} saving={flow.saving} disabled={flow.saving || flow.pending} />
     </div>
   );
 }
