@@ -17,3 +17,4 @@
 \i supabase/migrations/20261229100100_reconcile_financial_spine_phase2.sql
 \i supabase/migrations/20261229100200_reconcile_workflow_admin_overdue_rule.sql
 \i supabase/migrations/20261229100300_reconcile_placement_ratings_id.sql
+\i supabase/migrations/20261229100400_reconcile_pricing_exceptions_grants.sql

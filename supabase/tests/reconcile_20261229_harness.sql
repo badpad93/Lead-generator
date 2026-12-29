@@ -219,10 +219,12 @@ BEGIN
     RAISE EXCEPTION 'FAIL: machine_listings_status_check not widened';
   END IF;
   IF (SELECT count(*) FROM public.machine_listings WHERE status = 'active') <> 7 THEN RAISE EXCEPTION 'FAIL: listings changed'; END IF;
-  IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid = 'public.machine_listing_pricing_exceptions'::regclass) THEN
-    RAISE EXCEPTION 'FAIL: pricing exceptions RLS off';
+  IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid = 'public.machine_listing_pricing_exceptions'::regclass)
+     OR has_table_privilege('anon', 'public.machine_listing_pricing_exceptions', 'SELECT')
+     OR has_table_privilege('authenticated', 'public.machine_listing_pricing_exceptions', 'SELECT') THEN
+    RAISE EXCEPTION 'FAIL: pricing exceptions exposed (RLS off or anon/authenticated privileges)';
   END IF;
-  RAISE NOTICE 'PASS: 150 columns, widened status check, pricing exceptions with RLS';
+  RAISE NOTICE 'PASS: 150 columns, widened status check, pricing exceptions RLS on and service-role only';
 
   -- 151: fulfillment columns with defaults on existing rows.
   IF (SELECT count(*) FROM public.machine_listing_purchases WHERE fulfillment_status = 'new' AND manufacturer_payout_status = 'pending'
