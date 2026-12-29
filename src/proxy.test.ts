@@ -150,19 +150,42 @@ describe("contextual registration for gated marketplace pages (Sprint 3)", () =>
     return new URL(res.headers.get("location")!);
   };
 
-  it("sends signed-out visitors to /join with the page, filters and listing kept", async () => {
+  // S4-01B: superseded the /join interstitial. The bounce now goes straight
+  // into the signup wizard with the same destination, intent and credit.
+  it("sends signed-out visitors straight to the signup wizard with the page, filters and listing kept", async () => {
     const loc = await bounce("/browse-requests?state=TX&urgency=asap");
-    expect(loc.pathname).toBe("/join");
+    expect(loc.pathname).toBe("/signup");
     expect(loc.searchParams.get("next")).toBe("/browse-requests?state=TX&urgency=asap");
+    expect(loc.searchParams.get("intent")).toBe("location-marketplace");
     const listing = await bounce("/machines-for-sale/abc-123");
+    expect(listing.pathname).toBe("/signup");
     expect(listing.searchParams.get("next")).toBe("/machines-for-sale/abc-123");
   });
 
   it("keeps campaign tags and rep links on the bounce URL so attribution sees them", async () => {
     const loc = await bounce("/routes-for-sale?utm_source=newsletter&utm_campaign=routes&rep=Jane");
-    expect(loc.pathname).toBe("/join");
+    expect(loc.pathname).toBe("/signup");
     expect(loc.searchParams.get("utm_source")).toBe("newsletter");
+    expect(loc.searchParams.get("utm_campaign")).toBe("routes");
     expect(loc.searchParams.get("rep")).toBe("Jane");
+    expect(loc.searchParams.get("next")).toBe("/routes-for-sale?utm_source=newsletter&utm_campaign=routes&rep=Jane");
+  });
+
+  it("financing applications and location requests need an account (S4-01B)", async () => {
+    const financing = await bounce("/financing?machine=11111111-2222-4333-8444-555555555555&quote=q1");
+    expect(financing.pathname).toBe("/signup");
+    expect(financing.searchParams.get("intent")).toBe("financing");
+    expect(financing.searchParams.get("next")).toBe("/financing?machine=11111111-2222-4333-8444-555555555555&quote=q1");
+    const request = await bounce("/request-location?ref=rep-1");
+    expect(request.searchParams.get("intent")).toBe("location-services");
+    expect(request.searchParams.get("next")).toBe("/request-location?ref=rep-1");
+  });
+
+  it("keeps the emailed financing completion link and public financing information open", async () => {
+    for (const p of ["/financing/complete-application?ref=abc", "/services/financing", "/services/location-services"]) {
+      const res = await proxy(req(p, "vendingconnector.com"));
+      expect(res.headers.get("location"), p).toBeNull();
+    }
   });
 
   it("member areas keep the login bounce, now with the query kept", async () => {
@@ -196,7 +219,7 @@ describe("REG-06: emailed token pages load signed out and are never indexed", ()
   });
 
   it("ordinary public pages carry no noindex header", async () => {
-    for (const p of ["/login", "/request-location", "/non-circumvention"]) {
+    for (const p of ["/login", "/locators", "/non-circumvention"]) {
       expect((await proxy(req(p))).headers.get("x-robots-tag"), p).toBeNull();
     }
   });
@@ -223,14 +246,14 @@ describe("signed-out homepage (Sprint 2)", () => {
 describe("customer journeys (Sprint 3)", () => {
   it("the journey pages are public and their options keep each page's own gate", async () => {
     const { JOURNEY_LIST } = await import("@/lib/experience/journeys");
-    const publicPages = new Set(["/request-location", "/locators", "/smart-coolers"]);
+    const publicPages = new Set(["/locators", "/smart-coolers"]);
     for (const j of JOURNEY_LIST) {
       const page = await proxy(req(`/${j.slug}`, "vendingconnector.com"));
       expect(page.headers.get("location"), j.slug).toBeNull();
       for (const o of j.options) {
         const res = await proxy(req(o.cta.href, "vendingconnector.com"));
         if (publicPages.has(o.cta.href)) expect(res.headers.get("location"), o.cta.href).toBeNull();
-        else expect(res.headers.get("location"), o.cta.href).toMatch(/\/(login\?redirect|join\?next)=/);
+        else expect(res.headers.get("location"), o.cta.href).toMatch(/\/(login\?redirect=|signup\?(intent=[a-z-]+&)?next=)/);
       }
     }
   });
@@ -248,7 +271,7 @@ describe("How It Works is public", () => {
   it.each(USE_CASES.map((u) => [u.id, u.start.href, u.start.public] as const))("%s start link (%s) public=%s matches the gate", async (_id, href, isPublic) => {
     const res = await proxy(req(href, "vendingconnector.com"));
     if (isPublic) expect(res.headers.get("location")).toBeNull();
-    else expect(res.headers.get("location")).toMatch(/\/(login\?redirect|join\?next)=/);
+    else expect(res.headers.get("location")).toMatch(/\/(login\?redirect=|signup\?(intent=[a-z-]+&)?next=)/);
   });
 });
 
@@ -264,13 +287,13 @@ describe("Marketplace discovery is public", () => {
   it.each(MARKETPLACE_CATEGORIES.map((c) => [c.id, c.href] as const))("%s links to %s behind the expected gate", async (id, href) => {
     const res = await proxy(req(href, "vendingconnector.com"));
     const gated = ["locations", "machines", "routes"].includes(id);
-    if (gated) expect(res.headers.get("location")).toMatch(/\/(login\?redirect|join\?next)=/);
+    if (gated) expect(res.headers.get("location")).toMatch(/\/(login\?redirect=|signup\?(intent=[a-z-]+&)?next=)/);
     else expect(res.headers.get("location")).toBeNull();
   });
 
   it.each(["/requests/abc", "/machines-for-sale/abc", "/routes-for-sale/abc"])("listing detail %s stays behind sign-in", async (path) => {
     const res = await proxy(req(path, "vendingconnector.com"));
-    expect(res.headers.get("location")).toMatch(/\/(login\?redirect|join\?next)=/);
+    expect(res.headers.get("location")).toMatch(/\/(login\?redirect=|signup\?(intent=[a-z-]+&)?next=)/);
   });
 });
 

@@ -25,11 +25,6 @@ export function privatePageMetadata(title: string): Metadata {
 }
 
 export const PUBLIC_PAGE_METADATA = {
-  "/financing": publicPageMetadata(
-    "/financing",
-    "Vending Machine Financing",
-    "Finance your vending equipment. Pick the path that fits your situation: SBA pre-qualification for larger equipment loans, or Hearth for a fast decision.",
-  ),
   "/smart-coolers": publicPageMetadata(
     "/smart-coolers",
     "Smart Coolers & AI Vending Machines",
@@ -39,11 +34,6 @@ export const PUBLIC_PAGE_METADATA = {
     "/locators",
     "Hire a Vending Locator",
     "Choose a locator (or any available specialist), tell us your location needs, and we'll start securing placements for your machines. Charged by the hour, billed weekly.",
-  ),
-  "/request-location": publicPageMetadata(
-    "/request-location",
-    "Request Location Assistance",
-    "Tell us what you need and a location specialist will reach out within 24 hours to help find locations for your vending machines. No payment required to get started.",
   ),
   "/careers": publicPageMetadata(
     "/careers",

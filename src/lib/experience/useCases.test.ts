@@ -24,7 +24,7 @@ describe("How It Works use cases", () => {
   });
 
   it("leads with the 10/10/10 program", () => {
-    expect(USE_CASES[0]).toMatchObject({ id: "ten-ten-ten", featured: true, start: { href: "/financing", public: true } });
+    expect(USE_CASES[0]).toMatchObject({ id: "ten-ten-ten", featured: true, start: { href: "/financing", public: false } });
     expect(USE_CASES.filter((u) => u.featured)).toHaveLength(1);
   });
 

@@ -66,8 +66,8 @@ const OPERATORS: UseCase[] = [
       "If you pre-qualify, we email you our lending partner's SBA application. Complete it and upload it from one page.",
       "Plan your ten machines and ten locations with our team.",
     ],
-    notes: [`${TEN_TEN_TEN.terms.join(". ")}.`, TEN_TEN_TEN.disclaimer, "No account needed to apply. If you don't have one, we create a free account so you can track your application."],
-    start: { label: TEN_TEN_TEN.applyLabel, href: TEN_TEN_TEN.applyHref, public: true },
+    notes: [`${TEN_TEN_TEN.terms.join(". ")}.`, TEN_TEN_TEN.disclaimer, "You apply from a free account, so you can track your application."],
+    start: { label: TEN_TEN_TEN.applyLabel, href: TEN_TEN_TEN.applyHref, public: false },
     service: "financing",
   },
   {
@@ -82,8 +82,8 @@ const OPERATORS: UseCase[] = [
       "Pre-qualified SBA applicants get the full application by email, then complete and upload it from one page.",
       "Track your application from your account.",
     ],
-    notes: ["Financing is subject to lender approval.", "No account needed to start an application."],
-    start: { label: "Start a financing application", href: "/financing", public: true },
+    notes: ["Financing is subject to lender approval.", "You start an application from a free account."],
+    start: { label: "Start a financing application", href: "/financing", public: false },
     service: "financing",
   },
   {
