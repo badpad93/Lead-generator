@@ -8,6 +8,7 @@ import TrackedLink from "@/app/components/experience/TrackedLink";
 import ServiceIcon from "@/app/components/experience/ServiceIcon";
 import SignedInRedirect from "@/app/components/experience/SignedInRedirect";
 import HeroVideo from "@/app/components/experience/HeroVideo";
+import QuickPaths from "@/app/components/homepage/QuickPaths";
 import { HERO_POSTER } from "@/lib/media/heroVideo";
 import { TEN_TEN_TEN } from "@/lib/experience/offers";
 import HomeMarketplace, { HomeMarketplaceSkeleton } from "@/app/components/discovery/HomeMarketplace";
@@ -18,6 +19,7 @@ import { AUDIENCES as GROUPS, GETTING_STARTED as STEPS } from "@/lib/experience/
  * the SBA financing application, then helps a visitor find what else they
  * came for, previews the live marketplaces and invites a free account. Offer wording lives in
  * src/lib/experience/offers.ts; there are no statistics or testimonials.
+ * S4-01D: an "I want to…" bar above the hero names every journey up front.
  */
 
 const CTA_STYLES = {
@@ -243,6 +245,7 @@ export default function HomePage() {
   return (
     <>
       <SignedInRedirect />
+      <QuickPaths />
       <Hero />
       <Services />
       <Suspense fallback={<HomeMarketplaceSkeleton />}>

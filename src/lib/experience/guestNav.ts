@@ -1,7 +1,7 @@
 /**
- * Navigation for signed-out visitors: the service journeys, two public
- * marketplace previews, the three customer journeys and How It Works. Sign in and Create Account sit
- * beside it. Pure module.
+ * Navigation for signed-out visitors: the service journeys, the marketplace
+ * (buy and, since S4-01D, sell), the three customer journeys and How It
+ * Works. Sign in and Create Account sit beside it. Pure module.
  */
 import type { NavGroup } from "@/lib/capabilities/navigation";
 import { SERVICES } from "./services";
@@ -17,9 +17,13 @@ export function guestNavigation(): NavGroup[] {
       label: "Marketplace",
       items: [
         { label: "Smart Coolers", href: "/smart-coolers", description: "AI vending and grab-and-go coolers" },
-        { label: "Machines for Sale", href: "/machines-for-sale", description: "New and pre-owned equipment" },
+        // S4-01D: /machines-for-sale sends guests to sign up and then on to
+        // /smart-coolers (listed above); the public preview shows the listings.
+        { label: "Machines for Sale", href: "/explore#machines", description: "Pre-owned equipment from other operators" },
+        { label: "Routes for Sale", href: "/routes-for-sale", description: "Established vending routes and businesses" },
         { label: "Available Locations", href: "/browse-requests", description: "Locations looking for an operator" },
         { label: "Operator Directory", href: "/browse-operators", description: "Find a vending operator" },
+        { label: "Sell a Machine", href: "/post-machine", description: "List equipment you no longer need" },
       ],
     },
     {
