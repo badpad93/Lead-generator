@@ -13,6 +13,8 @@ export interface GuideView {
   guide: CustomerGuide;
   /** Live inventory relevant to the customer's goals (never placeholders). */
   opportunities: OpportunitySection[];
+  /** Whether any goal maps to a marketplace category (else the section is hidden). */
+  opportunitiesRelevant: boolean;
   /** False when goals cannot be saved right now (storage unavailable). */
   canSave: boolean;
 }

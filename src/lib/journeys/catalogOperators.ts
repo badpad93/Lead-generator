@@ -47,7 +47,7 @@ export const START_BUSINESS: JourneyDefinition = {
     },
     {
       id: "resources", title: "Review operator resources", description: "Optional. Every service available to operators, in one place.",
-      href: "/services", cta: "Explore services", optional: true, milestone: "reviewed_resources",
+      href: "/how-it-works#use-case", cta: "See every service", optional: true, milestone: "reviewed_resources",
     },
   ],
 };

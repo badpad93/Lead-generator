@@ -109,7 +109,7 @@ function discovery(input: NextActionInput): NextAction {
   if (!input.hasGoals) {
     return { kind: "discover", title: "Choose your goals", description: "Tell us what you'd like to accomplish and we'll suggest where to start.", href: "/dashboard/goals", cta: "Choose My Goals", reason: "You haven't told us your goals yet.", goal: null };
   }
-  return { kind: "complete", title: "Explore more of Vending Connector", description: "You're up to date on your goals. See everything else the platform offers.", href: "/services", cta: "Explore services", reason: "There's nothing waiting on you right now.", goal: null };
+  return { kind: "complete", title: "Explore more of Vending Connector", description: "You're up to date on your goals. See everything else the platform offers.", href: "/how-it-works#use-case", cta: "See every service", reason: "There's nothing waiting on you right now.", goal: null };
 }
 
 type Rule = (input: NextActionInput) => NextAction | null;

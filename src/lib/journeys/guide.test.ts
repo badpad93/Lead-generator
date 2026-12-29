@@ -47,6 +47,10 @@ describe("S4-01C intent recognition", () => {
 
   it("without choices, inferred goals are suggested journeys led by intent", () => {
     expect(resolveGoals(null, undefined, ["purchase_equipment", "obtain_financing"])).toMatchObject({ active: ["purchase_equipment", "obtain_financing"], primary: "purchase_equipment", source: "suggested" });
+    // At most two unconfirmed journeys at once; the rest are offered as suggestions.
+    expect(resolveGoals(null, undefined, ["grow_business", "obtain_financing", "sell_equipment"])).toMatchObject({
+      active: ["grow_business", "obtain_financing"], suggestions: ["sell_equipment"], source: "suggested",
+    });
     expect(resolveGoals(null, undefined, [])).toMatchObject({ active: [], source: "none" });
   });
 });

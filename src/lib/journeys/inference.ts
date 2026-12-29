@@ -88,6 +88,9 @@ export function inferGoals(s: Signals): GoalKey[] {
 
 export type GoalSource = "explicit" | "suggested" | "none";
 
+/** Unconfirmed journeys shown at once; further inferred goals become suggestions. */
+export const MAX_SUGGESTED_JOURNEYS = 2;
+
 export interface ResolvedGoals {
   active: GoalKey[];
   primary: GoalKey | null;
@@ -117,5 +120,6 @@ export function resolveGoals(prefs: JourneyPreferences | null, legacyInterests: 
   }
   const candidates = inferred.filter((g) => !retired.includes(g));
   if (!candidates.length) return { active: [], primary: null, source: "none", suggestions: [], retired };
-  return { active: candidates, primary: candidates[0], source: "suggested", suggestions: [], retired };
+  const active = candidates.slice(0, MAX_SUGGESTED_JOURNEYS);
+  return { active, primary: active[0], source: "suggested", suggestions: candidates.slice(MAX_SUGGESTED_JOURNEYS), retired };
 }

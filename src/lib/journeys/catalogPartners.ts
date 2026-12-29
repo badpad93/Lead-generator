@@ -216,7 +216,7 @@ export const EXPLORE_PLATFORM: JourneyDefinition = {
     { id: "how", title: "Review How It Works", description: "The platform in a few minutes.", href: "/how-it-works", cta: "Read How It Works", milestone: "learned_how_it_works" },
     { id: "equipment", title: "Explore vending equipment", description: "Machines and smart coolers.", href: "/machines-for-sale", cta: "Browse machines", milestone: "reviewed_equipment" },
     { id: "locations", title: "Explore location opportunities", description: "Businesses looking for vending.", href: "/browse-requests", cta: "Browse locations", milestone: "reviewed_locations" },
-    { id: "services", title: "Review vending services", description: "Everything Vending Connector offers.", href: "/services", cta: "Explore services", milestone: "reviewed_services" },
+    { id: "services", title: "Review vending services", description: "Everything Vending Connector offers.", href: "/how-it-works#use-case", cta: "See every service", milestone: "reviewed_services" },
     { id: "financing", title: "Explore financing information", description: "Optional. How equipment financing works.", href: "/services/financing", cta: "Read about financing", optional: true, milestone: "reviewed_financing" },
     {
       id: "choose", title: "Choose a more specific goal", description: "Optional. When you're ready, tell us what you'd like to accomplish.",

@@ -10,7 +10,7 @@ import type { MarketplacePreviews } from "@/lib/discovery/previewShapes";
 import { buildGuide, goalsFor, type CustomerGuide, type GuideInput } from "../guide";
 import { latestTimestamp } from "../evidenceMappers";
 import { orderedGoals } from "../inference";
-import { selectOpportunities } from "../opportunities";
+import { categoriesFor, selectOpportunities } from "../opportunities";
 import type { GuideView, OpportunitySection } from "../view";
 import { loadCustomerEvidence } from "./evidenceLoader";
 import { loadPreferences } from "./preferencesStore";
@@ -48,8 +48,14 @@ export async function loadGuideView(user: User, r: Resolved): Promise<GuideView>
   const subject = { id: user.id, email: user.email ?? null, meta: (user.user_metadata ?? {}) as Record<string, unknown> };
   const [{ input, stored }, previews] = await Promise.all([guideInput(subject, r), getMarketplacePreviews()]);
   const goals = goalsFor(input);
-  const groups = selectOpportunities(orderedGoals(goals.active, goals.primary), previews);
-  return { guide: buildGuide({ ...input, opportunities: groups }), opportunities: sections(groups, previews), canSave: stored.available };
+  const ordered = orderedGoals(goals.active, goals.primary);
+  const groups = selectOpportunities(ordered, previews);
+  return {
+    guide: buildGuide({ ...input, opportunities: groups }),
+    opportunities: sections(groups, previews),
+    opportunitiesRelevant: categoriesFor(ordered).length > 0,
+    canSave: stored.available,
+  };
 }
 
 /** A customer's guide for an authorized CRM viewer (no opportunities, no answers). */
