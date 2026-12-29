@@ -27,9 +27,27 @@ function knownIntent(v: unknown): string | null {
   return typeof v === "string" && serviceBySlug(v) ? v : null;
 }
 
-function safeNext(v: unknown): string | null {
-  return typeof v === "string" && v ? safeRedirectPath(v, "") || null : null;
+/**
+ * Sign-in, signup and verification screens are never a destination: sending
+ * someone back to one after they finish would loop them through the flow.
+ */
+const AUTH_FLOW_PATHS = [
+  "/login", "/signup", "/join", "/auth", "/check-email", "/verify-email", "/verify-email-required",
+  "/resend-verification", "/forgot-password", "/reset-password",
+];
+
+export function isAuthFlowPath(path: string): boolean {
+  const pathname = path.split(/[?#]/)[0].replace(/\/+$/, "") || "/";
+  return AUTH_FLOW_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }
+
+/** A same-origin destination that is not part of the sign-in flow, or null. */
+export function safeDestination(v: unknown): string | null {
+  const path = typeof v === "string" && v ? safeRedirectPath(v, "") || null : null;
+  return path && !isAuthFlowPath(path) ? path : null;
+}
+
+const safeNext = safeDestination;
 
 /** Normalize intent + next from query params or stored metadata. */
 export function readIntent(raw: { intent?: unknown; next?: unknown } | null | undefined): SignupIntent {
@@ -57,6 +75,16 @@ export function storeIntent(intent: SignupIntent): void {
   } catch {
     // Storage unavailable (private mode): the account still works, it just
     // lands on the default home.
+  }
+}
+
+/** Read the stored intent without clearing it (the callback consumes it later). */
+export function peekStoredIntent(): SignupIntent {
+  try {
+    const raw = localStorage.getItem(INTENT_STORAGE_KEY);
+    return readIntent(raw ? JSON.parse(raw) : null);
+  } catch {
+    return { intent: null, next: null };
   }
 }
 

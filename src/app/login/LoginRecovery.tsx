@@ -7,6 +7,8 @@ import { afterSignIn } from "@/lib/experience/onboardingGate";
 import { safeRedirectPath } from "@/lib/safeRedirect";
 import { isNativeContactRecoveryUser, needsNativeSignupContact, type SignupContact } from "@/lib/signupContact";
 import { createBrowserClient } from "@/lib/supabase";
+import { readIntent } from "@/lib/experience/returnPath";
+import { wizardCopy } from "@/lib/experience/wizardCopy";
 
 type Profile = Partial<SignupContact> & { role?: string | null; storefront_tenant_id?: string | null };
 type Recovery = { kind: "contact"; step: ContactStep } | { kind: "error" };
@@ -27,6 +29,7 @@ function nativeOutcome(user: User, session: Session, profile: Profile | null, re
     step: {
       email: user.email,
       initial: profile,
+      done: { line: wizardCopy(readIntent({ next: requested })).done, href },
       async save(contact) {
         const saved = await fetch("/api/auth/signup-lead", {
           method: "POST",

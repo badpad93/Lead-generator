@@ -6,11 +6,14 @@ import Link from "next/link";
 import { CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
 import { useStorefrontBrand } from "@/lib/useStorefrontBrand";
 import type { AuthBrand } from "@/lib/storefrontAuthContext";
+import VerifiedStep from "./VerifiedStep";
 
 function VerifyEmailContent({ initialBrand }: { initialBrand: AuthBrand | null }) {
   const searchParams = useSearchParams();
   const [status, setStatus] = useState<"loading" | "success" | "error">("loading");
   const [errorMsg, setErrorMsg] = useState("");
+  // S4-01B: where the person was headed at signup, and the verified address.
+  const [verified, setVerified] = useState<{ email: string; next: string | null } | null>(null);
   // Storefront-branded verification — the &storefront= param is
   // appended to the verify link for invited tenants. Server-seeded
   // (initialBrand) so branding is present on first paint and survives
@@ -41,6 +44,7 @@ function VerifyEmailContent({ initialBrand }: { initialBrand: AuthBrand | null }
       .then((res) => res.json().then((data) => ({ ok: res.ok, data })))
       .then(({ ok, data }) => {
         if (ok) {
+          setVerified({ email: String(data.email ?? ""), next: typeof data.next === "string" ? data.next : null });
           setStatus("success");
         } else {
           setStatus("error");
@@ -69,7 +73,7 @@ function VerifyEmailContent({ initialBrand }: { initialBrand: AuthBrand | null }
             <div className="text-lg font-semibold text-black-primary">{brand.display_name}</div>
           </div>
         ) : null}
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8 text-center">
+        <div className={`bg-white rounded-2xl shadow-sm border border-gray-100 p-6 sm:p-8 ${status === "success" && !brand && verified ? "text-left" : "text-center"}`}>
           {status === "loading" && (
             <>
               <Loader2 className="w-12 h-12 animate-spin text-green-primary mx-auto mb-4" />
@@ -77,7 +81,9 @@ function VerifyEmailContent({ initialBrand }: { initialBrand: AuthBrand | null }
             </>
           )}
 
-          {status === "success" && (
+          {status === "success" && !brand && verified && <VerifiedStep email={verified.email} next={verified.next} />}
+
+          {status === "success" && (brand || !verified) && (
             <>
               <div className="mx-auto w-16 h-16 rounded-full bg-green-50 flex items-center justify-center mb-6">
                 <CheckCircle2 className="w-8 h-8 text-green-primary" />

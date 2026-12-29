@@ -14,13 +14,13 @@ import {
   ensureSignedOut,
 } from "@/lib/auth";
 import { createBrowserClient } from "@/lib/supabase";
-import { serviceBySlug } from "@/lib/experience/services";
 import type { AuthBrand } from "@/lib/storefrontAuthContext";
 import SignupForm, { type SignupFields } from "./SignupForm";
 import OAuthButtons, { type OAuthProvider } from "./OAuthButtons";
 import { storeIntent } from "@/lib/experience/returnPath";
+import { cleanRep } from "@/lib/experience/signupHandoff";
 import { intentFromParams, signupRoleFor, validateSignup, type SignupRole } from "./signupHelpers";
-
+import OnboardingWizard from "./wizard/OnboardingWizard";
 
 
 interface Brand {
@@ -95,24 +95,16 @@ function useExistingSession(): [string | null, (v: string | null) => void] {
   return [email, setEmail];
 }
 
-function Header({ brand, storefrontMode, intent }: { brand: Brand | null; storefrontMode: boolean; intent: string | null }) {
-  if (storefrontMode || brand) {
-    return (
-      <div className="mb-8 text-center">
-        {brand?.logo_url ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={brand.logo_url} alt={`${brand.display_name} logo`} className="mx-auto mb-4 h-14 w-auto" />
-        ) : null}
-        <h1 className="text-2xl font-bold text-navy sm:text-3xl">{brand ? `Create your ${brand.display_name} account` : "Create your account"}</h1>
-        <p className="mt-2 text-gray-600">{brand ? `Your account for ordering from ${brand.display_name}` : "Set up your account to start ordering"}</p>
-      </div>
-    );
-  }
-  const service = serviceBySlug(intent);
+/** Storefront invites keep their operator-branded heading. */
+function Header({ brand }: { brand: Brand | null }) {
   return (
     <div className="mb-8 text-center">
-      <h1 className="text-2xl font-bold text-navy sm:text-3xl">Create your free account</h1>
-      <p className="mt-2 text-gray-600">{service ? `Get started with ${service.title}.` : "Enter your contact details to get started."}</p>
+      {brand?.logo_url ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={brand.logo_url} alt={`${brand.display_name} logo`} className="mx-auto mb-4 h-14 w-auto" />
+      ) : null}
+      <h1 className="text-2xl font-bold text-navy sm:text-3xl">{brand ? `Create your ${brand.display_name} account` : "Create your account"}</h1>
+      <p className="mt-2 text-gray-600">{brand ? `Your account for ordering from ${brand.display_name}` : "Set up your account to start ordering"}</p>
     </div>
   );
 }
@@ -163,31 +155,74 @@ function checkEmailHref(email: string, brand: Brand | null): string {
 function SignupContent({ initialBrand }: { initialBrand: AuthBrand | null }) {
   const params = useSearchParams();
   const inviteToken = params.get("invite_token");
-  const storefrontMode = !!inviteToken;
-  const intent = intentFromParams(params);
-  const role: SignupRole = signupRoleFor({ storefrontMode, roleParam: params.get("role"), intent: intent.intent });
   const brand = useInviteBrand(inviteToken, initialBrand);
-  const [existingEmail, setExistingEmail] = useExistingSession();
-  const [busy, setBusy] = useState<OAuthProvider | "email" | null>(null);
-  const [signingOut, setSigningOut] = useState(false);
-  const [error, setError] = useState<string | null>(() => params.get("error"));
+  // S4-01B: Vending Connector signups use the "Let's Get Started" wizard;
+  // storefront invites and branded contexts keep their own form.
+  if (!inviteToken && !brand) return <WizardSignup params={params} />;
+  return <BrandedSignup params={params} inviteToken={inviteToken} brand={brand} />;
+}
 
-  useEffect(() => {
-    if (inviteToken) storeInviteToken(inviteToken);
-  }, [inviteToken]);
+type Params = ReturnType<typeof useSearchParams>;
+
+/** Signs out a different account first, keeping the banner in sync. */
+function useSessionClearing(onError: (message: string) => void) {
+  const [existingEmail, setExistingEmail] = useExistingSession();
+  const [signingOut, setSigningOut] = useState(false);
 
   async function clearSession(): Promise<boolean> {
     const cleared = await ensureSignedOut();
-    if (!cleared) setError("We couldn't sign you out of the other account. Please refresh and try again.");
+    if (!cleared) onError("We couldn't sign you out of the other account. Please refresh and try again.");
     else setExistingEmail(null);
     return cleared;
   }
 
   async function handleSignOut() {
     setSigningOut(true);
-    await clearSession().catch(() => setError("Failed to sign out. Please try again."));
+    await clearSession().catch(() => onError("Failed to sign out. Please try again."));
     setSigningOut(false);
   }
+
+  return { existingEmail, signingOut, clearSession, handleSignOut };
+}
+
+function WizardSignup({ params }: { params: Params }) {
+  const intent = intentFromParams(params);
+  const role: SignupRole = signupRoleFor({ storefrontMode: false, roleParam: params.get("role"), intent: intent.intent });
+  const [bannerError, setBannerError] = useState<string | null>(null);
+  const { existingEmail, signingOut, clearSession, handleSignOut } = useSessionClearing(setBannerError);
+  return (
+    <div className="flex min-h-[calc(100vh-160px)] items-start justify-center px-4 py-8 sm:items-center sm:py-14">
+      <div className="w-full max-w-md">
+        {existingEmail && <ExistingSession email={existingEmail} onSignOut={handleSignOut} busy={signingOut} />}
+        {bannerError && (
+          <p role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+            {bannerError}
+          </p>
+        )}
+        <OnboardingWizard
+          intent={intent}
+          rep={cleanRep(params.get("rep"))}
+          role={role}
+          initialError={params.get("error")}
+          clearSession={() => clearSession().catch(() => false)}
+          oauth={OAUTH}
+        />
+      </div>
+    </div>
+  );
+}
+
+function BrandedSignup({ params, inviteToken, brand }: { params: Params; inviteToken: string | null; brand: Brand | null }) {
+  const storefrontMode = !!inviteToken;
+  const intent = intentFromParams(params);
+  const role: SignupRole = signupRoleFor({ storefrontMode, roleParam: params.get("role"), intent: intent.intent });
+  const [busy, setBusy] = useState<OAuthProvider | "email" | null>(null);
+  const [error, setError] = useState<string | null>(() => params.get("error"));
+  const { existingEmail, signingOut, clearSession, handleSignOut } = useSessionClearing(setError);
+
+  useEffect(() => {
+    if (inviteToken) storeInviteToken(inviteToken);
+  }, [inviteToken]);
 
   async function handleEmail(f: SignupFields) {
     const problem = validateSignup(f);
@@ -251,7 +286,7 @@ function SignupContent({ initialBrand }: { initialBrand: AuthBrand | null }) {
   return (
     <div className="flex min-h-[calc(100vh-160px)] items-center justify-center px-4 py-10 sm:py-14">
       <div className="w-full max-w-md">
-        <Header brand={brand} storefrontMode={storefrontMode} intent={intent.intent} />
+        <Header brand={brand} />
         {existingEmail && <ExistingSession email={existingEmail} onSignOut={handleSignOut} busy={signingOut} />}
         <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm sm:p-8">
           {error && (

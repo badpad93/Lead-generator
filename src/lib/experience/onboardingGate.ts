@@ -44,8 +44,22 @@ export function welcomeHref(next?: string | null, intent?: string | null): strin
   return s ? `/welcome?${s}` : "/welcome";
 }
 
+/**
+ * S4-01B: a person on their way somewhere specific goes straight there; the
+ * optional welcome question is only for someone landing on the home page.
+ */
+export function hasSpecificDestination(redirect: string): boolean {
+  const path = redirect.split(/[?#]/)[0].replace(/\/+$/, "");
+  return path !== "" && path !== "/dashboard";
+}
+
 /** Where to send someone who just signed in. `redirect` is already a safe path. */
-export function afterSignIn(user: SessionUserLike | null | undefined, profile: ProfileLike | null | undefined, redirect: string): string {
-  if (redirect.startsWith("/welcome") || !shouldOnboard(user, profile)) return redirect;
-  return welcomeHref(redirect);
+export function afterSignIn(
+  user: SessionUserLike | null | undefined,
+  profile: ProfileLike | null | undefined,
+  redirect: string,
+  intent?: string | null,
+): string {
+  if (redirect.startsWith("/welcome") || hasSpecificDestination(redirect) || !shouldOnboard(user, profile)) return redirect;
+  return welcomeHref(redirect, intent);
 }

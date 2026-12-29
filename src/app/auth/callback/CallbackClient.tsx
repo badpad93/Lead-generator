@@ -10,8 +10,10 @@ import { Loader2 } from "lucide-react";
 import { createBrowserClient } from "@/lib/supabase";
 import { consumeSignupRole, consumeRedirectAfterLogin, consumeAuthFlow, consumeSignupLead, consumeInviteToken } from "@/lib/auth";
 import AuthBrandHeader from "@/app/components/AuthBrandHeader";
-import { consumeStoredIntent } from "@/lib/experience/returnPath";
-import { shouldOnboard, welcomeHref } from "@/lib/experience/onboardingGate";
+import { consumeStoredIntent, peekStoredIntent } from "@/lib/experience/returnPath";
+import { afterSignIn } from "@/lib/experience/onboardingGate";
+import { consumeSignupRep } from "@/lib/experience/signupHandoff";
+import { wizardCopy } from "@/lib/experience/wizardCopy";
 import type { AuthBrand } from "@/lib/storefrontAuthContext";
 
 function CallbackContent({ initialBrand }: { initialBrand: AuthBrand | null }) {
@@ -196,19 +198,28 @@ function CallbackContent({ initialBrand }: { initialBrand: AuthBrand | null }) {
         const profile = res.ok ? await res.json() : {};
         profileForInvite = profile;
         if (cancelled) return;
-        if (isSignup || (recent && contactProblem(profile) && ["operator", "locator", "location_manager", "customer"].includes(profile.role))) {
+        // S4-01B: the signup intent and any rep credit go with the contact
+        // details so the CRM lead records where this person came from.
+        const intent = peekStoredIntent();
+        const rep = consumeSignupRep() ?? "";
+        const leadBody = (contact: object) => JSON.stringify({ ...contact, intent: intent.intent, next: intent.next, sales_rep_name: rep });
+        const incomplete = !!contactProblem(profile);
+        if (isSignup && recent && !incomplete) {
+          // Complete accounts go straight through; the lead call is idempotent.
+          await fetch("/api/auth/signup-lead", { method: "POST", headers, body: leadBody(profile) }).catch(() => {});
+        } else if (incomplete && (isSignup || (recent && ["operator", "locator", "location_manager", "customer"].includes(profile.role)))) {
           const email = session.user.email;
           if (!email) throw new Error("Missing email");
           await new Promise<void>((resolve) => {
             setStep({
               email,
               initial: profile,
+              done: { line: wizardCopy(intent).done, href: intent.next ?? "/dashboard" },
               async save(contact) {
                 const saved = await fetch("/api/auth/signup-lead", {
-                  method: "POST", headers, body: JSON.stringify(contact),
+                  method: "POST", headers, body: leadBody(contact),
                 });
                 if (!saved.ok) throw new Error("Save failed");
-                setStep(null);
                 resolve();
               },
             });
@@ -303,9 +314,7 @@ function CallbackContent({ initialBrand }: { initialBrand: AuthBrand | null }) {
       // the entry point's intent and return destination carried through.
       const stored = consumeStoredIntent();
       const destination = savedRedirect || stored.next || (isEmployeeSignup ? "/sales" : "/dashboard");
-      window.location.href = shouldOnboard(session.user, profileForInvite)
-        ? welcomeHref(destination, stored.intent)
-        : destination;
+      window.location.href = afterSignIn(session.user, profileForInvite, destination, stored.intent);
     }
 
     handleCallback();
