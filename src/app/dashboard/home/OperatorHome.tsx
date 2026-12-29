@@ -28,12 +28,15 @@ function OpportunitiesCard({ op }: { op: Op }) {
   );
 }
 
-function NewOperator({ h, op }: { h: HomeSummary; op: Op }) {
+/** S4-01C: with guided journeys, the goal checklists replace the Sprint 2 launch plan. */
+function NewOperator({ h, op, guided }: { h: HomeSummary; op: Op; guided: boolean }) {
   return (
     <div className="grid gap-4 lg:grid-cols-3" data-testid="home-new-operator">
-      <div className="lg:col-span-2">
-        <NextSteps steps={launchSteps(h)} />
-      </div>
+      {!guided && (
+        <div className="lg:col-span-2">
+          <NextSteps steps={launchSteps(h)} />
+        </div>
+      )}
       <div className="space-y-4">
         <FinancingStatus op={op} />
         <OpportunitiesCard op={op} />
@@ -93,7 +96,7 @@ function FeaturedStatus() {
   );
 }
 
-export default function OperatorHomeView({ h }: { h: HomeSummary }) {
+export default function OperatorHomeView({ h, guided }: { h: HomeSummary; guided?: boolean }) {
   const op = h.operator;
   if (!op) return null;
   const established = isEstablishedOperator(h);
@@ -101,7 +104,7 @@ export default function OperatorHomeView({ h }: { h: HomeSummary }) {
   return (
     <div className="space-y-6">
       {h.featured && <FeaturedStatus />}
-      {established ? <EstablishedOperator op={op} /> : <NewOperator h={h} op={op} />}
+      {established ? <EstablishedOperator op={op} /> : <NewOperator h={h} op={op} guided={guided === true} />}
       {showCoffee && h.coffee && <OperatorCoffee coffee={h.coffee} hasProgram={h.capabilities.includes("coffee_program")} />}
     </div>
   );
