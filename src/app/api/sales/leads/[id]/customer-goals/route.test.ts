@@ -19,7 +19,7 @@ vi.mock("@/lib/journeys/server/guideData", () => ({ loadGuideForSubject: mocks.l
 vi.mock("@/lib/supabaseAdmin", () => {
   const table = (name: string) => ({
     select: () => ({
-      eq: () => ({ single: async () => ({ data: name === "sales_leads" ? mocks.lead : null, error: mocks.lead ? null : { code: "PGRST116" } }) }),
+      eq: () => ({ maybeSingle: async () => ({ data: name === "sales_leads" ? mocks.lead : null, error: null }) }),
       ilike: () => ({ limit: async () => ({ data: mocks.profile ? [mocks.profile] : [], error: null }) }),
     }),
     update: mocks.writes,

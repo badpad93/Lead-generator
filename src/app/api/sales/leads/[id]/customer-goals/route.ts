@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getSalesUser } from "@/lib/salesAuth";
-import { canRepSeeLead, normalizeEmail } from "@/lib/leadActivity";
+import { normalizeEmail } from "@/lib/leadActivity";
+import { gateSalesRecord } from "@/lib/sales/assertCanAccess";
 import { resolveCapabilities, type ResolvedCapabilities } from "@/lib/capabilities/model";
 import { loadCapabilityFacts } from "@/lib/capabilities/server";
 import { crmGoalSummary, type CrmGoalSummary } from "@/lib/journeys/guide";
@@ -9,7 +10,7 @@ import { loadGuideForSubject } from "@/lib/journeys/server/guideData";
 
 /**
  * GET /api/sales/leads/[id]/customer-goals — S4-01C "Customer Goals" for a
- * lead the rep may see (same scoping as the lead's activity panel). Uses
+ * lead the rep may see (the standard lead record check, SEC-12). Uses
  * the dashboard's own calculation. Read-only: it never qualifies, assigns
  * or creates leads, writes notes or contacts anyone, and returns no
  * application answers, amounts or other confidential details.
@@ -30,14 +31,12 @@ async function customerFor(email: string) {
   return auth?.user ?? null;
 }
 
-/** The lead's email if the viewer may see this lead, else an error response. */
+/** The lead's email if the viewer may see this lead (the standard lead rule), else an error response. */
 async function visibleLeadEmail(req: NextRequest, id: string): Promise<{ email: string | null } | NextResponse> {
-  const viewer = await getSalesUser(req);
-  if (!viewer) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  const { data: lead, error } = await supabaseAdmin.from("sales_leads").select("id, email, assigned_to").eq("id", id).single();
-  if (error || !lead) return NextResponse.json({ error: "Lead not found" }, { status: 404 });
-  if (!canRepSeeLead(lead.assigned_to, viewer)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  return { email: normalizeEmail(lead.email) };
+  const gate = await gateSalesRecord(await getSalesUser(req), "lead", id);
+  if (gate.denied) return gate.denied;
+  const { data: lead } = await supabaseAdmin.from("sales_leads").select("email").eq("id", id).maybeSingle();
+  return { email: normalizeEmail((lead as { email?: string | null } | null)?.email) };
 }
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
