@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Crown } from "lucide-react";
 import { launchSteps, isEstablishedOperator, statusLabel, type HomeSummary, type OperatorHome as Op } from "@/lib/experience/home";
 import { Empty, Items, NextSteps, QuickLinks, Section, Stats } from "./ui";
@@ -17,13 +18,26 @@ function FinancingStatus({ op }: { op: Op }) {
   );
 }
 
+/** S4-01D: "You've saved 0." read like an error; say what saving is for instead. */
+function SavedLine({ count }: { count: number }) {
+  if (count === 0) return <p className="mt-2 text-sm text-gray-600">Save the ones you like to come back to them later.</p>;
+  return (
+    <p className="mt-2 text-sm text-gray-600">
+      You&apos;ve saved {count}.{" "}
+      <Link href="/saved-requests" className="font-semibold text-green-dark hover:underline">
+        View saved
+      </Link>
+    </p>
+  );
+}
+
 function OpportunitiesCard({ op }: { op: Op }) {
   return (
     <Section title="Location opportunities" action={{ label: "Browse", href: "/browse-requests" }}>
       <p className="text-sm text-gray-700">
         <strong className="text-2xl text-navy">{op.openLocationRequests}</strong> open location request{op.openLocationRequests === 1 ? "" : "s"} on the marketplace.
       </p>
-      <p className="mt-2 text-sm text-gray-600">You&apos;ve saved {op.savedLocations}.</p>
+      <SavedLine count={op.savedLocations} />
     </Section>
   );
 }
@@ -37,7 +51,8 @@ function NewOperator({ h, op, guided }: { h: HomeSummary; op: Op; guided: boolea
           <NextSteps steps={launchSteps(h)} />
         </div>
       )}
-      <div className="space-y-4">
+      {/* S4-01D: with the guide above, the two cards share the row instead of leaving two-thirds empty. */}
+      <div className={guided ? "grid gap-4 sm:grid-cols-2 lg:col-span-3" : "space-y-4"}>
         <FinancingStatus op={op} />
         <OpportunitiesCard op={op} />
       </div>
@@ -57,17 +72,24 @@ function NewOperator({ h, op, guided }: { h: HomeSummary; op: Op; guided: boolea
   );
 }
 
+/**
+ * S4-01D: a row of zeros says nothing, so only counts above zero are shown.
+ * The equipment card stays either way: it is the home's link to the catalog.
+ */
+function operatorStats(op: Op) {
+  return [
+    { label: "Equipment purchased", value: op.equipmentPurchases, href: "/smart-coolers", action: "Browse equipment" },
+    { label: "Placement contracts", value: op.placementContracts, href: "/operator/contracts" },
+    { label: "Active listings", value: op.listings, href: "/my-listings" },
+    { label: "Saved locations", value: op.savedLocations, href: "/saved-requests" },
+  ].filter((s) => s.value > 0 || s.action);
+}
+
 function EstablishedOperator({ op }: { op: Op }) {
+  const stats = operatorStats(op);
   return (
     <div className="space-y-4" data-testid="home-established-operator">
-      <Stats
-        stats={[
-          { label: "Equipment purchased", value: op.equipmentPurchases, href: "/smart-coolers", action: "Browse equipment" },
-          { label: "Placement contracts", value: op.placementContracts, href: "/operator/contracts" },
-          { label: "Active listings", value: op.listings, href: "/my-listings" },
-          { label: "Saved locations", value: op.savedLocations, href: "/saved-requests" },
-        ]}
-      />
+      {stats.length > 0 && <Stats stats={stats} />}
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="lg:col-span-2">
           <Section title="Orders in progress" action={{ label: "Order status", href: "/account/workflows" }}>

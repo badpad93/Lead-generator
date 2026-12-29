@@ -5,7 +5,9 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowDown, ArrowLeft, ArrowUp, Loader2 } from "lucide-react";
 import { GoalCards, PrimaryGoal, toggleGoal } from "@/app/components/journeys/GoalPicker";
-import { fetchGoalState, saveGoals, type GoalState } from "@/app/components/journeys/journeyClient";
+import { fetchGoalState, saveExperience, saveGoals, type GoalState } from "@/app/components/journeys/journeyClient";
+import ExperienceFacts from "@/app/components/journeys/ExperienceFacts";
+import { asksAboutExperience, experienceFrom, sameExperience, type ExperienceSelection } from "@/lib/journeys/experience";
 import { GOALS, isGoal, type GoalKey } from "@/lib/journeys/goals";
 
 /**
@@ -77,6 +79,26 @@ function retiredNotes(state: GoalState | null): Partial<Record<GoalKey, string>>
   return notes;
 }
 
+const NO_FACTS = experienceFrom({});
+
+/** S4-01D: "Where are you today?" answers, saved after the goals and changeable here. */
+function useFacts(state: GoalState | null) {
+  const saved = state?.experience ?? NO_FACTS;
+  const [facts, setFacts] = useState<ExperienceSelection | null>(null);
+  const current = facts ?? saved;
+  const persist = (goals: GoalKey[]) => (asksAboutExperience(goals) && !sameExperience(current, saved) ? saveExperience(current) : Promise.resolve());
+  return { facts: current, setFacts, persist };
+}
+
+function FactsSection({ goals, facts, disabled }: { goals: GoalKey[]; facts: ReturnType<typeof useFacts>; disabled: boolean }) {
+  if (!asksAboutExperience(goals)) return null;
+  return (
+    <div id="experience" className="scroll-mt-24">
+      <ExperienceFacts value={facts.facts} onChange={facts.setFacts} disabled={disabled} />
+    </div>
+  );
+}
+
 function useManager() {
   const params = useSearchParams();
   const router = useRouter();
@@ -86,17 +108,19 @@ function useManager() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const current = choice ?? initialChoice(state, params.get("add"));
+  const facts = useFacts(state);
   const save = () => {
     setSaving(true);
     setError(null);
     saveGoals(current.selected, current.primary)
+      .then(() => facts.persist(current.selected))
       .then(() => router.push("/dashboard"))
       .catch((e: Error) => {
         setError(e.message);
         setSaving(false);
       });
   };
-  return { raw, state, current, setChoice, saving, error, save };
+  return { raw, state, current, setChoice, facts, saving, error, save };
 }
 
 export default function GoalsManager() {
@@ -119,6 +143,7 @@ export default function GoalsManager() {
           <GoalCards selected={m.current.selected} onToggle={(g) => m.setChoice(toggleGoal(m.current.selected, m.current.primary, g))} notes={retiredNotes(m.state)} />
           <PrimaryGoal selected={m.current.selected} primary={m.current.primary} onChange={(g) => m.setChoice({ ...m.current, primary: g })} />
           <Priorities choice={m.current} onChange={m.setChoice} />
+          <FactsSection goals={m.current.selected} facts={m.facts} disabled={m.saving} />
         </div>
       )}
       {blocked && <p className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">Saving goals is temporarily unavailable. Please try again later.</p>}

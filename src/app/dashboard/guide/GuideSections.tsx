@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { AlertCircle, ArrowRight, Compass, History, Lightbulb } from "lucide-react";
-import { GOAL_KEYS, GOALS, type GoalKey } from "@/lib/journeys/goals";
+import { GOALS } from "@/lib/journeys/goals";
 import type { CustomerGuide } from "@/lib/journeys/guide";
 import type { NextAction, ResumeItem } from "@/lib/journeys/recommend";
 
@@ -87,20 +87,35 @@ export function ContinueSection({ items }: { items: ResumeItem[] }) {
   );
 }
 
-/** G. Other goals the customer has not chosen, suggestions first. */
-export function ExploreMore({ guide }: { guide: CustomerGuide }) {
-  const active = new Set<GoalKey>(guide.goals.active);
-  const rest = GOAL_KEYS.filter((g) => !active.has(g) && !guide.goals.suggestions.includes(g));
-  const others = [...guide.goals.suggestions, ...rest].slice(0, 6);
-  if (others.length === 0) return null;
+function RelatedServices({ items }: { items: CustomerGuide["related"] }) {
+  if (items.length === 0) return null;
   return (
-    <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm sm:p-6" aria-labelledby="explore-title" data-testid="explore-more">
-      <h2 id="explore-title" className="flex items-center gap-2 text-lg font-bold text-navy">
-        <Compass className="h-5 w-5" aria-hidden="true" /> Explore more
-      </h2>
-      <p className="mt-1 text-sm text-gray-600">Other things you can do on Vending Connector. Add any of them to your goals.</p>
-      <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-        {others.map((g) => (
+    <div data-testid="related-services">
+      <h3 className="text-sm font-semibold text-navy">Pairs well with your goals</h3>
+      <ul className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        {items.map((r) => (
+          <li key={r.id}>
+            <Link href={r.href} className="group flex h-full items-start justify-between gap-3 rounded-xl border border-gray-200 px-4 py-3 hover:border-navy-100 hover:bg-navy-50" data-related={r.id}>
+              <span>
+                <span className="block text-sm font-semibold text-navy">{r.title}</span>
+                <span className="mt-0.5 block text-xs text-gray-600">{r.reason}</span>
+              </span>
+              <ArrowRight className="mt-0.5 h-4 w-4 shrink-0 text-gray-400 group-hover:text-navy" aria-hidden="true" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function OtherGoals({ guide }: { guide: CustomerGuide }) {
+  if (guide.explore.length === 0) return null;
+  return (
+    <div>
+      <h3 className="text-sm font-semibold text-navy">Add another goal</h3>
+      <ul className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        {guide.explore.map((g) => (
           <li key={g}>
             <Link href={`/dashboard/goals?add=${g}`} className="block h-full rounded-xl border border-gray-200 px-4 py-3 hover:border-navy-100 hover:bg-navy-50" data-goal={g}>
               <span className="block text-sm font-semibold text-navy">{GOALS[g].name}</span>
@@ -109,6 +124,26 @@ export function ExploreMore({ guide }: { guide: CustomerGuide }) {
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+/**
+ * G. Explore more (S4-01D): a few services that pair with the customer's
+ * goals, then other goals. Nothing already done, removed or declined.
+ */
+export function ExploreMore({ guide }: { guide: CustomerGuide }) {
+  if (guide.related.length === 0 && guide.explore.length === 0) return null;
+  return (
+    <section className="space-y-4 rounded-2xl border border-gray-100 bg-white p-5 shadow-sm sm:p-6" aria-labelledby="explore-title" data-testid="explore-more">
+      <div>
+        <h2 id="explore-title" className="flex items-center gap-2 text-lg font-bold text-navy">
+          <Compass className="h-5 w-5" aria-hidden="true" /> Explore more
+        </h2>
+        <p className="mt-1 text-sm text-gray-600">Other things you can do on Vending Connector.</p>
+      </div>
+      <RelatedServices items={guide.related} />
+      <OtherGoals guide={guide} />
     </section>
   );
 }
