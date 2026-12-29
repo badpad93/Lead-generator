@@ -182,17 +182,17 @@ test.describe("registration and onboarding", () => {
     await page.goto("/services/coffee");
     await page.getByTestId("service-signup").click();
     await expect(page).toHaveURL(/\/signup\?intent=coffee/);
-    // S4-01B: the same nine fields, split over two wizard steps (4 + 5).
-    await expect(page.getByTestId("wizard-account").locator("input:not([type=hidden])")).toHaveCount(4);
+    // S4-01B: the same nine fields over two wizard steps; S4-01D moved the phone to step 1 (5 + 4).
+    await expect(page.getByTestId("wizard-account").locator("input:not([type=hidden])")).toHaveCount(5);
     await expect(page.getByRole("button", { name: /Google/ })).toBeVisible();
 
     await page.getByLabel("First name").fill(NEWCOMER.first);
     await page.getByLabel("Last name").fill(NEWCOMER.last);
     await page.getByLabel("Email").fill(NEWCOMER.email);
+    await page.getByLabel("Phone number").fill("512-555-0123");
     await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
     await page.getByRole("button", { name: "Continue", exact: true }).click();
-    await expect(page.getByTestId("wizard-contact").locator("input:not([type=hidden])")).toHaveCount(5);
-    await page.getByLabel("Phone number").fill("512-555-0123");
+    await expect(page.getByTestId("wizard-contact").locator("input:not([type=hidden])")).toHaveCount(4);
     await page.getByLabel("Street address").fill("4 Test Way");
     await page.getByLabel("City").fill("Austin");
     await page.getByLabel("State").fill("TX");

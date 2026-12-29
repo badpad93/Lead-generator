@@ -6,13 +6,16 @@ export interface ContactIssue { field: keyof SignupContact; message: string }
 
 const clean = (value: unknown) => typeof value === "string" ? value.trim() : "";
 
-function validPhone(raw: string): boolean {
+/** The phone rule every account uses (the wizard checks it on step 1). */
+export function validPhone(raw: string): boolean {
   return /^\+?[\d ().-]+$/.test(raw) && /^1?\d{10}$/.test(raw.replace(/\D/g, ""));
 }
 
+export const PHONE_MESSAGE = "Enter a 10-digit phone number, optionally starting with +1.";
+
 /** One rule per field, in form order. */
 const CONTACT_RULES: Array<[keyof SignupContact, (v: string) => boolean, string]> = [
-  ["phone", validPhone, "Enter a 10-digit phone number, optionally starting with +1."],
+  ["phone", validPhone, PHONE_MESSAGE],
   ["address", Boolean, "Enter your street address."],
   ["city", Boolean, "Enter your city."],
   ["state", Boolean, "Enter your state."],

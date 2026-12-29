@@ -18,8 +18,9 @@ import RestartNotice from "./RestartNotice";
 
 /**
  * S4-01B "Let's Get Started": one account for everything, in three steps.
- * 1. name, email, password (or Google / Microsoft / Yahoo);
- * 2. the contact details every account needs;
+ * 1. name, email, phone and password (or Google / Microsoft / Yahoo);
+ * 2. the address every account needs (a provider account is asked for its
+ *    phone and address after signing in, as step 1 is skipped);
  * 3. confirm the email address (the check-email screen), then straight on
  *    to where the visitor was headed.
  * Reuses the existing signup API, roles, intent preservation and OAuth.
@@ -38,7 +39,7 @@ export interface WizardProps {
 }
 
 const SIGN_OUT_FAILED = "We couldn't sign you out of the other account. Please refresh and try again.";
-const EMPTY_ACCOUNT: AccountFields = { firstName: "", lastName: "", email: "", password: "" };
+const EMPTY_ACCOUNT: AccountFields = { firstName: "", lastName: "", email: "", phone: "", password: "" };
 
 export function wizardLoginHref(next: string | null): string {
   return next ? `/login?redirect=${encodeURIComponent(next)}` : "/login";
@@ -53,7 +54,7 @@ function signupBody(a: AccountFields, c: SignupContact, p: WizardProps) {
     first_name: a.firstName.trim(),
     last_name: a.lastName.trim(),
     email: a.email.trim().toLowerCase(),
-    phone: c.phone.trim(),
+    phone: a.phone.trim(),
     address: c.address.trim(),
     city: c.city.trim(),
     state: c.state.trim(),
@@ -201,6 +202,7 @@ export default function OnboardingWizard(props: WizardProps) {
           busyLabel="Creating your account…"
           error={error}
           consent
+          withPhone={false}
           onChange={(field, value) => {
             setContact((c) => ({ ...c, [field]: value }));
             setContactIssues((i) => clearIssue(i, field));

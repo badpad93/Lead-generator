@@ -1,4 +1,4 @@
-import { test, expect, signIn, email, id, outbox, mockState, tokenFor, fillSignupContact, MOCK, SIGNUP_CONTACT } from "../support";
+import { test, expect, signIn, email, id, outbox, mockState, tokenFor, fillSignupContact, fillSignupAddress, MOCK, SIGNUP_CONTACT } from "../support";
 import type { APIRequestContext, Page } from "@playwright/test";
 import { PASSWORD, MARKETPLACE_IDS } from "../fixtures/personas.mjs";
 
@@ -24,11 +24,13 @@ async function register(page: Page, who: { first: string; last: string; email: s
   await page.getByLabel("First name").fill(who.first);
   await page.getByLabel("Last name").fill(who.last);
   await page.getByLabel("Email").fill(who.email);
+  await page.getByLabel("Phone number").fill(SIGNUP_CONTACT.phone);
   await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(wizard.getByRole("heading", { name: "Tell Us a Little About Yourself" })).toBeFocused();
   await expect(page.getByTestId("wizard-progress")).toContainText("Step 2 of 3");
-  await fillSignupContact(page);
+  await expect(page.getByLabel("Phone number"), "S4-01D: the phone was asked on step 1").toHaveCount(0);
+  await fillSignupAddress(page);
   await page.getByRole("button", { name: "Create My Free Account" }).click();
   await expect(page).toHaveURL(/\/check-email/);
   await expect(page.getByTestId("wizard-verify")).toContainText("Check your email");
@@ -79,6 +81,8 @@ test.describe("S4-01B onboarding scenarios", () => {
     expect(await leadsFor(request, who.email)).toHaveLength(1);
     const profile = (await mockState<Profile>(request, "profiles")).find((p) => p.email === who.email);
     expect(profile).toMatchObject(SIGNUP_CONTACT);
+    const user = (await mockState<{ email: string; user_metadata: Record<string, unknown> }>(request, "auth_users")).find((u) => u.email === who.email);
+    expect(user?.user_metadata, "the step 1 phone is saved on the account").toMatchObject({ phone: SIGNUP_CONTACT.phone });
   });
 
   test("2. machine: preview, register, return to the machine, then financing with that machine", async ({ page, request, blockedRequests: _blocked }) => {
@@ -116,9 +120,10 @@ test.describe("S4-01B onboarding scenarios", () => {
     await page.getByLabel("First name").fill("Synthetic");
     await page.getByLabel("Last name").fill("Operator");
     await page.getByLabel("Email").fill(email("operator"));
+    await page.getByLabel("Phone number").fill(SIGNUP_CONTACT.phone);
     await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
     await page.getByRole("button", { name: "Continue", exact: true }).click();
-    await fillSignupContact(page);
+    await fillSignupAddress(page);
     await page.getByRole("button", { name: "Create My Free Account" }).click();
     const exists = page.getByRole("alert").filter({ hasText: "An account already exists with this email." });
     await expect(exists).toBeVisible();
@@ -258,6 +263,7 @@ test.describe("wizard layout", () => {
       await page.getByLabel("First name").fill("Synthetic");
       await page.getByLabel("Last name").fill("Width");
       await page.getByLabel("Email").fill("e2e+width@example.test");
+      await page.getByLabel("Phone number").fill(SIGNUP_CONTACT.phone);
       await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
       await page.getByRole("button", { name: "Continue", exact: true }).click();
       await expect(page.getByLabel("ZIP code")).toBeVisible();
@@ -283,6 +289,9 @@ test.describe("wizard layout", () => {
     await expect(page.getByLabel("Last name")).toBeFocused();
     await expect(page.getByLabel("Email")).toHaveAttribute("aria-invalid", "true");
     await expect(page.getByLabel("Email")).toHaveAccessibleDescription(/Please enter a valid email address/);
+    await expect(page.getByLabel("Phone number")).toHaveAttribute("aria-invalid", "true");
+    await expect(page.getByLabel("Phone number")).toHaveAccessibleDescription(/Enter a 10-digit phone number/);
+    await expect(page.getByLabel("Phone number")).toHaveAttribute("type", "tel");
     await page.getByLabel("Password", { exact: true }).fill("short");
     await page.getByRole("button", { name: "Show password" }).click();
     await expect(page.getByLabel("Password", { exact: true })).toHaveAttribute("type", "text");
@@ -295,10 +304,12 @@ test.describe("wizard layout", () => {
     await page.getByLabel("First name").fill("Synthetic");
     await page.getByLabel("Last name").fill("Back");
     await page.getByLabel("Email").fill("e2e+back@example.test");
+    await page.getByLabel("Phone number").fill(SIGNUP_CONTACT.phone);
     await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
     await page.getByRole("button", { name: "Continue", exact: true }).click();
     await page.getByRole("button", { name: "Back", exact: true }).click();
     await expect(page.getByLabel("First name")).toHaveValue("Synthetic");
+    await expect(page.getByLabel("Phone number")).toHaveValue(SIGNUP_CONTACT.phone);
     await expect(page.getByRole("heading", { name: "Let's Get Started" })).toBeFocused();
     const stored = await page.evaluate(() => JSON.stringify({ ...sessionStorage, ...localStorage }) + document.cookie + location.href);
     expect(stored).not.toContain(PASSWORD);

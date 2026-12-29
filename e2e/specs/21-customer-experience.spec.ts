@@ -77,6 +77,7 @@ test.describe("sign-up reload recovery", () => {
     await page.goto("/signup?intent=financing&next=%2Ffinancing");
     await page.getByLabel("First name").fill("Synthetic");
     await page.getByLabel("Email").fill("e2e+reload@example.test");
+    await page.getByLabel("Phone number").fill("512-555-0199");
     await page.getByLabel("Password", { exact: true }).fill("E2e-Local-Only-1!");
     await expect(page.getByTestId("signup-restart-notice")).toHaveCount(0);
     page.once("dialog", (d) => d.accept());
@@ -90,6 +91,7 @@ test.describe("sign-up reload recovery", () => {
     const stored = await page.evaluate(() => JSON.stringify({ ...sessionStorage, ...localStorage }));
     expect(stored).not.toContain("E2e-Local-Only-1!");
     expect(stored).not.toContain("e2e+reload@example.test");
+    expect(stored).not.toContain("555-0199");
     expect(stored).not.toContain("Synthetic");
     await notice.getByRole("button", { name: "Dismiss" }).click();
     await expect(notice).toHaveCount(0);

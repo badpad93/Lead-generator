@@ -32,6 +32,8 @@ interface Props {
   onSubmit: () => void;
   onBack?: () => void;
   consent?: boolean;
+  /** False when the phone was already asked for (step 1 of email signup). */
+  withPhone?: boolean;
 }
 
 function Actions({ busy, submitLabel, busyLabel, onBack }: Pick<Props, "busy" | "submitLabel" | "busyLabel" | "onBack">) {
@@ -61,17 +63,19 @@ function Actions({ busy, submitLabel, busyLabel, onBack }: Pick<Props, "busy" | 
 }
 
 /**
- * Step 2, "Tell Us a Little About Yourself": the five contact fields every
- * account needs (the server checks the same rules). Used for email signup
- * and to complete a Google/Microsoft account.
+ * Step 2, "Tell Us a Little About Yourself": the contact fields every
+ * account needs (the server checks the same rules). Used for email signup,
+ * where the phone is already asked on step 1, and to complete a
+ * Google/Microsoft account, which skips step 1 and so asks all five here.
  */
 export default function ContactStep(props: Props) {
-  const { value, issues, busy, focusHeading, note, error, onChange, onIssues, onSubmit, consent } = props;
+  const { value, issues, busy, focusHeading, note, error, onChange, onIssues, onSubmit, consent, withPhone = true } = props;
+  const fields = withPhone ? FIELDS : FIELDS.filter((f) => f.key !== "phone");
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (busy) return;
-    const found = contactIssues(value);
+    const found = contactIssues(value).filter((i) => fields.some((f) => f.key === i.field));
     onIssues(found);
     if (found.length) document.getElementById(found[0].field)?.focus();
     else onSubmit();
@@ -86,7 +90,7 @@ export default function ContactStep(props: Props) {
       />
       {note}
       <form onSubmit={submit} noValidate className="grid grid-cols-2 gap-4 sm:gap-3" data-testid="wizard-contact">
-        {FIELDS.map((f) => (
+        {fields.map((f) => (
           <WizardField
             key={f.key}
             id={f.key}

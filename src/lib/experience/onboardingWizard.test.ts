@@ -77,13 +77,23 @@ describe("CRM intent notes", () => {
 });
 
 describe("step 1 checks", () => {
-  const ok = { firstName: "Sam", lastName: "Operator", email: "sam@example.test", password: "synthetic-pass" };
+  const ok = { firstName: "Sam", lastName: "Operator", email: "sam@example.test", phone: "512-555-0142", password: "synthetic-pass" };
 
   it("accept a complete account and report every problem at once", () => {
     expect(accountIssues(ok)).toEqual([]);
-    const issues = accountIssues({ firstName: " ", lastName: "", email: "not-an-email", password: "short" });
-    expect(issues.map((i) => i.field)).toEqual(["firstName", "lastName", "email", "password"]);
+    const issues = accountIssues({ firstName: " ", lastName: "", email: "not-an-email", phone: "", password: "short" });
+    expect(issues.map((i) => i.field)).toEqual(["firstName", "lastName", "email", "phone", "password"]);
     expect(issueFor(issues, "password")).toBe("Password must be at least 8 characters");
+  });
+
+  it("S4-01D: ask for the phone on step 1 with the same rule the server applies", () => {
+    for (const phone of ["512-555-0142", "+1 (512) 555-0142", " 5125550142 "]) {
+      expect(accountIssues({ ...ok, phone }), phone).toEqual([]);
+      expect(contactIssues({ phone, address: "1 Synthetic Way", city: "Austin", state: "TX", zip: "78701" }), phone).toEqual([]);
+    }
+    for (const phone of ["", "555-0142", "512-555-014a", "+44 20 7946 0958"]) {
+      expect(issueFor(accountIssues({ ...ok, phone }), "phone"), phone).toBe(contactProblem({ phone, address: "x", city: "x", state: "x", zip: "78701" }));
+    }
   });
 
   it("clear a field's message once it is edited", () => {

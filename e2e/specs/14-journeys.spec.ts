@@ -1,4 +1,4 @@
-import { test, expect, signIn, mockState, fillSignupContact } from "../support";
+import { test, expect, signIn, mockState, fillSignupAddress, SIGNUP_CONTACT } from "../support";
 import { PASSWORD } from "../fixtures/personas.mjs";
 
 // Sprint 3: Get Locations, Get Vending and Become a Locator route people
@@ -110,9 +110,10 @@ test("locator recruitment signs up a locator who still needs approval", async ({
   await page.getByLabel("First name").fill(LOCATOR.first);
   await page.getByLabel("Last name").fill(LOCATOR.last);
   await page.getByLabel("Email").fill(LOCATOR.email);
+  await page.getByLabel("Phone number").fill(SIGNUP_CONTACT.phone);
   await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await fillSignupContact(page);
+  await fillSignupAddress(page);
   await page.getByRole("button", { name: "Create My Free Account" }).click();
   await expect(page).toHaveURL(/\/check-email/);
 

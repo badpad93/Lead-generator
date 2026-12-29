@@ -63,8 +63,14 @@ export async function outbox(request: APIRequestContext): Promise<Array<{ kind: 
 /** Synthetic contact details for the signup form's required contact fields. */
 export const SIGNUP_CONTACT = { phone: "512-555-0142", address: "1 Synthetic Way", city: "Austin", state: "TX", zip: "78701" } as const;
 
+/** Phone and address: completing a Google/Microsoft account (it skips wizard step 1). */
 export async function fillSignupContact(page: Page): Promise<void> {
   await page.getByLabel("Phone number").fill(SIGNUP_CONTACT.phone);
+  await fillSignupAddress(page);
+}
+
+/** Wizard step 2 of email signup: the address (S4-01D: the phone is on step 1). */
+export async function fillSignupAddress(page: Page): Promise<void> {
   await page.getByLabel("Street address").fill(SIGNUP_CONTACT.address);
   await page.getByLabel("City").fill(SIGNUP_CONTACT.city);
   await page.getByLabel("State").fill(SIGNUP_CONTACT.state);

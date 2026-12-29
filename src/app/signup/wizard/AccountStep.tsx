@@ -22,7 +22,7 @@ interface Props {
   onOAuth: (provider: OAuthProvider) => void;
 }
 
-const FIELD_IDS: Record<AccountField, string> = { firstName: "first-name", lastName: "last-name", email: "email", password: "password" };
+const FIELD_IDS: Record<AccountField, string> = { firstName: "first-name", lastName: "last-name", email: "email", phone: "phone", password: "password" };
 
 function Benefits({ items }: { items: string[] }) {
   if (items.length === 0) return null;
@@ -51,7 +51,7 @@ function Divider() {
   );
 }
 
-/** Step 1, "Let's Get Started": name, email and password, checked here only. */
+/** Step 1, "Let's Get Started": name, email, phone and password, checked here only. */
 export default function AccountStep({ copy, benefits, value, issues, busy, focusHeading, loginHref, onChange, onIssues, onContinue, onOAuth }: Props) {
   const field = (name: AccountField) => ({
     value: value[name],
@@ -78,6 +78,7 @@ export default function AccountStep({ copy, benefits, value, issues, busy, focus
           <WizardField id="last-name" label="Last name" autoComplete="family-name" autoCapitalize="words" {...field("lastName")} />
         </div>
         <WizardField id="email" label="Email" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} placeholder="you@example.com" {...field("email")} />
+        <WizardField id="phone" label="Phone number" type="tel" inputMode="tel" autoComplete="tel" {...field("phone")} />
         <PasswordField id="password" label="Password" autoComplete="new-password" hint={`At least ${PASSWORD_MIN_LENGTH} characters`} {...field("password")} />
         <button
           type="submit"

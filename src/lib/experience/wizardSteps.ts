@@ -1,13 +1,17 @@
+import { PHONE_MESSAGE, validPhone } from "@/lib/signupContact";
+
 /**
  * S4-01B: field checks for step 1 of the "Let's Get Started" wizard
- * (name, email, password). Step 2 reuses the signup contact rules
- * (signupContact.ts), so the server's requirements are unchanged. Every
- * problem is returned at once so each field can show its own message.
- * Nothing here talks to the server: pressing Continue on step 1 never
- * reveals whether an email already has an account. Pure module.
+ * (name, email, phone, password; the phone moved here from step 2 in
+ * S4-01D at the owner's request, with the same rule the server applies).
+ * Step 2 reuses the signup contact rules (signupContact.ts) for the
+ * address, so the server's requirements are unchanged. Every problem is
+ * returned at once so each field can show its own message. Nothing here
+ * talks to the server: pressing Continue on step 1 never reveals whether
+ * an email already has an account. Pure module.
  */
 
-export type AccountField = "firstName" | "lastName" | "email" | "password";
+export type AccountField = "firstName" | "lastName" | "email" | "phone" | "password";
 export type AccountFields = Record<AccountField, string>;
 
 export interface FieldIssue<F extends string = string> {
@@ -22,6 +26,7 @@ const RULES: Array<[AccountField, (v: string) => boolean, string]> = [
   ["firstName", (v) => v.trim().length > 0, "Please enter your first name"],
   ["lastName", (v) => v.trim().length > 0, "Please enter your last name"],
   ["email", (v) => EMAIL_RE.test(v.trim()), "Please enter a valid email address"],
+  ["phone", (v) => validPhone(v.trim()), PHONE_MESSAGE],
   ["password", (v) => v.length >= PASSWORD_MIN_LENGTH, `Password must be at least ${PASSWORD_MIN_LENGTH} characters`],
 ];
 
