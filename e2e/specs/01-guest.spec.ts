@@ -23,7 +23,10 @@ for (const path of ["/dashboard", "/admin", "/sales", "/tools/lead-generator"]) 
 for (const [path, intent] of [["/financing", "financing"], ["/request-location", "location-services"]] as const) {
   test(`guest is sent to the signup wizard from ${path}, destination kept`, async ({ page, blockedRequests: _blocked }) => {
     await page.goto(path);
-    await expect(page).toHaveURL(new RegExp(`/signup\\?intent=${intent}&next=${encodeURIComponent(path).replace(/[/]/g, "\\/")}`));
+    const url = new URL(page.url());
+    expect(url.pathname).toBe("/signup");
+    expect(url.searchParams.get("intent")).toBe(intent);
+    expect(url.searchParams.get("next")).toBe(path);
     await expect(page.getByTestId("onboarding-wizard")).toBeVisible();
   });
 }
