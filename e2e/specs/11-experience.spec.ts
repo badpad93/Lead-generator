@@ -355,10 +355,11 @@ test.describe("personalized homes", () => {
 
   test("the established operator sees what needs attention from their own records", async ({ page, blockedRequests: _blocked }) => {
     await signIn(page, "operator");
-    // S4-01C: the guided home leads with it and lists it under "Continue where you left off".
+    // S4-01C: the guided home leads with it. S4-01D: "Continue where you left off"
+    // no longer repeats the item already shown as the next step.
     await expect(page.getByTestId("next-step")).toHaveAttribute("data-kind", "action_required");
     await expect(page.getByTestId("next-step")).toContainText("Smart cooler installation");
-    await expect(page.getByTestId("continue")).toContainText("Smart cooler installation");
+    await expect(page.getByTestId("continue").filter({ hasText: "Smart cooler installation" })).toHaveCount(0);
     await page.getByTestId("primary-nav").getByRole("button", { name: "Orders" }).click();
     await expect(page.getByTestId("primary-nav").getByRole("link", { name: /^Purchases/ })).toHaveAttribute("href", "/your-leads");
   });

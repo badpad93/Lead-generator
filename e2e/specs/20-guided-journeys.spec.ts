@@ -102,7 +102,9 @@ test.describe("goal selection and personalized dashboards", () => {
     await expect(financing.locator('[data-step="apply"]')).toHaveAttribute("data-state", "completed");
     await expect(financing.locator('[data-step="decision"]')).toHaveAttribute("data-state", "completed");
     await expect(page.getByTestId("next-step")).toHaveAttribute("data-kind", "action_required");
-    await expect(page.getByTestId("continue")).toContainText("Smart cooler installation");
+    // S4-01D: the next step isn't repeated under "Continue where you left off".
+    await expect(page.getByTestId("next-step")).toContainText("Smart cooler installation");
+    await expect(page.getByTestId("continue").filter({ hasText: "Smart cooler installation" })).toHaveCount(0);
     await expect(page.getByTestId("home-established-operator")).toBeVisible();
   });
 
