@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import SubmissionConfirmation from "@/app/components/experience/SubmissionConfirmation";
 import { useRouter } from "next/navigation";
 import {
   Loader2,
@@ -114,23 +115,18 @@ export default function PostRoutePage() {
 
   if (submitted) {
     return (
-      <div className="min-h-[calc(100vh-160px)] px-4 py-10 sm:py-14 flex items-center justify-center">
-        <div className="mx-auto max-w-md text-center">
-          <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-2xl bg-green-50">
-            <CheckCircle2 className="h-8 w-8 text-green-primary" />
-          </div>
-          <h1 className="text-2xl font-bold text-black-primary mb-2">Route Submitted for Review</h1>
-          <p className="text-black-primary/60 mb-6">
-            Your route listing has been submitted and is pending admin approval. You will be notified once it is approved and visible to buyers.
-          </p>
-          <Link
-            href="/routes-for-sale"
-            className="inline-flex items-center gap-2 rounded-xl bg-green-primary px-6 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-green-hover"
-          >
-            Back to Routes for Sale
-          </Link>
-        </div>
-      </div>
+      <SubmissionConfirmation
+        testId="route-listing-confirmation"
+        title="Your route listing was submitted"
+        lead="Our team reviews every route listing before buyers can see it."
+        next={[
+          "We review the route details you provided.",
+          "Once approved, your listing appears on Routes for Sale for signed-in buyers.",
+          "Questions about your listing? Call us at the number below.",
+        ]}
+        primary={{ label: "Back to my dashboard", href: "/dashboard" }}
+        secondary={{ label: "Browse routes for sale", href: "/routes-for-sale" }}
+      />
     );
   }
 

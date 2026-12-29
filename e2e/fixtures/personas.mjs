@@ -131,7 +131,7 @@ function marketplaceFixtures() {
     }],
     route_listings: [{
       id: MARKETPLACE_IDS.route, title: S.sellerTitle, description: S.sellerText, city: "Dallas", state: "TX", num_machines: 12, num_locations: 9,
-      monthly_revenue: S.monthlyRevenue, asking_price: S.askingPrice, machine_types: ["snack", "combo"], includes_equipment: true,
+      monthly_revenue: S.monthlyRevenue, asking_price: S.askingPrice, machine_types: ["snack", "combo"], location_types: [], includes_equipment: true,
       includes_contracts: true, status: "active", created_at: "2026-12-19T00:00:00.000Z", ...restricted,
     }],
     placement_contracts: [{

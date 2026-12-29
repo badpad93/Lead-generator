@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import Link from "next/link";
+import SubmissionConfirmation from "@/app/components/experience/SubmissionConfirmation";
+import { relatedItems } from "@/lib/journeys/related";
 import { getAccessToken } from "@/lib/auth";
 import { accountAddressFields, fillBlanks, type AccountProfile } from "@/lib/accountPrefill";
 import { useAccountProfile } from "@/app/components/onboarding/useAccountProfile";
@@ -340,59 +341,27 @@ export default function PostRequestPage() {
   /* ================================================================ */
 
   if (submitted) {
+    const viewable = requestId && requestId !== "NEW";
     return (
-      <div className="min-h-[calc(100vh-160px)] flex items-center justify-center px-4 py-16">
-        <div className="w-full max-w-md text-center animate-fade-in">
-          {/* Success icon with glow */}
-          <div className="relative mx-auto mb-6 w-24 h-24">
-            <div className="absolute inset-0 rounded-full bg-emerald-400/20 animate-ping" />
-            <div className="relative w-24 h-24 rounded-full bg-gradient-to-br from-emerald-400 to-emerald-600 flex items-center justify-center shadow-lg shadow-emerald-200">
-              <Check className="w-12 h-12 text-white" strokeWidth={3} />
-            </div>
-          </div>
-
-          {/* Decorative dots (confetti feel) */}
-          <div className="flex justify-center gap-1.5 mb-6">
-            {["bg-green-primary", "bg-emerald-400", "bg-amber-400", "bg-blue-400", "bg-pink-400", "bg-green-primary"].map(
-              (color, i) => (
-                <span
-                  key={i}
-                  className={`inline-block w-2 h-2 rounded-full ${color}`}
-                  style={{ animation: `pulse-dot 1.2s ease-in-out ${i * 0.15}s infinite` }}
-                />
-              )
-            )}
-          </div>
-
-          <h1 className="text-2xl font-bold text-black-primary mb-2">Your request has been submitted!</h1>
-          <p className="text-black-primary/60 mb-2">
-            Your request is pending admin approval. Once approved, operators in your area will be notified and can respond.
-          </p>
-          {requestId && (
-            <p className="text-sm text-black-primary/40 mb-8">
-              Request ID: <span className="font-mono font-medium text-black-primary/60">{requestId}</span>
-            </p>
-          )}
-
-          <div className="flex flex-col sm:flex-row gap-3 justify-center">
-            {requestId && requestId !== "NEW" && (
-              <Link
-                href={`/requests/${requestId}`}
-                className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-green-primary hover:bg-green-hover text-white font-semibold rounded-xl transition-colors shadow-sm"
-              >
-                View Request
-                <ChevronRight className="w-4 h-4" />
-              </Link>
-            )}
-            <Link
-              href="/dashboard"
-              className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-white border border-gray-200 text-black-primary font-semibold rounded-xl hover:bg-gray-50 transition-colors"
-            >
-              Back to Dashboard
-            </Link>
-          </div>
-        </div>
-      </div>
+      <SubmissionConfirmation
+        testId="vending-request-confirmation"
+        title="Your vending request was submitted"
+        lead="Our team reviews every request before it's shared with operators."
+        summary={[
+          { label: "Location", value: formData.locationName.trim() },
+          { label: "Address", value: [formData.city.trim(), formData.state].filter(Boolean).join(", ") },
+          { label: "Machines", value: formData.machineTypes.join(", ") },
+          ...(viewable ? [{ label: "Request ID", value: requestId }] : []),
+        ]}
+        next={[
+          "We review your request.",
+          "Once approved, operators in your area can see it and respond.",
+          "You can check its status any time from your request page.",
+        ]}
+        primary={viewable ? { label: "View my request", href: `/requests/${requestId}` } : { label: "Back to my dashboard", href: "/dashboard" }}
+        secondary={viewable ? { label: "Back to my dashboard", href: "/dashboard" } : undefined}
+        related={relatedItems(["smart_coolers", "workplace_coffee"])}
+      />
     );
   }
 

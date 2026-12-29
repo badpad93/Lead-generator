@@ -9,6 +9,7 @@
  */
 import { GOALS, type GoalKey } from "./goals";
 import { JOURNEYS } from "./catalog";
+import { NOT_NEEDED_LABEL } from "./experience";
 import type { JourneyPreferences } from "./preferences";
 import type {
   CompletedBy, EvidenceResult, JourneyProgress, JourneyStatus, StepContext, StepDefinition, StepState, StepView,
@@ -24,6 +25,7 @@ interface Judgement {
   applicable: boolean;
   completedBy: CompletedBy;
   partial?: boolean;
+  notNeeded?: boolean;
 }
 
 const DEFAULT_LABEL: Record<StepState, string> = {
@@ -45,8 +47,13 @@ function acknowledgedBy(step: StepDefinition, prefs: Prefs): boolean {
 }
 
 function isSkipped(goal: GoalKey, step: StepDefinition, prefs: Prefs): boolean {
-  if (!step.optional) return false;
-  return !!prefs.skipped[`${goal}:${step.id}`] || (!!step.skippedBy && !!prefs.acknowledged[step.skippedBy]);
+  return !!step.optional && !!prefs.skipped[`${goal}:${step.id}`];
+}
+
+/** S4-01D: the first self-reported fact that makes this step unnecessary. */
+function notNeeded(step: StepDefinition, prefs: Prefs): Judgement | null {
+  const fact = step.notNeededWhen?.find((f) => !!prefs.acknowledged[f]);
+  return fact ? { state: "skipped", label: NOT_NEEDED_LABEL[fact], applicable: false, completedBy: null, notNeeded: true } : null;
 }
 
 function fromRecords(r: EvidenceResult): Judgement {
@@ -81,6 +88,7 @@ const JUDGE_RULES: JudgeRule[] = [
   (_s, _c, _p, r) => (finishedByRecords(r) ? fromRecords(r) : null),
   ({ goal, step }, _c, prefs) => (isSkipped(goal, step, prefs) ? SKIPPED : null),
   (_s, _c, _p, r) => (pendingInRecords(r) ? fromRecords(r) : null),
+  ({ step }, _c, prefs) => notNeeded(step, prefs),
   ({ step }, _c, prefs) => (acknowledgedBy(step, prefs) ? MARKED : null),
   (_s, _c, _p, r) => (r ? fromRecords(r) : null),
 ];
@@ -96,7 +104,7 @@ function judge(subject: Subject, ctx: StepContext, prefs: Prefs): Judgement {
 }
 
 function permissions(step: StepDefinition, j: Judgement) {
-  const open = j.state !== "completed" && j.state !== "unavailable";
+  const open = j.state !== "completed" && j.state !== "unavailable" && !j.notNeeded;
   return {
     canAcknowledge: !!step.milestone && (open || j.completedBy === "you"),
     canSkip: !!step.optional && j.state !== "completed" && j.applicable,
@@ -116,6 +124,7 @@ function toView(step: StepDefinition, j: Judgement): StepView {
     applicable: j.applicable,
     completedBy: j.completedBy,
     milestone: step.milestone ?? null,
+    notNeeded: j.notNeeded === true,
     ...permissions(step, j),
   };
 }

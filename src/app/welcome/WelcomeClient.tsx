@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { GoalCards, PrimaryGoal, toggleGoal } from "@/app/components/journeys/GoalPicker";
-import { authHeader, fetchGoalState, postJourney, saveGoals, type GoalState } from "@/app/components/journeys/journeyClient";
+import { authHeader, fetchGoalState, postJourney, saveExperience, saveGoals, type GoalState } from "@/app/components/journeys/journeyClient";
+import ExperienceFacts from "@/app/components/journeys/ExperienceFacts";
+import { asksAboutExperience, experienceFrom, sameExperience, type ExperienceSelection } from "@/lib/journeys/experience";
 import { goalFromIntent } from "@/lib/journeys/inference";
 import type { GoalKey } from "@/lib/journeys/goals";
 import { readIntent, type SignupIntent } from "@/lib/experience/returnPath";
@@ -15,6 +17,8 @@ import { readIntent, type SignupIntent } from "@/lib/experience/returnPath";
  * was going. Choosing goals personalizes the dashboard only; it never
  * unlocks anything (access is decided on the server from verified records).
  */
+
+const NO_FACTS = experienceFrom({});
 
 interface Loaded {
   name: string;
@@ -89,6 +93,15 @@ function useChoice(data: Loaded | null, intent: SignupIntent) {
   };
 }
 
+/** S4-01D: optional "Where are you today?" answers, saved after the goals. */
+function useFacts(data: Loaded | null) {
+  const saved = data?.state?.experience ?? NO_FACTS;
+  const [facts, setFacts] = useState<ExperienceSelection | null>(null);
+  const current = facts ?? saved;
+  const persist = (goals: GoalKey[]) => (asksAboutExperience(goals) && !sameExperience(current, saved) ? saveExperience(current) : Promise.resolve());
+  return { facts: current, setFacts, persist };
+}
+
 /** Loading, the current choice, and the two ways out (save or skip). */
 function useWelcomeFlow() {
   const params = useSearchParams();
@@ -96,6 +109,7 @@ function useWelcomeFlow() {
   const data = raw && raw !== "error" ? raw : null;
   const intent = mergeIntent(readIntent({ intent: params.get("intent"), next: params.get("next") }), data?.signup);
   const choice = useChoice(data, intent);
+  const facts = useFacts(data);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const destination = intent.next ?? "/dashboard";
@@ -106,6 +120,7 @@ function useWelcomeFlow() {
     setSaving(true);
     setError(null);
     saveGoals(choice.selected, choice.primary, where)
+      .then(() => facts.persist(choice.selected))
       .then(() => window.location.assign(destination))
       .catch((e: Error) => {
         setError(e.message);
@@ -119,7 +134,7 @@ function useWelcomeFlow() {
       .catch(() => undefined)
       .finally(() => window.location.assign(destination));
   };
-  return { name: data?.name ?? "", pending: raw === null, choice, saving, error, save, skip };
+  return { name: data?.name ?? "", pending: raw === null, choice, facts, saving, error, save, skip };
 }
 
 export default function WelcomeClient() {
@@ -136,6 +151,7 @@ export default function WelcomeClient() {
         <div className="mt-8 space-y-5" aria-describedby="goal-instructions">
           <GoalCards selected={choice.selected} onToggle={choice.toggle} />
           <PrimaryGoal selected={choice.selected} primary={choice.primary} onChange={choice.setPrimary} />
+          {asksAboutExperience(choice.selected) && <ExperienceFacts value={flow.facts.facts} onChange={flow.facts.setFacts} disabled={flow.saving} />}
         </div>
       )}
       {flow.error && (

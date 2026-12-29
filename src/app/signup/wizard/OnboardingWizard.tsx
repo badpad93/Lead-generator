@@ -13,6 +13,8 @@ import type { SignupRole } from "../signupHelpers";
 import AccountStep from "./AccountStep";
 import ContactStep from "./ContactStep";
 import WizardProgress from "./WizardProgress";
+import { useRefreshRecovery } from "./useRefreshRecovery";
+import RestartNotice from "./RestartNotice";
 
 /**
  * S4-01B "Let's Get Started": one account for everything, in three steps.
@@ -83,6 +85,11 @@ async function failureMessage(res: Response, loginHref: string): Promise<React.R
   return data.error || "We couldn't create your account. Please try again.";
 }
 
+/** True once the visitor has typed anything worth warning about. */
+function isStarted(a: AccountFields, c: SignupContact): boolean {
+  return [...Object.values(a), ...Object.values(c)].some((v) => typeof v === "string" && v.trim() !== "");
+}
+
 export default function OnboardingWizard(props: WizardProps) {
   const { intent, rep, role, initialError, clearSession, oauth } = props;
   const copy = wizardCopy(intent);
@@ -96,6 +103,7 @@ export default function OnboardingWizard(props: WizardProps) {
   const [busy, setBusy] = useState<OAuthProvider | "email" | null>(null);
   const [error, setError] = useState<React.ReactNode>(initialError);
   const inFlight = useRef(false);
+  const recovery = useRefreshRecovery(isStarted(account, contact));
 
   function go(to: 1 | 2) {
     setError(null);
@@ -124,6 +132,7 @@ export default function OnboardingWizard(props: WizardProps) {
       }
       storeSignupRole(role);
       rememberPendingEmail(account.email.trim().toLowerCase());
+      recovery.leave();
       window.location.assign(checkEmailHref(intent.next));
     } catch {
       setError("We couldn't create your account. Please try again.");
@@ -146,6 +155,7 @@ export default function OnboardingWizard(props: WizardProps) {
       storeIntent(intent);
       storeSignupRep(rep);
       if (intent.next) storeRedirectAfterLogin(intent.next);
+      recovery.leave();
       await oauth[provider](role);
     } catch {
       setError(`We couldn't connect to ${provider[0].toUpperCase()}${provider.slice(1)}. Please try again.`);
@@ -156,6 +166,7 @@ export default function OnboardingWizard(props: WizardProps) {
   return (
     <div className="rounded-3xl border border-gray-100 bg-white p-5 shadow-sm sm:p-8" data-testid="onboarding-wizard" data-topic={copy.topic}>
       <WizardProgress step={step} />
+      {recovery.restarted && <RestartNotice hasDestination={!!intent.next} onDismiss={recovery.dismiss} />}
       {step === 1 ? (
         <>
           {error && (

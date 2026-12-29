@@ -2,11 +2,11 @@
 
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
+import MarketplaceEmpty from "@/app/components/experience/MarketplaceEmpty";
 import {
   Search,
   X,
   Loader2,
-  SearchX,
   MapPin,
   DollarSign,
   Cpu,
@@ -314,17 +314,16 @@ export default function RoutesForSalePage() {
         )}
 
         {!loading && routes.length === 0 && (
-          <div className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-gray-200 bg-white px-4 py-10 sm:px-6 sm:py-16 text-center">
-            <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-green-50">
-              <SearchX className="h-7 w-7 text-green-primary" />
-            </div>
-            <h3 className="text-lg font-semibold text-black-primary">
-              No routes available
-            </h3>
-            <p className="mx-auto mt-2 max-w-sm text-sm text-gray-500">
-              There are no vending routes for sale matching your search. Check back later for new listings.
-            </p>
-          </div>
+          <MarketplaceEmpty
+            testId="routes-empty"
+            title={debouncedSearch ? "No routes match your search" : "No routes are listed right now"}
+            body="Routes are listed as owners decide to sell. In the meantime, open locations and location assistance are other ways to grow."
+            actions={[
+              { label: "Browse open locations", href: "/browse-requests" },
+              ...(debouncedSearch ? [{ label: "Clear search", onClick: () => setSearch("") }] : []),
+              { label: "Request location help", href: "/request-location" },
+            ]}
+          />
         )}
 
         {!loading && routes.length > 0 && (

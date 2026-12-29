@@ -1,6 +1,8 @@
 /**
  * Synthetic fixtures for journey unit tests. No real customer data.
  */
+import { existsSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 import type { AccountKind, Capability } from "@/lib/capabilities/model";
 import { emptyEvidence } from "./evidence";
 import type { GoalKey } from "./goals";
@@ -29,3 +31,18 @@ export function context(over: { evidence?: CustomerEvidence; capabilities?: Capa
 }
 
 export const NO_PREFS = { acknowledged: {}, skipped: {} };
+
+/** Resolve an app path to a page file, allowing dynamic segments like [slug]. */
+export function pageExists(path: string): boolean {
+  const segments = path.split(/[?#]/)[0].split("/").filter(Boolean);
+  let dirs = [join(process.cwd(), "src/app")];
+  for (const seg of segments) {
+    dirs = dirs.flatMap((d) => {
+      if (!existsSync(d)) return [];
+      const exact = join(d, seg);
+      const dynamic = readdirSync(d).filter((e) => /^\[[^.\]]+\]$/.test(e)).map((e) => join(d, e));
+      return [exact, ...dynamic].filter((p) => existsSync(p));
+    });
+  }
+  return dirs.some((d) => existsSync(join(d, "page.tsx")));
+}

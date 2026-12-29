@@ -37,7 +37,7 @@ type ResumeRule = (e: CustomerEvidence) => ResumeItem[];
 const RESUME_RULES: ResumeRule[] = [
   (e) => e.workflows.attention.map((w) => ({
     key: `workflow:${w.id}`, title: w.title, description: w.status === "pending_payment" ? "Payment is due before work can begin." : "Waiting on information from you.",
-    href: w.href, cta: "Open", urgent: true,
+    href: w.href, cta: w.status === "pending_payment" ? "Review payment" : "See what's needed", urgent: true,
   })),
   (e) => (e.coffee.awaitingPaymentId
     ? [{ key: "coffee-payment", title: "Coffee order awaiting payment", description: "Complete payment so we can process your order.", href: `/coffee/orders/${e.coffee.awaitingPaymentId}`, cta: "Complete payment", urgent: true }]

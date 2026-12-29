@@ -186,8 +186,11 @@ test.describe("phone", () => {
 
   test("phones load the small hero video", async ({ page, blockedRequests: _blocked }) => {
     await page.goto("/");
+    // The video mounts when its frame scrolls into view. S4-01D's quick-path
+    // bar starts the frame lower on phones, so scroll the frame (always
+    // present) rather than the not-yet-mounted video.
+    await page.getByTestId("home-hero-video").scrollIntoViewIfNeeded();
     const video = page.getByTestId("home-hero-video").locator("video");
-    await video.scrollIntoViewIfNeeded();
     await expect(video).toHaveAttribute("data-variant", "mobile");
     await expect(video.locator("source").first()).toHaveAttribute("src", /-mobile\.webm$/);
   });

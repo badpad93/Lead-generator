@@ -6,6 +6,7 @@ import type { GuideView } from "@/lib/journeys/view";
 import { GoalsProgress } from "./GoalsProgress";
 import { ContinueSection, ExploreMore, NextStepCard } from "./GuideSections";
 import { Opportunities } from "./Opportunities";
+import { ExperienceCard } from "./ExperienceCard";
 import type { StepActions } from "./StepRow";
 
 /**
@@ -39,8 +40,10 @@ export function GuideTop({ view, onChanged }: { view: GuideView; onChanged: () =
           {actions.error}
         </p>
       )}
+      {/* S4-01D: before the checklist, so experienced customers can trim it first. */}
+      <ExperienceCard guide={guide} actions={actions} />
       <GoalsProgress guide={guide} actions={actions} />
-      <ContinueSection items={guide.resumables} />
+      <ContinueSection items={guide.continueItems} />
       <Opportunities sections={view.opportunities} relevant={view.opportunitiesRelevant} />
     </>
   );
