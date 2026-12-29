@@ -68,10 +68,16 @@ function isEstablished(e: CustomerEvidence): boolean {
 }
 
 /** Activity → goal. Each rule reads the customer's own records only. */
+/** Operators and locators post requests for other locations, so only other accounts' requests signal wanting service. */
+const POSTS_FOR_OTHERS = new Set(["operator", "locator"]);
+function wantsVendingService(s: Signals): boolean {
+  return s.kind === "business" || (s.evidence.vendingRequests.total > 0 && !POSTS_FOR_OTHERS.has(s.kind));
+}
+
 const ACTIVITY_RULES: Rule[] = [
   ["grow_business", (s) => !!s.evidence.workflows.locationRequest || (s.kind === "operator" && isEstablished(s.evidence))],
   ["obtain_financing", (s) => !!s.evidence.financing.status],
-  ["get_vending_services", (s) => s.evidence.vendingRequests.total > 0 || s.kind === "business"],
+  ["get_vending_services", wantsVendingService],
   ["sell_equipment", (s) => s.evidence.listings.submitted > 0],
   ["become_locator", (s) => !!s.evidence.locator.state || s.evidence.locator.partner],
   ["become_supplier", (s) => !!s.evidence.supplier.status],

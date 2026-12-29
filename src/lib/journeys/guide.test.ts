@@ -27,7 +27,11 @@ describe("S4-01C intent recognition", () => {
     const goals = inferGoals({ signupIntent: "financing", signupNext: "/financing", evidence: evidence({ financing: { status: "submitted" } }), kind: "operator", capabilities: new Set() });
     expect(goals).toEqual(["obtain_financing"]);
     const busy = inferGoals({ signupIntent: null, signupNext: null, evidence: evidence({ purchases: { confirmed: 2 }, vendingRequests: { total: 1 } }), kind: "operator", capabilities: new Set() });
-    expect(busy).toEqual(["grow_business", "get_vending_services", "purchase_equipment"]);
+    // Operators post requests for other locations; that is not wanting vending service.
+    expect(busy).toEqual(["grow_business", "purchase_equipment"]);
+    const requester = inferGoals({ signupIntent: null, signupNext: null, evidence: evidence({ vendingRequests: { total: 1 } }), kind: "coffee_customer", capabilities: new Set() });
+    expect(requester).toEqual(["get_vending_services"]);
+    expect(inferGoals({ signupIntent: null, signupNext: null, evidence: evidence(), kind: "business", capabilities: new Set() })).toEqual(["get_vending_services"]);
   });
 
   it("explicit goals override inferred ones, which become suggestions", () => {
