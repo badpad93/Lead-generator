@@ -170,6 +170,8 @@ test.describe("guest", () => {
     expect((await request.get("/api/account/experience")).status()).toBe(401);
     expect((await request.get("/api/account/home")).status()).toBe(401);
     expect((await request.post("/api/account/interests", { data: { interests: ["start_business"] } })).status()).toBe(401);
+    expect((await request.get("/api/account/journey")).status()).toBe(401);
+    expect((await request.post("/api/account/journey", { data: { type: "set_goals", goals: ["start_business"] } })).status()).toBe(401);
   });
 });
 
@@ -215,23 +217,27 @@ test.describe("registration and onboarding", () => {
     await page.locator('button[type="submit"]').first().click();
 
     // S4-01B: signup goes straight to the destination (no mandatory interest
-    // step). The interest step stays available; it is checked here as the
+    // step). The goal step stays available; it is checked here as the
     // same /welcome?next=&intent= URL the sign-in used to send people to.
+    // S4-01C: the ten goal cards replace the Sprint 2 interests.
     await expect(page).toHaveURL(/\/coffee$/);
     await page.goto("/welcome?next=%2Fcoffee&intent=coffee");
     await expect(page.getByRole("heading", { name: "What brings you to Vending Connector?" })).toBeVisible();
-    await expect(page.locator('[data-interest="offer_coffee"]')).toHaveAttribute("aria-pressed", "true");
-    await page.locator('[data-interest="purchase_equipment"]').click();
-    await expect(page.locator('[data-interest="purchase_equipment"]')).toHaveAttribute("aria-pressed", "true");
-    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(page.locator('[data-goal="coffee_services"]')).toHaveAttribute("aria-pressed", "true");
+    await page.locator('[data-goal="purchase_equipment"]').click();
+    await expect(page.locator('[data-goal="purchase_equipment"]')).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("button", { name: "Personalize My Dashboard" }).click();
     await expect(page).toHaveURL(/\/coffee/);
 
-    const after = (await mockState<AuthUser>(request, "auth_users")).find((u) => u.email === NEWCOMER.email);
-    expect(after?.user_metadata.interests).toEqual(expect.arrayContaining(["offer_coffee", "purchase_equipment"]));
+    const after = (await mockState<AuthUser & { id: string }>(request, "auth_users")).find((u) => u.email === NEWCOMER.email);
     expect(after?.user_metadata.onboarding_completed_at).toBeTruthy();
+    const prefs = (await mockState<{ user_id: string; active_goals: string[] }>(request, "customer_journey_preferences")).find((p) => p.user_id === after?.id);
+    expect(prefs?.active_goals).toEqual(["coffee_services", "purchase_equipment"]);
     const lead = (await mockState<Lead>(request, "sales_leads")).filter((l) => l.email?.toLowerCase() === NEWCOMER.email);
     expect(lead).toHaveLength(1);
-    expect(lead[0].notes).toContain("Interests:");
+    // One replaceable goals line on the existing lead, never a stack of notes.
+    expect(lead[0].notes).toContain("Interests: Explore Coffee Services; Purchase Equipment");
+    expect(lead[0].notes?.match(/Interests:/g)).toHaveLength(1);
     const welcomes = (await outbox(request)).filter((m) => m.to === NEWCOMER.email && /welcome/i.test(m.subject ?? ""));
     expect(welcomes).toHaveLength(1);
   });
@@ -244,13 +250,17 @@ test.describe("registration and onboarding", () => {
     expect((await mockState<Lead>(request, "sales_leads")).filter((l) => l.email?.toLowerCase() === NEWCOMER.email)).toHaveLength(1);
   });
 
-  test("choosing interests never grants access", async ({ request, blockedRequests: _blocked }) => {
+  test("choosing interests or goals never grants access", async ({ request, blockedRequests: _blocked }) => {
     const token = await tokenFor(request, "operator");
     const res = await request.post("/api/account/interests", {
       data: { interests: ["sell_locations", "sell_products", "offer_coffee"] }, headers: { Authorization: `Bearer ${token}` },
     });
     expect(res.status()).toBe(200);
     expect((await res.json()).roleChanged).toBe(false);
+    const goals = await request.post("/api/account/journey", {
+      data: { type: "set_goals", goals: ["become_locator", "become_supplier", "coffee_services"], primary: "become_locator" }, headers: { Authorization: `Bearer ${token}` },
+    });
+    expect(goals.status()).toBe(200);
     const exp = await experience(request, "operator");
     for (const cap of ["locator_tools", "supplier", "coffee_program", "admin", "sales_staff"]) expect(exp.capabilities).not.toContain(cap);
     const profile = (await mockState<{ id: string; role: string }>(request, "profiles")).find((p) => p.id === id("operator"));
@@ -260,7 +270,9 @@ test.describe("registration and onboarding", () => {
   test("an existing customer is not pushed into onboarding and is offered it on their home", async ({ page, blockedRequests: _blocked }) => {
     await signIn(page, "operator");
     await expect(page).toHaveURL(/\/dashboard$/);
-    await expect(page.getByRole("link", { name: "Choose my goals" })).toBeVisible();
+    // S4-01C: journeys are suggested from their own activity; confirming them is optional.
+    await expect(page.getByTestId("goals-suggested")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Confirm my goals" })).toHaveAttribute("href", "/dashboard/goals");
   });
 });
 
@@ -302,7 +314,7 @@ test.describe("navigation by capability", () => {
 });
 
 const HOME_CASES: Array<{ key: PersonaKey; kind: string; testId: string; catalog?: RegExp }> = [
-  { key: "newOperator", kind: "operator", testId: "home-new-operator", catalog: /Choose your equipment/ },
+  { key: "newOperator", kind: "operator", testId: "home-new-operator", catalog: /^Smart coolers$/ },
   { key: "operator", kind: "operator", testId: "home-established-operator", catalog: /Equipment purchased.*Browse equipment/ },
   { key: "coffeeOperator", kind: "operator", testId: "home-coffee" },
   { key: "approvedLocator", kind: "locator", testId: "home-locator" },
@@ -343,16 +355,21 @@ test.describe("personalized homes", () => {
 
   test("the established operator sees what needs attention from their own records", async ({ page, blockedRequests: _blocked }) => {
     await signIn(page, "operator");
-    await expect(page.getByTestId("home-attention")).toContainText("Smart cooler installation");
+    // S4-01C: the guided home leads with it and lists it under "Continue where you left off".
+    await expect(page.getByTestId("next-step")).toHaveAttribute("data-kind", "action_required");
+    await expect(page.getByTestId("next-step")).toContainText("Smart cooler installation");
+    await expect(page.getByTestId("continue")).toContainText("Smart cooler installation");
     await page.getByTestId("primary-nav").getByRole("button", { name: "Orders" }).click();
     await expect(page.getByTestId("primary-nav").getByRole("link", { name: /^Purchases/ })).toHaveAttribute("href", "/your-leads");
   });
 
-  test("a new operator's launch plan reflects real records only", async ({ page, blockedRequests: _blocked }) => {
+  // S4-01C superseded the Sprint 2 launch plan with goal journeys; see 20-guided-journeys.spec.ts.
+  test("a new operator without goals is invited to choose them, with nothing marked done", async ({ page, blockedRequests: _blocked }) => {
     await signIn(page, "newOperator");
-    const steps = page.getByTestId("launch-steps");
-    await expect(steps.getByLabel("Done")).toHaveCount(0);
-    await expect(steps).toContainText("Choose your equipment");
+    await expect(page.getByTestId("goals-empty")).toContainText("Let's personalize your experience.");
+    await expect(page.getByTestId("next-step")).toHaveAttribute("data-kind", "discover");
+    await expect(page.getByTestId("launch-steps")).toHaveCount(0);
+    await expect(page.locator('[data-state="completed"]')).toHaveCount(0);
   });
 
   test("coffee customers and coffee operators can reorder in one tap", async ({ page, blockedRequests: _blocked }) => {
