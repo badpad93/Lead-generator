@@ -5,7 +5,7 @@ export const MOCK = "http://127.0.0.1:54399";
 export type PersonaKey =
   | "newOperator" | "operator" | "pendingLocator" | "approvedLocator" | "rejectedLocator"
   | "coffeeCustomer" | "supplier" | "salesRep" | "salesLeader" | "admin"
-  | "coffeeOperator" | "business" | "approvedSupplier";
+  | "coffeeOperator" | "business" | "approvedSupplier" | "legacyIncomplete";
 
 const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost"]);
 
@@ -60,13 +60,67 @@ export async function outbox(request: APIRequestContext): Promise<Array<{ kind: 
   return res.json();
 }
 
-/** Synthetic contact details for the signup form's required contact fields. */
+/** Synthetic contact details for registration Step 1 (and how the server stores the phone). */
 export const SIGNUP_CONTACT = { phone: "512-555-0142", address: "1 Synthetic Way", city: "Austin", state: "TX", zip: "78701" } as const;
+export const STORED_PHONE = "(512) 555-0142";
+/** The profile columns registration writes, as stored. */
+export const STORED_CONTACT = { ...SIGNUP_CONTACT, phone: STORED_PHONE } as const;
 
-export async function fillSignupContact(page: Page): Promise<void> {
-  await page.getByLabel("Phone number").fill(SIGNUP_CONTACT.phone);
-  await page.getByLabel("Street address").fill(SIGNUP_CONTACT.address);
+export interface Registrant { first: string; last: string; email?: string }
+
+/** S4-01E Step 1 of 2: the seven required fields (no account exists yet). */
+export async function fillContactStep(page: Page, who: Registrant): Promise<void> {
+  await page.getByLabel("First Name").fill(who.first);
+  await page.getByLabel("Last Name").fill(who.last);
+  await page.getByLabel("Phone Number").fill(SIGNUP_CONTACT.phone);
+  await page.getByLabel("Street Address").fill(SIGNUP_CONTACT.address);
   await page.getByLabel("City").fill(SIGNUP_CONTACT.city);
-  await page.getByLabel("State").fill(SIGNUP_CONTACT.state);
-  await page.getByLabel("ZIP code").fill(SIGNUP_CONTACT.zip);
+  await page.getByLabel("State").selectOption(SIGNUP_CONTACT.state);
+  await page.getByLabel("ZIP Code").fill(SIGNUP_CONTACT.zip);
+}
+
+/** Step 1, then Continue to Step 2 (sign-in method). */
+export async function completeStepOne(page: Page, who: Registrant): Promise<void> {
+  await expect(page.getByTestId("wizard-progress")).toContainText("Step 1 of 2");
+  await fillContactStep(page, who);
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Create Your Free Account" })).toBeVisible();
+  await expect(page.getByTestId("wizard-progress")).toContainText("Step 2 of 2");
+}
+
+/** Both steps with email and password, ending on the check-email screen. */
+export async function registerWithEmail(page: Page, who: Registrant & { email: string }): Promise<void> {
+  await completeStepOne(page, who);
+  await page.getByTestId("signup-with-email").click();
+  await page.getByLabel("Email").fill(who.email);
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
+  await page.getByRole("button", { name: "Create My Free Account" }).click();
+  await expect(page).toHaveURL(/\/check-email/);
+  await expect(page.getByTestId("wizard-verify")).toContainText("Check your email");
+}
+
+/** The identity the synthetic provider returns on its next sign-in. */
+export async function nextProviderIdentity(request: APIRequestContext, identity: Record<string, unknown>): Promise<void> {
+  await request.post(`${MOCK}/__mock/oidc`, { data: identity });
+}
+
+/** The Microsoft consumer-account tenant (personal accounts, mailbox-verified). */
+export const MS_CONSUMER_TENANT = "9188040d-6c67-4c5b-b112-36a304b66dad";
+
+/** API-level registration: Step 1 (server-held, cookie-bound), then the email account. */
+export async function registerViaApi(
+  request: APIRequestContext,
+  who: { email: string; role?: string; first?: string; last?: string; phone?: string; next?: string; intent?: string },
+  headers: Record<string, string> = {},
+) {
+  const step1 = await request.post("/api/registration", {
+    headers,
+    data: {
+      first_name: who.first ?? "Synthetic", last_name: who.last ?? "Signup", phone: who.phone ?? SIGNUP_CONTACT.phone,
+      address: SIGNUP_CONTACT.address, city: SIGNUP_CONTACT.city, state: SIGNUP_CONTACT.state, zip: SIGNUP_CONTACT.zip,
+      role: who.role ?? "operator", intent: who.intent, next: who.next,
+    },
+  });
+  expect(step1.status(), await step1.text()).toBe(200);
+  return request.post("/api/auth/signup-email", { data: { email: who.email, password: PASSWORD } });
 }

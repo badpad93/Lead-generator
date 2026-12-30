@@ -21,7 +21,7 @@
     "preflight": "pnpm check && pnpm build",
     "prepare": "node scripts/prepare.mjs",
     "e2e": "playwright test --trace off",
-    "e2e:build": "NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54399 NEXT_PUBLIC_SUPABASE_ANON_KEY=e2e-anon-key SUPABASE_SERVICE_ROLE_KEY=e2e-service-role-key NEXT_PUBLIC_APP_URL=http://127.0.0.1:3100 NEXT_PUBLIC_SITE_URL=http://127.0.0.1:3100 next build"
+    "e2e:build": "NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54399 NEXT_PUBLIC_SUPABASE_ANON_KEY=e2e-anon-key SUPABASE_SERVICE_ROLE_KEY=e2e-service-role-key NEXT_PUBLIC_APP_URL=http://127.0.0.1:3100 NEXT_PUBLIC_SITE_URL=http://127.0.0.1:3100 AUTH_OIDC_TEST_BASE=http://127.0.0.1:54399 GOOGLE_SIGNIN_CLIENT_ID=e2e-google-client GOOGLE_SIGNIN_CLIENT_SECRET=e2e-local-only MICROSOFT_SIGNIN_CLIENT_ID=e2e-microsoft-client MICROSOFT_SIGNIN_CLIENT_SECRET=e2e-local-only YAHOO_CLIENT_ID=e2e-yahoo-client YAHOO_CLIENT_SECRET=e2e-local-only next build"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

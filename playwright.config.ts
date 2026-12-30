@@ -25,6 +25,15 @@ export const e2eEnv = {
   RESEND_API_KEY: "re_e2e_local_only",
   RESEND_BASE_URL: `http://127.0.0.1:${MOCK_PORT}/resend`,
   NEXT_TELEMETRY_DISABLED: "1",
+  // S4-01E: server registration against the mock's synthetic OpenID
+  // provider (loopback only; placeholder client values, not credentials).
+  AUTH_OIDC_TEST_BASE: `http://127.0.0.1:${MOCK_PORT}`,
+  GOOGLE_SIGNIN_CLIENT_ID: "e2e-google-client",
+  GOOGLE_SIGNIN_CLIENT_SECRET: "e2e-local-only",
+  MICROSOFT_SIGNIN_CLIENT_ID: "e2e-microsoft-client",
+  MICROSOFT_SIGNIN_CLIENT_SECRET: "e2e-local-only",
+  YAHOO_CLIENT_ID: "e2e-yahoo-client",
+  YAHOO_CLIENT_SECRET: "e2e-local-only",
 };
 
 export default defineConfig({

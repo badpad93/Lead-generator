@@ -1,5 +1,6 @@
 import { test, expect, signIn, tokenFor, id, email, mockState, outbox } from "../support";
 import type { APIRequestContext } from "@playwright/test";
+import { PASSWORD } from "../fixtures/personas.mjs";
 
 // ONB-01: locators see one of five statuses; the team can approve, ask for
 // changes (with a note) or reject; a fixed application returns to review.
@@ -58,15 +59,21 @@ test("an approved locator who asks for changes stays locked out of locator tools
   await expect(page).toHaveURL(/\/dashboard/);
 });
 
-test("an incomplete application is flagged on the home and labelled on the profile form", async ({ page, request, blockedRequests: _blocked }) => {
+// S4-01E: missing contact details are now completed before any protected
+// page (the same five fields make a locator application incomplete), so
+// the application becomes reviewable as soon as they are saved.
+test("an incomplete application completes its contact details first, then is pending review", async ({ page, request, blockedRequests: _blocked }) => {
   const token = await tokenFor(request, "pendingLocator");
   await request.patch("/api/auth/me", { data: { phone: "" }, headers: { Authorization: `Bearer ${token}` } });
-  await signIn(page, "pendingLocator", "/dashboard");
-  const home = page.getByTestId("locator-status");
-  await expect(home).toHaveAttribute("data-state", "incomplete");
-  await home.getByRole("link", { name: /Complete your profile/ }).click();
-  await expect(page).toHaveURL(/\/complete-profile/);
-  const status = page.getByTestId("locator-status");
-  await expect(status).toHaveAttribute("data-state", "incomplete");
-  await expect(status).toContainText("Application incomplete");
+  await page.goto("/login?redirect=%2Fdashboard");
+  await page.getByPlaceholder("you@example.com").fill(email("pendingLocator"));
+  await page.getByPlaceholder("Enter your password").fill(PASSWORD);
+  await page.locator('button[type="submit"]').first().click();
+  await expect(page).toHaveURL(/\/complete-account\?next=%2Fdashboard/);
+  await expect(page.getByLabel("Phone Number")).toHaveValue("");
+  await expect(page.getByLabel("Street Address")).toHaveValue("1 Test Way");
+  await page.getByLabel("Phone Number").fill("512-555-0188");
+  await page.getByRole("button", { name: "Save and Continue" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.getByTestId("locator-status")).toHaveAttribute("data-state", "pending");
 });

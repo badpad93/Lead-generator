@@ -1,19 +1,16 @@
-import { test, expect, mockState, outbox, tokenFor } from "../support";
+import { test, expect, mockState, outbox, registerViaApi, tokenFor } from "../support";
 import type { APIRequestContext } from "@playwright/test";
 
 // REG-07: every registration becomes one CRM lead and gets one welcome email,
 // server-side, with first-touch attribution. Emails are captured by the mock.
-const SIGNUP = {
-  first_name: "Synthetic", last_name: "Prospect", email: "e2e+prospect@example.test",
-  phone: "512-555-0142", address: "4 Test Way", city: "Austin", state: "TX", zip: "78701",
-  password: "E2e-Local-Only-3!",
-};
+// S4-01E: contact details are saved first (Step 1), then the account is created.
+const SIGNUP = { first: "Synthetic", last: "Prospect", email: "e2e+prospect@example.test" };
 const ATTR = encodeURIComponent(JSON.stringify({ utm_source: "newsletter", utm_campaign: "spring", landing: "/financing" }));
 
 type Lead = { email: string; business_name: string; source: string; notes: string; entity_type: string | null };
 
-async function signUp(request: APIRequestContext, extra: Record<string, unknown> = {}) {
-  return request.post("/api/auth/signup-email", { data: { ...SIGNUP, role: "operator", ...extra }, headers: { cookie: `vc_attr=${ATTR}` } });
+async function signUp(request: APIRequestContext, extra: { role?: string; email?: string } = {}) {
+  return registerViaApi(request, { ...SIGNUP, role: "operator", ...extra }, { cookie: `vc_attr=${ATTR}` });
 }
 
 async function leadsFor(request: APIRequestContext, email: string): Promise<Lead[]> {

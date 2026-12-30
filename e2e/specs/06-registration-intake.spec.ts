@@ -1,28 +1,25 @@
-import { test, expect, mockState, tokenFor } from "../support";
+import { test, expect, mockState, registerViaApi, tokenFor } from "../support";
 
-const NEW_USER = {
-  first_name: "Synthetic", last_name: "Signup", company_name: "", email: "e2e+signup@example.test",
-  phone: "512-555-0199", address: "2 Test Way", city: "Austin", state: "TX", zip: "78701", password: "E2e-Local-Only-2!",
-};
+const NEW_USER = { email: "e2e+signup@example.test", first: "Synthetic", last: "Signup" };
 
 test("registration creates the account with a self-service role", async ({ request, blockedRequests: _blocked }) => {
-  const res = await request.post("/api/auth/signup-email", { data: { ...NEW_USER, role: "locator" } });
+  const res = await registerViaApi(request, { ...NEW_USER, role: "locator" });
   expect(res.status(), await res.text()).toBeLessThan(300);
   const profiles = await mockState<{ email: string; role: string }>(request, "profiles");
   expect(profiles.find((p) => p.email === NEW_USER.email)?.role).toBe("locator");
 });
 
 test("registration cannot self-assign a staff role (becomes operator)", async ({ request, blockedRequests: _blocked }) => {
-  const res = await request.post("/api/auth/signup-email", { data: { ...NEW_USER, role: "admin" } });
+  const res = await registerViaApi(request, { ...NEW_USER, role: "admin" });
   expect(res.status(), await res.text()).toBeLessThan(300);
   const profiles = await mockState<{ email: string; role: string }>(request, "profiles");
   expect(profiles.find((p) => p.email === NEW_USER.email)?.role).toBe("operator");
 });
 
 test("registering an email that already has an account is refused", async ({ request, blockedRequests: _blocked }) => {
-  await request.post("/api/auth/signup-email", { data: { ...NEW_USER, role: "operator" } });
-  const again = await request.post("/api/auth/signup-email", { data: { ...NEW_USER, role: "operator" } });
-  expect(again.status()).toBeGreaterThanOrEqual(400);
+  await registerViaApi(request, { ...NEW_USER, role: "operator" });
+  const again = await registerViaApi(request, { ...NEW_USER, role: "operator" });
+  expect(again.status()).toBe(409);
 });
 
 // S4-01B: location requests need an account. A guest request is refused
