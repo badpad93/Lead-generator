@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { Check } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { ProviderId } from "@/lib/registration/oidcProviders";
 import { EMPTY_CONTACT, type ContactFieldIssue, type RegistrationContact } from "@/lib/registration/contactRules";
 import type { SignupIntent } from "@/lib/experience/returnPath";
 import { rememberPendingEmail } from "@/lib/experience/signupHandoff";
-import { wizardCopy } from "@/lib/experience/wizardCopy";
+import { wizardBenefits, wizardCopy } from "@/lib/experience/wizardCopy";
 import { clearIssue, type AccountField, type AccountFields, type FieldIssue } from "@/lib/experience/wizardSteps";
 import type { SignupRole } from "../signupHelpers";
 import ContactStep from "./ContactStep";
@@ -206,6 +207,7 @@ export default function OnboardingWizard(props: WizardProps) {
           arrow
           focusHeading={w.moved}
           error={w.error}
+          note={<Benefits items={wizardBenefits(intent)} />}
           footer={<StepOneFooter loginHref={loginHref} />}
           onChange={(field, value) => {
             w.setContact((c) => ({ ...c, [field]: value }));
@@ -236,6 +238,21 @@ export default function OnboardingWizard(props: WizardProps) {
         />
       )}
     </div>
+  );
+}
+
+/** What an account unlocks for the page the visitor asked for (unchanged from S4-01B). */
+function Benefits({ items }: { items: string[] }) {
+  if (items.length === 0) return null;
+  return (
+    <ul className="-mt-2 mb-6 space-y-2" data-testid="join-benefits">
+      {items.map((b) => (
+        <li key={b} className="flex gap-2 text-sm text-navy">
+          <Check className="mt-0.5 h-4 w-4 shrink-0 text-green-primary" aria-hidden="true" />
+          {b}
+        </li>
+      ))}
+    </ul>
   );
 }
 

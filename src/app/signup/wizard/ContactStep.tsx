@@ -19,13 +19,13 @@ type InputSpec = {
 
 /** Desktop rows: First | Last, Phone, Street, City | State | ZIP. Phones stack them. */
 const TOP: InputSpec[] = [
-  { key: "firstName", label: "First name", autoComplete: "given-name", autoCapitalize: "words", className: "col-span-12 min-[400px]:col-span-6" },
-  { key: "lastName", label: "Last name", autoComplete: "family-name", autoCapitalize: "words", className: "col-span-12 min-[400px]:col-span-6" },
-  { key: "phone", label: "Phone number", autoComplete: "tel", type: "tel", inputMode: "tel", className: "col-span-12" },
-  { key: "address", label: "Street address", autoComplete: "address-line1", className: "col-span-12" },
+  { key: "firstName", label: "First Name", autoComplete: "given-name", autoCapitalize: "words", className: "col-span-12 min-[400px]:col-span-6" },
+  { key: "lastName", label: "Last Name", autoComplete: "family-name", autoCapitalize: "words", className: "col-span-12 min-[400px]:col-span-6" },
+  { key: "phone", label: "Phone Number", autoComplete: "tel", type: "tel", inputMode: "tel", className: "col-span-12" },
+  { key: "address", label: "Street Address", autoComplete: "address-line1", className: "col-span-12" },
   { key: "city", label: "City", autoComplete: "address-level2", autoCapitalize: "words", className: "col-span-12 sm:col-span-5" },
 ];
-const ZIP: InputSpec = { key: "zip", label: "ZIP code", autoComplete: "postal-code", inputMode: "numeric", className: "col-span-5 sm:col-span-3" };
+const ZIP: InputSpec = { key: "zip", label: "ZIP Code", autoComplete: "postal-code", inputMode: "numeric", className: "col-span-5 sm:col-span-3" };
 
 interface Props {
   value: RegistrationContact;
