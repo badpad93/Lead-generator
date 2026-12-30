@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { contactRequiredResponse } from "@/lib/registration/contactGateApi";
 import { z } from "zod";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { quoteRoute, readJson, requireCustomer, requireWriteTools } from "@/lib/commerce/quoteHttp";
@@ -17,6 +18,9 @@ export async function POST(req: NextRequest) {
   return quoteRoute(async () => {
     await requireWriteTools();
     const { viewer } = await requireCustomer(req);
+    // S4-01E: equipment inquiries need the account's contact details.
+    const contactGate = await contactRequiredResponse(req, viewer.userId);
+    if (contactGate) return contactGate;
     const body = await readJson(req, (v) => bodySchema.parse(v));
     const { data: listing } = await supabaseAdmin.from("machine_listings").select("id, status, title").eq("id", body.machine_listing_id).eq("status", "active").maybeSingle();
     if (!listing) throw new QuoteError("not_found", "That listing is not available.");

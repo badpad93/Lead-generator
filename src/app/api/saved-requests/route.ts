@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getUserIdFromRequest } from "@/lib/apiAuth";
+import { contactRequiredResponse } from "@/lib/registration/contactGateApi";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
 /** GET /api/saved-requests — list current user's saved request IDs */
@@ -28,6 +29,8 @@ export async function POST(req: NextRequest) {
   if (!userId) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  const contactGate = await contactRequiredResponse(req, userId);
+  if (contactGate) return contactGate;
 
   const { requestId } = await req.json();
   if (!requestId) {

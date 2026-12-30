@@ -12,6 +12,12 @@ const store: StubStore = {};
 const stub = createSupabaseStub(store, []);
 vi.mock("@/lib/supabaseAdmin", () => ({ supabaseAdmin: { from: (t: string) => stub.from(t) } }));
 const auth = { userId: null as string | null };
+// S4-01E: the contact gate is covered in contactGate tests; open by default here.
+const contactGate = vi.hoisted(() => ({ blocked: false }));
+vi.mock("@/lib/registration/contactGateApi", () => ({
+  contactRequiredResponse: async () =>
+    contactGate.blocked ? Response.json({ code: "CONTACT_REQUIRED", redirect: "/complete-account" }, { status: 403 }) : null,
+}));
 vi.mock("@/lib/apiAuth", () => ({ getUserIdFromRequest: async () => auth.userId }));
 const sent: unknown[] = [];
 vi.mock("@/lib/monitoring/resend", () => ({ createResend: () => ({ emails: { send: async (m: unknown) => { sent.push(m); return {}; } } }) }));
@@ -44,6 +50,7 @@ beforeEach(() => {
   accounts.length = 0;
   spawned.length = 0;
   auth.userId = U1;
+  contactGate.blocked = false;
 });
 
 describe("POST /api/request-location needs an account", () => {
@@ -54,6 +61,15 @@ describe("POST /api/request-location needs an account", () => {
     expect(await res.json()).toMatchObject({ requires_sign_in: true });
     expect(store.sales_leads).toHaveLength(0);
     expect(accounts).toHaveLength(0);
+    expect(spawned).toHaveLength(0);
+    expect(sent).toHaveLength(0);
+  });
+
+  it("S4-01E: refuses an account without complete contact details", async () => {
+    contactGate.blocked = true;
+    const res = await post(BODY);
+    expect(res.status).toBe(403);
+    expect(store.sales_leads).toHaveLength(0);
     expect(spawned).toHaveLength(0);
     expect(sent).toHaveLength(0);
   });

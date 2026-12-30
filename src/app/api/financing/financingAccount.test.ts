@@ -13,6 +13,12 @@ const store: StubStore = {};
 const stub = createSupabaseStub(store, []);
 vi.mock("@/lib/supabaseAdmin", () => ({ supabaseAdmin: { from: (t: string) => stub.from(t) } }));
 const auth = { userId: null as string | null };
+// S4-01E: the contact gate is covered in contactGate tests; open by default here.
+const contactGate = vi.hoisted(() => ({ blocked: false }));
+vi.mock("@/lib/registration/contactGateApi", () => ({
+  contactRequiredResponse: async () =>
+    contactGate.blocked ? Response.json({ code: "CONTACT_REQUIRED", redirect: "/complete-account" }, { status: 403 }) : null,
+}));
 vi.mock("@/lib/apiAuth", () => ({ getUserIdFromRequest: async () => auth.userId }));
 vi.mock("@/lib/confirmationEmail", () => ({ sendFormConfirmationEmails: async () => undefined }));
 const provisioned: unknown[] = [];
@@ -47,6 +53,7 @@ beforeEach(() => {
   emails.length = 0;
   provisioned.length = 0;
   auth.userId = U1;
+  contactGate.blocked = false;
 });
 
 describe("POST /api/financing needs an account", () => {
@@ -59,6 +66,16 @@ describe("POST /api/financing needs an account", () => {
     expect(store.sales_leads).toHaveLength(0);
     expect(store.guest_checkout_sessions).toHaveLength(0);
     expect(provisioned).toHaveLength(0);
+    expect(emails).toHaveLength(0);
+  });
+
+  it("S4-01E: refuses an account without complete contact details before saving anything", async () => {
+    contactGate.blocked = true;
+    const res = await post(BODY);
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ code: "CONTACT_REQUIRED", redirect: "/complete-account" });
+    expect(store.financing_applications).toHaveLength(0);
+    expect(store.sales_leads).toHaveLength(0);
     expect(emails).toHaveLength(0);
   });
 

@@ -13,6 +13,12 @@ const store: StubStore = {};
 const stub = createSupabaseStub(store, []);
 vi.mock("@/lib/supabaseAdmin", () => ({ supabaseAdmin: { from: (t: string) => stub.from(t) } }));
 const auth = { userId: null as string | null };
+// S4-01E: the contact gate is covered in contactGate tests; open by default here.
+const contactGate = vi.hoisted(() => ({ blocked: false }));
+vi.mock("@/lib/registration/contactGateApi", () => ({
+  contactRequiredResponse: async () =>
+    contactGate.blocked ? Response.json({ code: "CONTACT_REQUIRED", redirect: "/complete-account" }, { status: 403 }) : null,
+}));
 vi.mock("@/lib/apiAuth", () => ({ getUserIdFromRequest: async () => auth.userId }));
 vi.mock("@/lib/confirmationEmail", () => ({ sendFormConfirmationEmails: async () => undefined }));
 const provisioned: unknown[] = [];
@@ -39,6 +45,7 @@ const BODY = { full_name: "Jamie Doe", email: "jamie@example.com", phone: "555-0
 const post = (body: unknown) => POST(new NextRequest("http://localhost/api/financing", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }));
 
 beforeEach(() => {
+  contactGate.blocked = false;
   process.env.ASSISTANT_HASH_SECRET = "test-secret";
   vi.spyOn(console, "log").mockImplementation(() => undefined);
   for (const k of Object.keys(store)) delete store[k];

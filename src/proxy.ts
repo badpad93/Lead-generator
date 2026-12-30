@@ -13,7 +13,7 @@ import { canonicalRedirectTarget } from "@/lib/canonicalHost";
 import { isTokenPage, TOKEN_PAGE_PREFIXES, TOKEN_PAGE_ROBOTS } from "@/lib/tokenPages";
 import { EXPERIENCE_V2 } from "@/lib/experience/flag";
 import { joinNext, signupBounceHref, usesJoinPage } from "@/lib/experience/joinContexts";
-import { isNativeContactRecoveryUser } from "@/lib/signupContact";
+import { CONTACT_COOKIE, contactCookieOptions, proxyContactGate } from "@/lib/registration/contactGate";
 
 /**
  * Auth model: allowlist-based.
@@ -396,13 +396,6 @@ export async function proxy(req: NextRequest) {
     return res;
   };
 
-  // Only the login entry can recover an interrupted native social signup.
-  // Keep tenant lock precedence and let the existing login client read the
-  // persisted profile; never add a global contact gate or inspect editable metadata here.
-  if (pathname === "/login" && user && !customerLockSlug && isNativeContactRecoveryUser(user)) {
-    return stampLock(response);
-  }
-
   if ((isAuthPage || pathname === "/") && user) {
     return stampLock(NextResponse.redirect(signedInLanding(req, customerLockSlug)));
   }
@@ -440,11 +433,6 @@ export async function proxy(req: NextRequest) {
     }
   }
 
-  // Sprint 2: there is no global contact-on-file gate any more. Signup asks
-  // only for name, email and password; phone and address are collected at
-  // the step that needs them (checkout, financing, a locator application),
-  // so a new account is never parked on /complete-profile.
-
   // Email verification gate for protected routes.
   // We trust OAuth users (Google/Microsoft/Yahoo) automatically — the provider
   // already verified the address, even if email_confirmed_at isn't set on the
@@ -469,6 +457,15 @@ export async function proxy(req: NextRequest) {
       verifyUrl.search = "";
       return stampLock(NextResponse.redirect(verifyUrl));
     }
+  }
+
+  // S4-01E: standard customer accounts need complete contact details
+  // before any protected page (storefront-locked customers and staff are
+  // exempt by their persisted role/tenant).
+  if (user && isProtected && !customerLockSlug) {
+    const gate = await proxyContactGate(req, user);
+    if (gate.redirect) return stampLock(NextResponse.redirect(gate.redirect));
+    if (gate.stamp) response.cookies.set(CONTACT_COOKIE, gate.stamp, contactCookieOptions(req.nextUrl.protocol === "https:"));
   }
 
   return stampLock(response);

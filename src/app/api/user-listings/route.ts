@@ -4,6 +4,7 @@ import { getUserIdFromRequest } from "@/lib/apiAuth";
 import { getAdminUserId } from "@/lib/adminAuth";
 import { sendLocationAgreementEmail } from "@/lib/locationAgreementEmail";
 import { publicUserListing, withoutUserListingContacts } from "@/lib/publicListingShapes";
+import { contactRequiredResponse } from "@/lib/registration/contactGateApi";
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://vendingconnector.com";
 
@@ -73,6 +74,8 @@ export async function POST(req: NextRequest) {
   if (!userId) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  const contactGate = await contactRequiredResponse(req, userId);
+  if (contactGate) return contactGate;
 
   const { data: profile } = await supabaseAdmin
     .from("profiles")
