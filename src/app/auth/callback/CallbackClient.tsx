@@ -1,320 +1,83 @@
 "use client";
 
-import OAuthContact, { type ContactStep } from "@/app/signup/OAuthContact";
-import { contactProblem } from "@/lib/signupContact";
-import { ONBOARDING_WINDOW_MS } from "@/lib/experience/onboardingGate";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Suspense } from "react";
 import { Loader2 } from "lucide-react";
 import { createBrowserClient } from "@/lib/supabase";
-import { consumeSignupRole, consumeRedirectAfterLogin, consumeAuthFlow, consumeSignupLead, consumeInviteToken } from "@/lib/auth";
+import { consumeRedirectAfterLogin, consumeAuthFlow } from "@/lib/auth";
 import AuthBrandHeader from "@/app/components/AuthBrandHeader";
-import { consumeStoredIntent, peekStoredIntent } from "@/lib/experience/returnPath";
+import AllSet from "@/app/signup/wizard/AllSet";
+import { consumeStoredIntent, readIntent, safeDestination } from "@/lib/experience/returnPath";
 import { afterSignIn } from "@/lib/experience/onboardingGate";
-import { consumeSignupRep } from "@/lib/experience/signupHandoff";
 import { wizardCopy } from "@/lib/experience/wizardCopy";
 import type { AuthBrand } from "@/lib/storefrontAuthContext";
+import { authErrorFrom, establishSession, inviteDestination, isRegistrationRequired, loadProfile, registrationRequiredHref } from "./callbackSteps";
 
+type Done = { line: string; href: string };
+
+/** Leave for /login with the message after a short pause (so it can be read). */
+function failTo(message: string, setError: (m: string) => void) {
+  setError(message);
+  setTimeout(() => window.location.replace(`/login?error=${encodeURIComponent(message)}`), 2000);
+}
+
+/**
+ * /auth/callback: finishes every sign-in (native Google/Microsoft OAuth,
+ * the server sign-in links for registration and Yahoo, email links).
+ * S4-01E: it never creates or completes contact details. A first-time
+ * social sign-in refused by the account creation hook goes to
+ * registration Step 1 with the destination kept, and a new server-side
+ * registration (?flow=registered) shows "You're All Set!" on its way to
+ * the original destination.
+ */
 function CallbackContent({ initialBrand }: { initialBrand: AuthBrand | null }) {
   const searchParams = useSearchParams();
-  const [step, setStep] = useState<ContactStep | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<Done | null>(null);
 
   useEffect(() => {
     let cancelled = false;
 
     async function handleCallback() {
-      // Determine the flow from URL param (primary) or localStorage fallback.
-      const flowParam = searchParams.get("flow");
-      const storedFlow = consumeAuthFlow();
-      const flow = flowParam || storedFlow || "login";
-      const isSignup = flow === "signup";
+      const flow = searchParams.get("flow") || consumeAuthFlow() || "login";
+      const urlError = authErrorFrom(searchParams, window.location.hash);
+      if (urlError && isRegistrationRequired(urlError)) {
+        window.location.replace(registrationRequiredHref(consumeRedirectAfterLogin(), searchParams.get("storefront")));
+        return;
+      }
+      if (urlError) return failTo(urlError, setError);
 
-      const urlError = searchParams.get("error_description") || searchParams.get("error");
-      if (urlError) {
-        setError(urlError);
-        setTimeout(() => {
-          window.location.href = "/login?error=" + encodeURIComponent(urlError);
-        }, 2000);
+      // Password recovery tokens must land on /reset-password (never a session here).
+      if (new URLSearchParams(window.location.hash.slice(1)).get("type") === "recovery") {
+        window.location.replace(`/reset-password${window.location.hash}`);
         return;
       }
 
-      // Password recovery tokens MUST land on /reset-password — never
-      // auto-establish a session here or redirect to /complete-profile.
-      // The /reset-password page handles setSession and the password update.
-      if (typeof window !== "undefined" && window.location.hash) {
-        const recoveryParams = new URLSearchParams(window.location.hash.substring(1));
-        if (recoveryParams.get("type") === "recovery") {
-          window.location.replace(`/reset-password${window.location.hash}`);
-          return;
-        }
-      }
+      const session = await establishSession(createBrowserClient(), searchParams.get("code")).catch((e: Error) => {
+        failTo(e.message, setError);
+        return undefined;
+      });
+      if (cancelled || session === undefined) return;
+      if (!session) return failTo("Failed to complete sign-in. Please try again.", setError);
 
-      const supabase = createBrowserClient();
-      const code = searchParams.get("code");
-
-      // Three paths can land here, depending on how the session was issued:
-      // 1. PKCE OAuth (Google/Microsoft): ?code=... -> exchangeCodeForSession
-      // 2. Magic-link with PKCE config: ?code=... -> exchangeCodeForSession
-      // 3. Magic-link with implicit config (Yahoo flow): #access_token=...
-      //    The browser client uses PKCE by default and IGNORES hash
-      //    fragments, so we have to parse them ourselves and call setSession.
-      let session = null;
-
-      if (code) {
-        const { data, error: exchangeErr } = await supabase.auth.exchangeCodeForSession(code);
-        if (cancelled) return;
-        if (!exchangeErr && data.session) {
-          session = data.session;
-        }
-      }
-
-      // Implicit-flow hash path: parse tokens from window.location.hash
-      // and set the session manually.
-      if (!session && typeof window !== "undefined" && window.location.hash) {
-        const hashParams = new URLSearchParams(window.location.hash.substring(1));
-        const accessToken = hashParams.get("access_token");
-        const refreshToken = hashParams.get("refresh_token");
-        const hashError = hashParams.get("error_description") || hashParams.get("error");
-
-        if (hashError) {
-          setError(hashError);
-          setTimeout(() => {
-            window.location.href = "/login?error=" + encodeURIComponent(hashError);
-          }, 2000);
-          return;
-        }
-
-        if (accessToken && refreshToken) {
-          const { data, error: setErr } = await supabase.auth.setSession({
-            access_token: accessToken,
-            refresh_token: refreshToken,
-          });
-          if (cancelled) return;
-          if (!setErr && data.session) {
-            session = data.session;
-            // Clear the hash so the tokens don't linger in the URL
-            window.history.replaceState(null, "", window.location.pathname + window.location.search);
-          } else if (setErr) {
-            const msg = setErr.message || "Failed to complete sign-in.";
-            setError(msg);
-            setTimeout(() => {
-              window.location.href = "/login?error=" + encodeURIComponent(msg);
-            }, 2000);
-            return;
-          }
-        }
-      }
-
-      // Cookie fallback: maybe the session was already established server-side.
-      if (!session) {
-        for (let i = 0; i < 5; i++) {
-          const { data } = await supabase.auth.getSession();
-          if (cancelled) return;
-          if (data.session) {
-            session = data.session;
-            break;
-          }
-          await new Promise((r) => setTimeout(r, 200));
-        }
-      }
-
-      if (!session) {
-        const msg = "Failed to complete sign-in. Please try again.";
-        setError(msg);
-        setTimeout(() => {
-          window.location.href = "/login?error=" + encodeURIComponent(msg);
-        }, 2000);
-        return;
-      }
-
-      let isEmployeeSignup = false;
-
-      if (isSignup) {
-        const urlRole = searchParams.get("role");
-        const storedRole = consumeSignupRole();
-        const metaRole = session.user.user_metadata?.role;
-        const signupRole = urlRole || storedRole || metaRole || null;
-        const leadData = consumeSignupLead();
-
-        isEmployeeSignup = signupRole === "employee";
-        const profileRole = isEmployeeSignup ? "sales" : signupRole;
-
-        // Ensure the profile exists first (auto-creates for new OAuth users via GET)
-        try {
-          await fetch("/api/auth/me", {
-            headers: { Authorization: `Bearer ${session.access_token}` },
-          });
-        } catch {
-          // Best-effort — profile will be created on next page load
-        }
-
-        // Now patch the profile with the correct role and signup data
-        if (profileRole) {
-          try {
-            const profileUpdate: Record<string, string> = { role: profileRole };
-            if (leadData?.city) profileUpdate.city = leadData.city;
-            if (leadData?.state) profileUpdate.state = leadData.state;
-            if (leadData?.zip) profileUpdate.zip = leadData.zip;
-            if (leadData?.address) profileUpdate.address = leadData.address;
-            if (leadData?.business_name) profileUpdate.company_name = leadData.business_name;
-            if (leadData?.contact_name) profileUpdate.full_name = leadData.contact_name;
-            if (leadData?.phone) profileUpdate.phone = leadData.phone;
-
-            const patchRes = await fetch("/api/auth/me", {
-              method: "PATCH",
-              headers: {
-                "Content-Type": "application/json",
-                Authorization: `Bearer ${session.access_token}`,
-              },
-              body: JSON.stringify(profileUpdate),
-            });
-
-            // If the full update failed, retry with just the role
-            if (!patchRes.ok) {
-              await fetch("/api/auth/me", {
-                method: "PATCH",
-                headers: {
-                  "Content-Type": "application/json",
-                  Authorization: `Bearer ${session.access_token}`,
-                },
-                body: JSON.stringify({ role: profileRole }),
-              });
-            }
-          } catch {
-            // Profile update is best-effort
-          }
-        }
-      }
-
-      // Providers can also create an account through the sign-in button.
-      let profileForInvite: { storefront_tenant_id?: string | null; role?: string | null } | null = null;
-      const recent = Date.now() - Date.parse(session.user.created_at) < ONBOARDING_WINDOW_MS;
-      const headers = { Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" };
-      try {
-        const res = await fetch("/api/auth/me", { headers });
-        if (!res.ok && (recent || isSignup)) throw new Error("Profile unavailable");
-        const profile = res.ok ? await res.json() : {};
-        profileForInvite = profile;
-        if (cancelled) return;
-        // S4-01B: the signup intent and any rep credit go with the contact
-        // details so the CRM lead records where this person came from.
-        const intent = peekStoredIntent();
-        const rep = consumeSignupRep() ?? "";
-        const leadBody = (contact: object) => JSON.stringify({ ...contact, intent: intent.intent, next: intent.next, sales_rep_name: rep });
-        const incomplete = !!contactProblem(profile);
-        if (isSignup && recent && !incomplete) {
-          // Complete accounts go straight through; the lead call is idempotent.
-          await fetch("/api/auth/signup-lead", { method: "POST", headers, body: leadBody(profile) }).catch(() => {});
-        } else if (incomplete && (isSignup || (recent && ["operator", "locator", "location_manager", "customer"].includes(profile.role)))) {
-          const email = session.user.email;
-          if (!email) throw new Error("Missing email");
-          await new Promise<void>((resolve) => {
-            setStep({
-              email,
-              initial: profile,
-              done: { line: wizardCopy(intent).done, href: intent.next ?? "/dashboard" },
-              async save(contact) {
-                const saved = await fetch("/api/auth/signup-lead", {
-                  method: "POST", headers, body: leadBody(contact),
-                });
-                if (!saved.ok) throw new Error("Save failed");
-                resolve();
-              },
-            });
-          });
-        }
-      } catch {
-        if (cancelled) return;
-        setError("Unable to load your account. Sign in again with an email address.");
-        setTimeout(() => window.location.replace("/login"), 2500);
-        return;
-      }
+      const profile = await loadProfile(session);
+      const invite = await inviteDestination(session, profile);
       if (cancelled) return;
-      const inviteToken = consumeInviteToken();
-
-      // Claim an invitation by authenticated email when the token was lost.
-      if (!inviteToken) {
-        try {
-          const claimRes = await fetch("/api/storefront/enrollment/claim-by-email", {
-            method: "POST",
-            headers: { Authorization: `Bearer ${session.access_token}` },
-          });
-          if (claimRes.ok) {
-            const claimed = (await claimRes.json().catch(() => ({}))) as {
-              tenant_slug?: string | null;
-            };
-            if (claimed.tenant_slug) {
-              window.location.href = `/coffee/o/${claimed.tenant_slug}`;
-              return;
-            }
-          }
-        } catch {}
+      if (invite) {
+        window.location.replace(invite);
+        return;
       }
 
-      // Storefront invite Option B: if a token was stashed via
-      // /coffee/invite/{token} → /signup?invite_token=… flow,
-      // consume it now that the session is live. Server-validates
-      // and applies the same different-tenant guardrail; on any
-      // failure we fall back to the invite page's error state
-      // rather than blocking the login/signup flow.
-      if (inviteToken) {
-        try {
-          // Guardrail: if the account is already linked to a
-          // different tenant, don't attempt the auto-consume —
-          // send them to the invite page which renders the
-          // explicit-confirm warning.
-          const existingTenantId = profileForInvite?.storefront_tenant_id ?? null;
-          if (existingTenantId) {
-            // Might be same or different tenant — the invite page
-            // will resolve which and render appropriately.
-            window.location.href = `/coffee/invite/${inviteToken}`;
-            return;
-          }
-          const consumeRes = await fetch("/api/storefront/enrollment/consume", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${session.access_token}`,
-            },
-            body: JSON.stringify({ token: inviteToken }),
-          });
-          if (consumeRes.ok) {
-            // Consume succeeded — the profile now has
-            // storefront_tenant_id set. The consume response carries
-            // the tenant slug, so land the new customer DIRECTLY on
-            // their operator's storefront — no dashboard hop. Fall
-            // back to /dashboard (whose enrolled-customer auto-route
-            // still resolves the slug) only if the slug is missing.
-            const consumed = (await consumeRes.json().catch(() => ({}))) as {
-              tenant_slug?: string | null;
-            };
-            window.location.href = consumed.tenant_slug
-              ? `/coffee/o/${consumed.tenant_slug}`
-              : "/dashboard";
-            return;
-          }
-          // Token invalid / expired / revoked. Don't block the
-          // account creation — send them to the invite page which
-          // will show its normal error state.
-          window.location.href = `/coffee/invite/${inviteToken}`;
-          return;
-        } catch {
-          // Network or other failure — fall back to invite page
-          // which will show a clear error rather than silently
-          // dropping them on a random dashboard tile.
-          window.location.href = `/coffee/invite/${inviteToken}`;
-          return;
-        }
-      }
-
-      const savedRedirect = consumeRedirectAfterLogin();
-      // Sprint 2: a new account answers "What brings you here?" first, with
-      // the entry point's intent and return destination carried through.
+      const saved = consumeRedirectAfterLogin();
       const stored = consumeStoredIntent();
-      const destination = savedRedirect || stored.next || (isEmployeeSignup ? "/sales" : "/dashboard");
-      window.location.href = afterSignIn(session.user, profileForInvite, destination, stored.intent);
+      const metaIntent = session.user.user_metadata?.signup_intent;
+      const destination = safeDestination(searchParams.get("next")) || saved || stored.next || "/dashboard";
+      const href = afterSignIn(session.user, profile, destination, stored.intent ?? readIntent({ intent: metaIntent }).intent);
+      if (flow === "registered") {
+        setDone({ line: wizardCopy(readIntent({ intent: metaIntent, next: destination })).done, href });
+        return;
+      }
+      window.location.replace(href);
     }
 
     handleCallback();
@@ -323,7 +86,15 @@ function CallbackContent({ initialBrand }: { initialBrand: AuthBrand | null }) {
     };
   }, [searchParams]);
 
-  if (step) return <OAuthContact {...step} />;
+  if (done) {
+    return (
+      <div className="flex min-h-[calc(100vh-160px)] items-start justify-center px-4 py-8 sm:items-center sm:py-14">
+        <div className="w-full max-w-lg rounded-3xl border border-gray-100 bg-white p-5 shadow-sm sm:p-8">
+          <AllSet line={done.line} href={done.href} redirect />
+        </div>
+      </div>
+    );
+  }
 
   if (error) {
     return (

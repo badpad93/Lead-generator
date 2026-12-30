@@ -1,7 +1,8 @@
 "use client";
 import { safeRedirectPath } from "@/lib/safeRedirect";
 import { afterSignIn } from "@/lib/experience/onboardingGate";
-import { LoginRecovery, useLoginRecovery } from "./LoginRecovery";
+import { safeDestination } from "@/lib/experience/returnPath";
+import { useSessionRestore } from "./useSessionRestore";
 
 import { Suspense, useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
@@ -71,11 +72,17 @@ async function tryConsumeInvite(accessToken: string): Promise<string | null> {
   return null;
 }
 
+/** Registration keeps where the visitor was going (S4-01E §19). */
+function signupHref(redirect: string | null): string {
+  const next = safeDestination(redirect);
+  return next ? `/signup?next=${encodeURIComponent(next)}` : "/signup";
+}
+
 function LoginContent({ initialBrand }: { initialBrand: AuthBrand | null }) {
   const searchParams = useSearchParams();
   const [loading, setLoading] = useState<"google" | "microsoft" | "yahoo" | "email" | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const { checking, recovery } = useLoginRecovery(searchParams.get("redirect"), tryConsumeInvite);
+  const { checking } = useSessionRestore(searchParams.get("redirect"), tryConsumeInvite);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
@@ -153,7 +160,8 @@ function LoginContent({ initialBrand }: { initialBrand: AuthBrand | null }) {
     setError(null);
     const redirect = safeRedirectPath(searchParams.get("redirect"));
     storeRedirectAfterLogin(redirect);
-    signInWithYahoo(storefrontSlug);
+    // S4-01E: Yahoo sign-in runs on the server and never creates an account.
+    signInWithYahoo(storefrontSlug, redirect);
   }
 
   async function handleEmailLogin(e: React.FormEvent) {
@@ -215,8 +223,6 @@ function LoginContent({ initialBrand }: { initialBrand: AuthBrand | null }) {
       setLoading(null);
     }
   }
-
-  if (recovery) return <LoginRecovery result={recovery} />;
 
   if (checking) {
     // Keep the operator's brand on screen during the session-restore
@@ -353,7 +359,7 @@ function LoginContent({ initialBrand }: { initialBrand: AuthBrand | null }) {
           ) : (
             <p className="mt-4 text-center text-sm text-black-primary/60">
               Don&apos;t have an account?{" "}
-              <a href="/signup" className="text-green-primary hover:underline font-medium">
+              <a href={signupHref(searchParams.get("redirect"))} className="text-green-primary hover:underline font-medium">
                 Create one
               </a>
             </p>

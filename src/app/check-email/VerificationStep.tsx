@@ -11,7 +11,7 @@ import WizardProgress from "@/app/signup/wizard/WizardProgress";
 const noSubscribe = () => () => {};
 
 /**
- * Step 3 for an email signup: the address still has to be confirmed, so
+ * After an email signup (step 2): the address still has to be confirmed, so
  * this says so plainly (the account is not ready yet) and keeps the
  * destination for after confirmation. The address comes from this tab's
  * session storage, or the older ?email= link.
@@ -26,7 +26,7 @@ export default function VerificationStep({ nextParam, emailParam }: { nextParam:
   return (
     <div className="flex min-h-[calc(100vh-160px)] items-start justify-center px-4 py-8 sm:items-center sm:py-14">
       <div className="w-full max-w-md rounded-3xl border border-gray-100 bg-white p-5 shadow-sm sm:p-8" data-testid="wizard-verify" data-topic={copy.topic}>
-        <WizardProgress step={3} />
+        <WizardProgress step={2} />
         <span className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-full bg-green-50">
           <Mail className="h-6 w-6 text-green-primary" aria-hidden="true" />
         </span>

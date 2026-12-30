@@ -199,27 +199,6 @@ export async function signInWithGoogle(storefrontSlug?: string | null): Promise<
   if (error) throw error;
 }
 
-/** Sign in with Google OAuth for SIGNUP flow (forces account selection) */
-export async function signUpWithGoogle(role?: string): Promise<void> {
-  const supabase = createBrowserClient();
-  storeAuthFlow("signup");
-  if (role) storeSignupRole(role);
-  const redirectUrl = new URL(`${getSiteUrl()}/auth/callback`);
-  redirectUrl.searchParams.set("flow", "signup");
-  if (role) redirectUrl.searchParams.set("role", role);
-  const { error } = await supabase.auth.signInWithOAuth({
-    provider: "google",
-    options: {
-      redirectTo: redirectUrl.toString(),
-      skipBrowserRedirect: false,
-      queryParams: {
-        prompt: "select_account",
-      },
-    },
-  });
-  if (error) throw error;
-}
-
 /** Sign in with Microsoft OAuth for LOGIN flow */
 export async function signInWithMicrosoft(storefrontSlug?: string | null): Promise<void> {
   const supabase = createBrowserClient();
@@ -235,46 +214,23 @@ export async function signInWithMicrosoft(storefrontSlug?: string | null): Promi
   if (error) throw error;
 }
 
-/** Sign in with Microsoft OAuth for SIGNUP flow */
-export async function signUpWithMicrosoft(role?: string): Promise<void> {
-  const supabase = createBrowserClient();
-  storeAuthFlow("signup");
-  if (role) storeSignupRole(role);
-  const redirectUrl = new URL(`${getSiteUrl()}/auth/callback`);
-  redirectUrl.searchParams.set("flow", "signup");
-  if (role) redirectUrl.searchParams.set("role", role);
-  const { error } = await supabase.auth.signInWithOAuth({
-    provider: "azure",
-    options: {
-      redirectTo: redirectUrl.toString(),
-      skipBrowserRedirect: false,
-      scopes: "email",
-    },
-  });
-  if (error) throw error;
-}
-
 /** Sign out */
 export async function signOut(): Promise<void> {
   const supabase = createBrowserClient();
   await supabase.auth.signOut();
 }
 
-/** Sign in with Yahoo OAuth for LOGIN flow */
-export function signInWithYahoo(storefrontSlug?: string | null): void {
+/**
+ * Sign in with Yahoo (server-side OpenID Connect, S4-01E). Never creates an
+ * account: an email without one is sent to registration Step 1.
+ * Registration for every provider starts at /signup.
+ */
+export function signInWithYahoo(storefrontSlug?: string | null, next?: string | null): void {
   storeAuthFlow("login");
-  const params = new URLSearchParams({ flow: "login" });
+  const params = new URLSearchParams({ mode: "login" });
   if (storefrontSlug) params.set("storefront", storefrontSlug);
-  window.location.href = `/api/auth/yahoo?${params.toString()}`;
-}
-
-/** Sign in with Yahoo OAuth for SIGNUP flow */
-export function signUpWithYahoo(role?: string): void {
-  storeAuthFlow("signup");
-  if (role) storeSignupRole(role);
-  const params = new URLSearchParams({ flow: "signup" });
-  if (role) params.set("role", role);
-  window.location.href = `/api/auth/yahoo?${params.toString()}`;
+  if (next && next !== "/dashboard") params.set("next", next);
+  window.location.assign(new URL(`/api/auth/yahoo?${params.toString()}`, window.location.origin).toString());
 }
 
 /** Fetch the current user's profile */

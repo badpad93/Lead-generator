@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { resolveSignupBrand } from "@/lib/storefrontAuthContext";
+import { serverProviders } from "@/lib/registration/oidcProviders";
 import SignupClient from "./SignupClient";
 
 /**
@@ -20,5 +21,6 @@ export default async function SignupPage({
     paramSlug: storefront ?? null,
     cookies: cookieStore,
   });
-  return <SignupClient initialBrand={brand} />;
+  // S4-01E: which sign-in options this deployment can run (booleans only).
+  return <SignupClient initialBrand={brand} available={serverProviders()} />;
 }

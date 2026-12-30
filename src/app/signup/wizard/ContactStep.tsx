@@ -1,122 +1,124 @@
 "use client";
 
-import Link from "next/link";
-import { ArrowLeft, Loader2 } from "lucide-react";
-import { contactIssues, type ContactIssue, type SignupContact } from "@/lib/signupContact";
+import { ArrowRight, Loader2 } from "lucide-react";
+import { contactFieldIssues, type ContactField, type ContactFieldIssue, type RegistrationContact } from "@/lib/registration/contactRules";
 import { issueFor } from "@/lib/experience/wizardSteps";
 import StepHeading from "./StepHeading";
 import WizardField from "./WizardField";
+import StateSelect from "./StateSelect";
 
-type Field = keyof SignupContact;
+type InputSpec = {
+  key: Exclude<ContactField, "state">;
+  label: string;
+  autoComplete: string;
+  className: string;
+  type?: string;
+  inputMode?: "tel" | "numeric" | "text";
+  autoCapitalize?: string;
+};
 
-const FIELDS: Array<{ key: Field; label: string; autoComplete: string; type?: string; inputMode?: "tel" | "numeric" | "text"; half?: boolean }> = [
-  { key: "phone", label: "Phone number", autoComplete: "tel", type: "tel", inputMode: "tel" },
-  { key: "address", label: "Street address", autoComplete: "address-line1" },
-  { key: "city", label: "City", autoComplete: "address-level2" },
-  { key: "state", label: "State", autoComplete: "address-level1", half: true },
-  { key: "zip", label: "ZIP code", autoComplete: "postal-code", inputMode: "numeric", half: true },
+/** Desktop rows: First | Last, Phone, Street, City | State | ZIP. Phones stack them. */
+const TOP: InputSpec[] = [
+  { key: "firstName", label: "First name", autoComplete: "given-name", autoCapitalize: "words", className: "col-span-12 min-[400px]:col-span-6" },
+  { key: "lastName", label: "Last name", autoComplete: "family-name", autoCapitalize: "words", className: "col-span-12 min-[400px]:col-span-6" },
+  { key: "phone", label: "Phone number", autoComplete: "tel", type: "tel", inputMode: "tel", className: "col-span-12" },
+  { key: "address", label: "Street address", autoComplete: "address-line1", className: "col-span-12" },
+  { key: "city", label: "City", autoComplete: "address-level2", autoCapitalize: "words", className: "col-span-12 sm:col-span-5" },
 ];
+const ZIP: InputSpec = { key: "zip", label: "ZIP code", autoComplete: "postal-code", inputMode: "numeric", className: "col-span-5 sm:col-span-3" };
 
 interface Props {
-  value: SignupContact;
-  issues: ContactIssue[];
+  value: RegistrationContact;
+  issues: ContactFieldIssue[];
   busy: boolean;
   focusHeading: boolean;
+  title: string;
+  lead: string;
   submitLabel: string;
-  busyLabel?: string;
-  /** Shown above the fields, e.g. "Signed in as …" for a provider account. */
-  note?: React.ReactNode;
+  busyLabel: string;
   error?: React.ReactNode;
-  onChange: (field: Field, value: string) => void;
-  onIssues: (issues: ContactIssue[]) => void;
+  /** Above the fields, e.g. the account the details belong to. */
+  note?: React.ReactNode;
+  /** Below the form: sign-in link, privacy line, sign-out. */
+  footer?: React.ReactNode;
+  testId?: string;
+  /** "Continue →" on the registration step. */
+  arrow?: boolean;
+  onChange: (field: ContactField, value: string) => void;
+  onIssues: (issues: ContactFieldIssue[]) => void;
   onSubmit: () => void;
-  onBack?: () => void;
-  consent?: boolean;
 }
 
-function Actions({ busy, submitLabel, busyLabel, onBack }: Pick<Props, "busy" | "submitLabel" | "busyLabel" | "onBack">) {
-  return (
-    <div className="flex flex-col-reverse gap-3 pt-2 min-[400px]:flex-row">
-      {onBack && (
-        <button
-          type="button"
-          onClick={onBack}
-          disabled={busy}
-          className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-gray-300 px-5 py-3 font-semibold text-navy hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-primary disabled:opacity-60"
-        >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          Back
-        </button>
-      )}
-      <button
-        type="submit"
-        disabled={busy}
-        className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-green-primary px-4 py-3.5 text-base font-semibold text-navy transition-colors hover:bg-green-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-primary disabled:cursor-not-allowed disabled:opacity-60"
-      >
-        {busy && <Loader2 className="h-5 w-5 motion-safe:animate-spin" aria-hidden="true" />}
-        {busy ? (busyLabel ?? "Saving…") : submitLabel}
-      </button>
-    </div>
-  );
-}
+const FIELD_ID: Record<ContactField, string> = {
+  firstName: "first-name", lastName: "last-name", phone: "phone", address: "address", city: "city", state: "state", zip: "zip",
+};
 
 /**
- * Step 2, "Tell Us a Little About Yourself": the five contact fields every
- * account needs (the server checks the same rules). Used for email signup
- * and to complete a Google/Microsoft account.
+ * The seven contact fields every standard account needs (the server checks
+ * the same rules). S4-01E Step 1 "Let's Get Started", and the
+ * "Complete Your Account" page for an existing account.
  */
 export default function ContactStep(props: Props) {
-  const { value, issues, busy, focusHeading, note, error, onChange, onIssues, onSubmit, consent } = props;
+  const { value, issues, busy, focusHeading, title, lead, submitLabel, busyLabel, error, note, footer, testId, arrow, onChange, onIssues, onSubmit } = props;
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (busy) return;
-    const found = contactIssues(value);
+    const found = contactFieldIssues(value);
     onIssues(found);
-    if (found.length) document.getElementById(found[0].field)?.focus();
+    if (found.length) document.getElementById(FIELD_ID[found[0].field])?.focus();
     else onSubmit();
   }
 
+  const input = (f: InputSpec) => (
+    <WizardField
+      key={f.key}
+      id={FIELD_ID[f.key]}
+      name={FIELD_ID[f.key]}
+      label={f.label}
+      type={f.type ?? "text"}
+      inputMode={f.inputMode}
+      autoComplete={f.autoComplete}
+      autoCapitalize={f.autoCapitalize}
+      className={f.className}
+      value={value[f.key]}
+      error={issueFor(issues, f.key)}
+      disabled={busy}
+      onChange={(e) => onChange(f.key, e.target.value)}
+    />
+  );
+
   return (
     <>
-      <StepHeading
-        title="Tell Us a Little About Yourself"
-        lead="Complete your contact information so we can personalize your experience and help you get started."
-        focus={focusHeading}
-      />
+      <StepHeading title={title} lead={lead} focus={focusHeading} />
       {note}
-      <form onSubmit={submit} noValidate className="grid grid-cols-2 gap-4 sm:gap-3" data-testid="wizard-contact">
-        {FIELDS.map((f) => (
-          <WizardField
-            key={f.key}
-            id={f.key}
-            label={f.label}
-            type={f.type ?? "text"}
-            inputMode={f.inputMode}
-            autoComplete={f.autoComplete}
-            className={f.half ? "col-span-2 min-[360px]:col-span-1" : "col-span-2"}
-            value={value[f.key]}
-            error={issueFor(issues, f.key)}
-            disabled={busy}
-            onChange={(e) => onChange(f.key, e.target.value)}
-          />
-        ))}
+      <form onSubmit={submit} noValidate className="grid grid-cols-12 gap-x-3 gap-y-4" data-testid={testId ?? "wizard-contact"}>
+        {TOP.map(input)}
+        <StateSelect
+          id={FIELD_ID.state}
+          className="col-span-7 sm:col-span-4"
+          value={value.state}
+          error={issueFor(issues, "state")}
+          disabled={busy}
+          onChange={(v) => onChange("state", v)}
+        />
+        {input(ZIP)}
         {error && (
-          <div role="alert" className="col-span-2 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+          <div role="alert" className="col-span-12 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
             {error}
           </div>
         )}
-        <div className="col-span-2">
-          <Actions {...props} />
-        </div>
+        <button
+          type="submit"
+          disabled={busy}
+          className="col-span-12 mt-1 flex min-h-12 items-center justify-center gap-2 rounded-xl bg-green-primary px-4 py-3.5 text-base font-semibold text-navy transition-colors hover:bg-green-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-primary disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {busy && <Loader2 className="h-5 w-5 motion-safe:animate-spin" aria-hidden="true" />}
+          {busy ? busyLabel : submitLabel}
+          {arrow && !busy && <ArrowRight className="h-5 w-5" aria-hidden="true" />}
+        </button>
       </form>
-      {consent && (
-        <p className="mt-5 text-center text-xs leading-relaxed text-gray-500">
-          By creating an account you agree to our{" "}
-          <Link href="/eula" className="underline hover:text-navy">Terms of Service</Link> and{" "}
-          <Link href="/privacy-policy" className="underline hover:text-navy">Privacy Policy</Link>. We&apos;ll email you a link to verify your address.
-        </p>
-      )}
+      {footer}
     </>
   );
 }

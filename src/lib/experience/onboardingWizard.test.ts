@@ -76,20 +76,20 @@ describe("CRM intent notes", () => {
   });
 });
 
-describe("step 1 checks", () => {
-  const ok = { firstName: "Sam", lastName: "Operator", email: "sam@example.test", password: "synthetic-pass" };
+describe("email option checks (S4-01E step 2)", () => {
+  const ok = { email: "sam@example.test", password: "synthetic-pass" };
 
-  it("accept a complete account and report every problem at once", () => {
+  it("accept valid credentials and report every problem at once", () => {
     expect(accountIssues(ok)).toEqual([]);
-    const issues = accountIssues({ firstName: " ", lastName: "", email: "not-an-email", password: "short" });
-    expect(issues.map((i) => i.field)).toEqual(["firstName", "lastName", "email", "password"]);
+    const issues = accountIssues({ email: "not-an-email", password: "short" });
+    expect(issues.map((i) => i.field)).toEqual(["email", "password"]);
     expect(issueFor(issues, "password")).toBe("Password must be at least 8 characters");
   });
 
   it("clear a field's message once it is edited", () => {
     const issues = accountIssues({ ...ok, email: "x" });
     expect(clearIssue(issues, "email")).toEqual([]);
-    expect(clearIssue(issues, "firstName")).toBe(issues);
+    expect(clearIssue(issues, "password")).toBe(issues);
   });
 });
 
