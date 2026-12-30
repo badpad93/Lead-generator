@@ -1,9 +1,10 @@
 import crypto from "node:crypto";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
-import { captureSignupLead, notifyLocatorApplication, sendWelcomeOnce, type SignupLeadInput } from "@/lib/signupLead";
+import { notifyLocatorApplication, sendWelcomeOnce, type SignupLeadInput } from "@/lib/signupLead";
 import { contactFromProfile, contactFieldIssues, fullNameOf, type ContactField, type ProfileContact } from "./contactRules";
 import { withCreationGrant } from "./creationGrant";
 import { completePending, type PendingRegistration } from "./pendingRegistration";
+import { captureWithRetry } from "./crmSync";
 
 /**
  * S4-01E account engine. Accounts are created only here, only from a
@@ -99,7 +100,7 @@ const isStorefrontRegistration = (p: PendingRegistration) => !!p.storefrontSlug 
 const errorName = (e: unknown) => (e instanceof Error ? e.name : "unknown");
 
 async function leadAndWelcome(a: NewAccount, userId: string): Promise<void> {
-  const lead = await captureSignupLead(leadInput(a.email, a.pending, a.channel));
+  const lead = await captureWithRetry(userId, leadInput(a.email, a.pending, a.channel));
   if (lead.created && a.pending.role === "locator") await notifyLocatorApplication(fullNameOf(a.pending) || a.email, a.email);
   if (a.emailConfirmed) await sendWelcomeOnce(userId);
 }
@@ -156,7 +157,7 @@ export async function applyPendingToExistingAccount(userId: string, email: strin
   }
   await completePending(a.pending, userId);
   if (isStorefrontRegistration(a.pending)) return;
-  await captureSignupLead(leadInput(email, a.pending, a.channel)).catch((e) => console.error("[registration] CRM fill failed:", errorName(e)));
+  await captureWithRetry(userId, leadInput(email, a.pending, a.channel));
 }
 
 /**
