@@ -198,4 +198,15 @@ describe("unsafe identities are refused", () => {
     expect(m.links).toHaveLength(0);
     expect(finish!.headers.get("location")).toBe("https://vendingconnector.com/signup?step=2&error=save_failed");
   });
+
+  it("an account created when the sign-in link fails goes to sign in, never back to a used-up registration", async () => {
+    const accounts = await import("./accounts");
+    vi.mocked(accounts.sessionRedirect).mockResolvedValueOnce(null);
+    const { finish } = await roundTrip("google", "mode=register", "sam@example.test");
+    expect(m.created).toHaveLength(1);
+    const to = new URL(finish!.headers.get("location") ?? "");
+    expect(to.pathname).toBe("/login");
+    expect(to.searchParams.get("error")).toBe("Your account is ready. Please sign in with Google to continue.");
+    expect(to.searchParams.get("redirect")).toBe(PENDING.next);
+  });
 });

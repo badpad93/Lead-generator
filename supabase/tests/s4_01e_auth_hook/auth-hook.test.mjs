@@ -245,8 +245,10 @@ async function signupsOffVariant() {
   await check("B3 signups off: first-time native social sign-in refused", async () => {
     const r = await nativeSocial({ sub: "kc-b3", email: "b3@example.test", email_verified: true, name: "B Three" });
     assert.ok(r.error, JSON.stringify(r));
+    // The app's callback (callbackSteps.isRegistrationRequired) must recognise this to send the person to Step 1.
+    assert.match(r.description, /registration required|signups not allowed/i, JSON.stringify(r));
     assert.equal(userCount("b3@example.test"), 0);
-    return `${r.error}`;
+    return `${r.error}: ${r.description}`;
   });
   await check("B4 signups off: verified native social sign-in links to the existing account", async () => {
     const r = await nativeSocial({ sub: "kc-b2", email: "b2@example.test", email_verified: true, name: "B Two" });

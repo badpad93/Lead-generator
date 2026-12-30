@@ -114,9 +114,16 @@ function failure(flow: FlowState, code: string, label: string): NextResponse {
   return redirect(loginUrl(`${label} ${IDENTITY_MESSAGES[code] ?? IDENTITY_MESSAGES.exchange}`, flow.next, flow.storefront));
 }
 
-async function signIn(email: string, target: URL, label: string, flow: FlowState): Promise<NextResponse> {
-  const link = await sessionRedirect(email, target);
-  return link ? redirect(link) : failure(flow, "exchange", label);
+/**
+ * Sign the verified account in. If the sign-in link can't be issued, the
+ * account (and any registration it used) already exists, so the person is
+ * sent to sign in again, never back to a used-up registration step.
+ */
+async function signIn(email: string, target: URL, label: string): Promise<NextResponse> {
+  const link = await sessionRedirect(email, target).catch(() => null);
+  if (link) return redirect(link);
+  const next = target.searchParams.get("next");
+  return redirect(loginUrl(`Your account is ready. Please sign in with ${label} to continue.`, next, target.searchParams.get("storefront")));
 }
 
 async function carryOut(decision: Decision, email: string, flow: FlowState, channel: RegistrationChannel): Promise<NextResponse> {
@@ -127,12 +134,12 @@ async function carryOut(decision: Decision, email: string, flow: FlowState, chan
   if (decision.kind === "create") {
     const created = await createAccountFromPending({ pending: decision.pending, email, password: null, channel, emailConfirmed: true });
     if (!created.ok) return failure(flow, created.code === "ACCOUNT_EXISTS" ? "exchange" : "save_failed", label);
-    return signIn(email, callbackUrl("registered", decision.pending.next, decision.pending.storefrontSlug), label, flow);
+    return signIn(email, callbackUrl("registered", decision.pending.next, decision.pending.storefrontSlug), label);
   }
   await secureUnconfirmedAccount(decision.userId);
-  if (!decision.fill) return signIn(email, callbackUrl("login", flow.next, flow.storefront), label, flow);
+  if (!decision.fill) return signIn(email, callbackUrl("login", flow.next, flow.storefront), label);
   await applyPendingToExistingAccount(decision.userId, email, { pending: decision.fill, channel });
-  return signIn(email, callbackUrl("registered", decision.fill.next, decision.fill.storefrontSlug), label, flow);
+  return signIn(email, callbackUrl("registered", decision.fill.next, decision.fill.storefrontSlug), label);
 }
 
 function clearCookies(res: NextResponse, req: NextRequest, decision: Decision | null): NextResponse {

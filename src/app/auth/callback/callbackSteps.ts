@@ -18,9 +18,13 @@ export function authErrorFrom(search: URLSearchParams, hash: string): string | n
   return search.get("error_description") || search.get("error") || fromHash?.get("error_description") || fromHash?.get("error") || null;
 }
 
-/** The Before User Created hook refused to create an account (first-time social sign-in). */
+/**
+ * A first-time social sign-in that Supabase Auth refused to turn into an
+ * account: the Before User Created hook, or (if the owner also switches off
+ * public sign-ups) Auth's own "Signups not allowed" refusal.
+ */
 export function isRegistrationRequired(message: string): boolean {
-  return /registration required/i.test(message);
+  return /registration required|signups not allowed/i.test(message);
 }
 
 /**

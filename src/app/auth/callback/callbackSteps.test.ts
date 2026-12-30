@@ -16,6 +16,7 @@ describe("first-time social sign-in refused by the account creation hook", () =>
 
   it("recognizes the hook's refusal only", () => {
     expect(isRegistrationRequired(HOOK)).toBe(true);
+    expect(isRegistrationRequired("Signups not allowed for this instance")).toBe(true);
     expect(isRegistrationRequired("Email link is invalid or has expired")).toBe(false);
   });
 
