@@ -47,7 +47,7 @@ $$;
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['pending_registrations','auth_creation_grants','auth_registration_settings','auth_creation_events'] LOOP
+  FOREACH t IN ARRAY ARRAY['pending_registrations','auth_creation_grants','auth_registration_settings','auth_creation_events','crm_sync_leases'] LOOP
     IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid = format('public.%I', t)::regclass) THEN RAISE EXCEPTION 'R1: RLS off on %', t; END IF;
     IF (SELECT count(*) FROM pg_policies WHERE schemaname='public' AND tablename = t) <> 0 THEN RAISE EXCEPTION 'R1: % has a policy', t; END IF;
     IF has_table_privilege('anon', format('public.%I', t), 'SELECT') OR has_table_privilege('authenticated', format('public.%I', t), 'SELECT')
@@ -63,8 +63,12 @@ BEGIN
     RAISE EXCEPTION 'R1: supabase_auth_admin cannot run the hook'; END IF;
   IF has_function_privilege('anon', 'public.auth_user_id_by_email(text)', 'EXECUTE')
      OR has_function_privilege('authenticated', 'public.auth_user_id_by_email(text)', 'EXECUTE')
-     OR has_function_privilege('anon', 'public.cleanup_registration_records()', 'EXECUTE') THEN
-    RAISE EXCEPTION 'R1: lookup/cleanup callable by end users'; END IF;
+     OR has_function_privilege('anon', 'public.cleanup_registration_records()', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.claim_crm_sync_lease(uuid, integer)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.claim_crm_sync_lease(uuid, integer)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'R1: lookup/cleanup/lease callable by end users'; END IF;
+  IF NOT has_function_privilege('service_role', 'public.claim_crm_sync_lease(uuid, integer)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'R1: service_role cannot claim a CRM lease'; END IF;
   IF (SELECT mode FROM public.auth_registration_settings) <> 'observe' THEN RAISE EXCEPTION 'R1: default mode is not observe'; END IF;
 END $$;
 
@@ -202,5 +206,28 @@ DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.pending_registrations WHERE token_hash = repeat('a', 64)) THEN RAISE EXCEPTION 'R8: live reference removed'; END IF;
   IF EXISTS (SELECT 1 FROM public.auth_creation_grants WHERE email = 'stale@example.test') THEN RAISE EXCEPTION 'R8: stale grant kept'; END IF;
 END $$;
+
+-- R9. CRM write lease: one holder at a time; an ended lease can be taken over
+DO $$
+DECLARE u uuid := 'c0000000-0000-0000-0000-00000000000c';
+BEGIN
+  IF NOT public.claim_crm_sync_lease(u, 60) THEN RAISE EXCEPTION 'R9: first claim refused'; END IF;
+  IF public.claim_crm_sync_lease(u, 60) THEN RAISE EXCEPTION 'R9: second concurrent claim granted'; END IF;
+  UPDATE public.crm_sync_leases SET claimed_until = now() - interval '1 second' WHERE user_id = u;
+  IF NOT public.claim_crm_sync_lease(u, 60) THEN RAISE EXCEPTION 'R9: ended lease not reclaimable'; END IF;
+  DELETE FROM public.crm_sync_leases WHERE user_id = u;
+  IF NOT public.claim_crm_sync_lease(u, 60) THEN RAISE EXCEPTION 'R9: released lease not reclaimable'; END IF;
+  IF public.claim_crm_sync_lease(NULL, 60) OR public.claim_crm_sync_lease(u, 0) OR public.claim_crm_sync_lease(u, 601) THEN
+    RAISE EXCEPTION 'R9: invalid claim accepted'; END IF;
+  UPDATE public.crm_sync_leases SET claimed_until = now() - interval '2 days' WHERE user_id = u;
+  PERFORM public.cleanup_registration_records();
+  IF EXISTS (SELECT 1 FROM public.crm_sync_leases WHERE user_id = u) THEN RAISE EXCEPTION 'R9: stale lease kept'; END IF;
+END $$;
+SET ROLE authenticated;
+DO $$ BEGIN
+  BEGIN PERFORM public.claim_crm_sync_lease('c0000000-0000-0000-0000-00000000000d', 60); RAISE EXCEPTION 'R9: authenticated claimed a lease';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
 
 SELECT 'S4-01E registration hook harness: all checks passed' AS result;

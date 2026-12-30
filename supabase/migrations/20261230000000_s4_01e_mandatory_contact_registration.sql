@@ -18,6 +18,8 @@
 --    (the app previously scanned only the first page of listUsers()).
 -- 5. cleanup_registration_records: removes expired references, grants and
 --    old decision rows.
+-- 6. crm_sync_leases / claim_crm_sync_lease: one CRM lead write per account
+--    at a time, so a retried write can never create a second lead.
 --
 -- Safe to run more than once. Creates new objects only; changes no existing
 -- table or row.
@@ -108,14 +110,25 @@ CREATE INDEX IF NOT EXISTS auth_creation_events_created_idx ON public.auth_creat
 COMMENT ON TABLE public.auth_creation_events IS
   'S4-01E: Before User Created decisions (provider, decision, reason). No email, name or IP address.';
 
+-- A short lease per account while its CRM lead is written or retried.
+-- No personal data: the account id and when the lease ends.
+CREATE TABLE IF NOT EXISTS public.crm_sync_leases (
+  user_id        uuid PRIMARY KEY,
+  claimed_until  timestamptz NOT NULL
+);
+
+COMMENT ON TABLE public.crm_sync_leases IS
+  'S4-01E: one CRM lead write per account at a time (account id and lease end only).';
+
 -- ---------------------------------------------------------------------
--- Lock all four tables to the service role.
+-- Lock all five tables to the service role.
 -- ---------------------------------------------------------------------
 DO $$
 DECLARE t text;
 BEGIN
   FOREACH t IN ARRAY ARRAY['pending_registrations', 'auth_creation_grants',
-                           'auth_registration_settings', 'auth_creation_events'] LOOP
+                           'auth_registration_settings', 'auth_creation_events',
+                           'crm_sync_leases'] LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('REVOKE ALL ON TABLE public.%I FROM PUBLIC', t);
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
@@ -225,6 +238,33 @@ AS $$
    WHERE (status = 'pending' AND expires_at < now() - interval '1 day')
       OR (status = 'completed' AND completed_at < now() - interval '1 day');
   DELETE FROM public.auth_creation_events WHERE created_at < now() - interval '90 days';
+  DELETE FROM public.crm_sync_leases WHERE claimed_until < now() - interval '1 day';
+$$;
+
+-- ---------------------------------------------------------------------
+-- 7. CRM write lease (service role). True when the caller now holds the
+--    account's lease: there was none, or the previous one had ended. One
+--    statement, so two concurrent callers can never both get true.
+-- ---------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.claim_crm_sync_lease(p_user_id uuid, p_seconds integer DEFAULT 60)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  claimed boolean;
+BEGIN
+  IF p_user_id IS NULL OR p_seconds IS NULL OR p_seconds < 1 OR p_seconds > 600 THEN
+    RETURN false;
+  END IF;
+  INSERT INTO public.crm_sync_leases AS l (user_id, claimed_until)
+  VALUES (p_user_id, now() + make_interval(secs => p_seconds))
+  ON CONFLICT (user_id) DO UPDATE SET claimed_until = EXCLUDED.claimed_until
+    WHERE l.claimed_until < now()
+  RETURNING true INTO claimed;
+  RETURN coalesce(claimed, false);
+END;
 $$;
 
 -- ---------------------------------------------------------------------
@@ -238,7 +278,8 @@ DECLARE
 BEGIN
   FOREACH f IN ARRAY ARRAY['public.hook_before_user_created(jsonb)',
                            'public.auth_user_id_by_email(text)',
-                           'public.cleanup_registration_records()'] LOOP
+                           'public.cleanup_registration_records()',
+                           'public.claim_crm_sync_lease(uuid, integer)'] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     FOREACH r IN ARRAY ARRAY['anon', 'authenticated', 'service_role', 'supabase_auth_admin'] LOOP
       IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
@@ -254,5 +295,6 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN
     GRANT EXECUTE ON FUNCTION public.auth_user_id_by_email(text) TO service_role;
     GRANT EXECUTE ON FUNCTION public.cleanup_registration_records() TO service_role;
+    GRANT EXECUTE ON FUNCTION public.claim_crm_sync_lease(uuid, integer) TO service_role;
   END IF;
 END $$;
