@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { withCreationGrant } from "@/lib/registration/creationGrant";
 import { getSalesUser, isElevatedRole } from "@/lib/salesAuth";
 
 /** GET sales/admin users for assignment dropdowns */
@@ -57,12 +58,13 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Password must be at least 8 characters" }, { status: 400 });
   }
 
-  const { data: authUser, error: authError } = await supabaseAdmin.auth.admin.createUser({
+  // S4-01E: staff accounts are created inside a single-use creation grant.
+  const { data: authUser, error: authError } = await withCreationGrant(email, "staff", null, () => supabaseAdmin.auth.admin.createUser({
     email: email.trim().toLowerCase(),
     password,
     email_confirm: true,
     user_metadata: { full_name: full_name.trim(), role },
-  });
+  }));
 
   if (authError) {
     return NextResponse.json({ error: authError.message }, { status: 400 });

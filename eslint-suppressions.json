@@ -1008,11 +1008,6 @@
       "count": 1
     }
   },
-  "src/app/api/auth/yahoo/callback/route.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/app/api/careers/apply/route.ts": {
     "complexity": {
       "count": 1

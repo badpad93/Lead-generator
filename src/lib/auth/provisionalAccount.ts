@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { withCreationGrant } from "@/lib/registration/creationGrant";
 import { findOrCreateSalesAccount } from "@/lib/salesAccountResolver";
 
 /**
@@ -103,7 +104,8 @@ export async function provisionAccountForGuestCheckout(
       .eq("id", userId);
   } else {
     const password = generateRandomPassword();
-    const { data: created, error: createErr } = await supabaseAdmin.auth.admin.createUser({
+    // S4-01E: server-side creation runs inside a single-use creation grant.
+    const { data: created, error: createErr } = await withCreationGrant(email, "guest_checkout", null, () => supabaseAdmin.auth.admin.createUser({
       email,
       password,
       email_confirm: true,
@@ -118,7 +120,7 @@ export async function provisionAccountForGuestCheckout(
         provider: "guest_checkout",
         provisional: true,
       },
-    });
+    }));
 
     if (createErr || !created.user) {
       throw new Error(createErr?.message || "Failed to provision auth user");

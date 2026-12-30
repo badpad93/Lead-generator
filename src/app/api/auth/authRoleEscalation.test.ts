@@ -77,6 +77,19 @@ vi.mock("@/lib/signupLead", () => ({
   notifyLocatorApplication: vi.fn(),
 }));
 
+const pending = vi.hoisted(() => ({
+  savePending: vi.fn(async (..._args: unknown[]) => "r".repeat(43)),
+}));
+vi.mock("@/lib/registration/pendingRegistration", () => ({
+  REGISTRATION_COOKIE: "vc_reg",
+  PENDING_TTL_MINUTES: 60,
+  savePending: pending.savePending,
+  lookupPending: vi.fn(async () => ({ state: "none" })),
+  discardPending: vi.fn(async () => undefined),
+  networkOverLimit: vi.fn(async () => false),
+  maybeCleanup: vi.fn(async () => undefined),
+}));
+
 vi.mock("@/lib/emailVerification", () => ({
   createAndSendVerificationEmail: vi.fn(() => Promise.resolve({ ok: true })),
 }));
@@ -100,18 +113,6 @@ function jsonReq(url: string, method: string, body: unknown, auth = true) {
   });
 }
 
-const validSignup = {
-  first_name: "Test",
-  last_name: "User",
-  email: "synthetic@example.test",
-  phone: "5555550100",
-  address: "1 Test St",
-  city: "Testville",
-  state: "TX",
-  zip: "75001",
-  password: "correct-horse-battery",
-};
-
 beforeEach(() => {
   state.upserts = [];
   state.updates = [];
@@ -120,79 +121,36 @@ beforeEach(() => {
   state.authUser.user_metadata = {};
 });
 
-describe("POST /api/auth/signup-email (SEC-01)", () => {
-  it.each(["admin", "sales", "market_leader", "director_of_sales", "placement_partner"])(
+// S4-01E: the role is chosen at Step 1 (/api/registration) and copied from
+// the server-side pending registration when the account is created, so the
+// SEC-01 role checks live there now. /api/auth/signup-email no longer reads
+// a role, contact details or attribution from its body (signup-email/route.test.ts).
+describe("POST /api/registration (SEC-01: the signup role)", () => {
+  const step1 = { first_name: "Test", last_name: "User", phone: "512-555-0142", address: "1 Test St", city: "Austin", state: "TX", zip: "78701" };
+  const savedRole = () => (vi.mocked(pending.savePending).mock.lastCall?.[2] as { role: string } | undefined)?.role;
+
+  it.each(["admin", "sales", "market_leader", "director_of_sales", "placement_partner", "requestor"])(
     "stores role=operator when the body asks for %s",
     async (role) => {
-      const { POST } = await import("./signup-email/route");
-      const res = await POST(jsonReq("http://localhost/api/auth/signup-email", "POST", { ...validSignup, role }, false));
+      const { POST } = await import("../registration/route");
+      const res = await POST(jsonReq("http://localhost/api/registration", "POST", { ...step1, role }, false));
       expect(res.status).toBe(200);
-      const profile = state.upserts.find((u) => u.table === "profiles");
-      expect(profile?.row.role).toBe("operator");
+      expect(savedRole()).toBe("operator");
     },
   );
 
-  it("keeps a legitimate locator choice", async () => {
-    const { POST } = await import("./signup-email/route");
-    await POST(jsonReq("http://localhost/api/auth/signup-email", "POST", { ...validSignup, role: "locator" }, false));
-    expect(state.upserts.find((u) => u.table === "profiles")?.row.role).toBe("locator");
-  });
-});
-
-describe("POST /api/auth/signup-email (required contact details)", () => {
-  const complete = validSignup;
-
-  it("persists the required contact fields", async () => {
-    const { POST } = await import("./signup-email/route");
-    const res = await POST(jsonReq("http://localhost/api/auth/signup-email", "POST", complete, false));
-    expect(res.status).toBe(200);
-    const profile = state.upserts.find((u) => u.table === "profiles")?.row;
-    const contact = { email: validSignup.email, phone: validSignup.phone, address: validSignup.address, city: validSignup.city, state: "TX", zip: "75001" };
-    expect(profile).toMatchObject({ role: "operator", ...contact });
-    const { captureSignupLead } = await import("@/lib/signupLead");
-    expect(captureSignupLead).toHaveBeenLastCalledWith(expect.objectContaining(contact));
+  it.each(["locator", "location_manager"])("keeps a legitimate %s choice", async (role) => {
+    const { POST } = await import("../registration/route");
+    await POST(jsonReq("http://localhost/api/registration", "POST", { ...step1, role }, false));
+    expect(savedRole()).toBe(role);
   });
 
-  it("rejects each missing contact field before creating an account", async () => {
-    const { POST } = await import("./signup-email/route");
-    for (const missing of ["first_name", "last_name", "email", "phone", "address", "city", "state", "zip"] as const) {
-      const res = await POST(jsonReq("http://localhost/api/auth/signup-email", "POST", { ...complete, [missing]: "" }, false));
-      expect(res.status).toBe(400);
-    }
-    const short = await POST(jsonReq("http://localhost/api/auth/signup-email", "POST", { ...complete, password: "short" }, false));
-    expect(short.status).toBe(400);
-  });
-
-  it("keeps a sanitized intent and return path on the account, dropping unsafe ones", async () => {
-    const { supabaseAdmin } = await import("@/lib/supabaseAdmin");
-    const createUser = vi.mocked(supabaseAdmin.auth.admin.createUser);
-    const { POST } = await import("./signup-email/route");
-    createUser.mockClear();
-    await POST(jsonReq("http://localhost/api/auth/signup-email", "POST", { ...complete, intent: "coffee", next: "/coffee/orders" }, false));
-    expect(createUser.mock.calls[0][0].user_metadata).toMatchObject({ signup_intent: "coffee", signup_next: "/coffee/orders" });
-    createUser.mockClear();
-    await POST(jsonReq("http://localhost/api/auth/signup-email", "POST", { ...complete, intent: "admin", next: "https://evil.example" }, false));
-    const meta = createUser.mock.calls[0][0].user_metadata as Record<string, unknown>;
-    expect(meta.signup_intent).toBeUndefined();
-    expect(meta.signup_next).toBeUndefined();
-  });
-
-  it("gives the CRM lead the signup intent and rep credit, never the password (S4-01B)", async () => {
-    const { POST } = await import("./signup-email/route");
-    const { captureSignupLead } = await import("@/lib/signupLead");
-    await POST(jsonReq("http://localhost/api/auth/signup-email", "POST", { ...complete, intent: "financing", next: "/financing?machine=m1", sales_rep_name: "Jane Rep" }, false));
-    const input = vi.mocked(captureSignupLead).mock.lastCall?.[0] as unknown as Record<string, unknown>;
-    expect(input).toMatchObject({ intent: { intent: "financing", next: "/financing?machine=m1" }, salesRep: "Jane Rep", channel: "email" });
-    expect(JSON.stringify(input)).not.toContain(complete.password);
-  });
-
-  it("answers a duplicate email with 409 even when it is not on the first page of users", async () => {
-    const { supabaseAdmin } = await import("@/lib/supabaseAdmin");
-    vi.mocked(supabaseAdmin.auth.admin.createUser).mockResolvedValueOnce({ data: { user: null }, error: { message: "A user with this email address has already been registered" } } as never);
-    const { POST } = await import("./signup-email/route");
-    const res = await POST(jsonReq("http://localhost/api/auth/signup-email", "POST", complete, false));
-    expect(res.status).toBe(409);
-    expect((await res.json()).code).toBe("ACCOUNT_EXISTS");
+  it("allows the restricted customer role only with a storefront", async () => {
+    const { POST } = await import("../registration/route");
+    await POST(jsonReq("http://localhost/api/registration", "POST", { ...step1, role: "customer" }, false));
+    expect(savedRole()).toBe("operator");
+    await POST(jsonReq("http://localhost/api/registration", "POST", { ...step1, role: "customer", storefront_slug: "twelve28" }, false));
+    expect(savedRole()).toBe("customer");
   });
 });
 
