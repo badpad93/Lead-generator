@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getUserIdFromRequest } from "@/lib/apiAuth";
+import { contactRequiredResponse } from "@/lib/registration/contactGateApi";
 import { sendCoffeeApplicationNotification, sendCoffeeApprovalEmail } from "@/lib/coffeeEmail";
 
 /**
@@ -22,6 +23,8 @@ export async function POST(req: NextRequest) {
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+    const contactGate = await contactRequiredResponse(req, userId);
+    if (contactGate) return contactGate;
 
     const body = await req.json();
     const nowIso = new Date().toISOString();

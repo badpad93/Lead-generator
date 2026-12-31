@@ -2,6 +2,7 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { attributionSummary, type Attribution } from "@/lib/attribution";
 import { signupIntentNote } from "@/lib/experience/wizardCopy";
 import type { SignupIntent } from "@/lib/experience/returnPath";
+import { normalizePhone } from "@/lib/registration/contactRules";
 
 /**
  * REG-07: every legitimate registration becomes a CRM lead and gets one
@@ -28,7 +29,8 @@ export interface SignupLeadInput {
   zip?: string | null;
   companyName?: string | null;
   role: string;
-  channel: "email" | "google" | "microsoft" | "yahoo" | "oauth";
+  /** "account_completion": an existing account completed its contact details (S4-01E). */
+  channel: "email" | "google" | "microsoft" | "yahoo" | "oauth" | "account_completion";
   attribution?: Attribution | null;
   /** S4-01B: what they signed up for (already sanitized). Only the page, never its query, is noted. */
   intent?: SignupIntent | null;
@@ -40,6 +42,10 @@ export interface SignupLeadResult {
   leadId: string | null;
   created: boolean;
   skipped?: "storefront_customer" | "no_email";
+  /** S4-01E: contact columns filled on an existing lead (never overwrites valid data). */
+  filled?: string[];
+  /** S4-01E: the CRM write failed; the caller records it for an idempotent retry. */
+  failed?: boolean;
 }
 
 const orNull = (v: string | null | undefined): string | null => (v ? v : null);
@@ -108,7 +114,9 @@ export function signupLeadNotes(input: SignupLeadInput): string {
   const intent = input.intent ? signupIntentNote(input.intent) : null;
   const rep = (input.salesRep ?? "").trim().slice(0, 100);
   return [
-    `Registered via ${input.channel} as ${input.role}. Source: ${attributionSummary(input.attribution ?? null)}`,
+    input.channel === "account_completion"
+      ? `Existing ${input.role} account completed its contact details. Source: ${attributionSummary(input.attribution ?? null)}`
+      : `Registered via ${input.channel} as ${input.role}. Source: ${attributionSummary(input.attribution ?? null)}`,
     intent ? `Signed up for: ${intent}` : null,
     rep ? `Sales rep credit: ${rep}` : null,
   ].filter(Boolean).join("\n");
@@ -138,14 +146,58 @@ function skipReason(input: SignupLeadInput, email: string): SignupLeadResult["sk
   return input.role === "customer" ? "storefront_customer" : undefined;
 }
 
-/** Create (or find) the CRM lead for a new registration. Never throws. */
+type LeadContactColumn = "contact_name" | "phone" | "address" | "city" | "state" | "zip_code";
+
+const blank = (v: unknown) => typeof v !== "string" || v.trim() === "";
+
+/** The incoming value for each contact column, when the stored one is missing (or, for phone, unusable). */
+export function leadContactFill(stored: Partial<Record<LeadContactColumn, unknown>>, input: SignupLeadInput): Partial<Record<LeadContactColumn, string>> {
+  const incoming: Record<LeadContactColumn, string | null | undefined> = {
+    contact_name: input.fullName, phone: input.phone, address: input.address,
+    city: input.city, state: input.state, zip_code: input.zip,
+  };
+  const fill: Partial<Record<LeadContactColumn, string>> = {};
+  for (const [column, value] of Object.entries(incoming) as Array<[LeadContactColumn, string | null | undefined]>) {
+    const replaceable = blank(stored[column]) || (column === "phone" && !normalizePhone(stored[column]));
+    if (value && value.trim() && replaceable) fill[column] = value.trim();
+  }
+  return fill;
+}
+
+/**
+ * S4-01E: an existing lead (an earlier form, import or registration) gets
+ * the contact details it is missing. Valid stored values, ownership,
+ * status, notes and commissions are left alone; no second lead is made.
+ */
+async function fillExistingLead(leadId: string, input: SignupLeadInput): Promise<string[] | null> {
+  const { data, error } = await supabaseAdmin
+    .from("sales_leads")
+    .select("contact_name, phone, address, city, state, zip_code")
+    .eq("id", leadId)
+    .maybeSingle();
+  if (error || !data) return null;
+  const fill = leadContactFill(data as Partial<Record<LeadContactColumn, unknown>>, input);
+  const columns = Object.keys(fill);
+  if (columns.length === 0) return [];
+  const { error: updateError } = await supabaseAdmin.from("sales_leads").update(fill).eq("id", leadId);
+  if (updateError) {
+    console.error("[signup-lead] contact fill failed:", updateError.code ?? "unknown");
+    return null;
+  }
+  return columns;
+}
+
+/** Create (or find and complete) the CRM lead for a registration. Never throws. */
 export async function captureSignupLead(input: SignupLeadInput): Promise<SignupLeadResult> {
   const email = normalizeEmail(input.email);
   const skipped = skipReason(input, email);
   if (skipped) return { leadId: null, created: false, skipped };
 
   const existing = await existingLeadId(email);
-  if (existing) return { leadId: existing, created: false };
+  if (existing) {
+    const filled = await fillExistingLead(existing, input);
+    return filled ? { leadId: existing, created: false, filled } : { leadId: existing, created: false, filled: [], failed: true };
+  }
 
   const businessName = [input.companyName, input.fullName, email].map((v) => (v ?? "").trim()).find(Boolean) as string;
   const assignee = await assigneeId();
@@ -157,8 +209,8 @@ export async function captureSignupLead(input: SignupLeadInput): Promise<SignupL
     .select("id")
     .single();
   if (error || !data) {
-    console.error("[signup-lead] lead insert failed:", error?.message);
-    return { leadId: null, created: false };
+    console.error("[signup-lead] lead insert failed:", error?.code ?? "unknown");
+    return { leadId: null, created: false, failed: true };
   }
   return { leadId: data.id as string, created: true };
 }

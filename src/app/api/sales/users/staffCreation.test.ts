@@ -26,6 +26,14 @@ vi.mock("@/lib/supabaseAdmin", () => ({
   },
 }));
 
+const grants = vi.hoisted(() => ({ purposes: [] as string[] }));
+vi.mock("@/lib/registration/creationGrant", () => ({
+  withCreationGrant: async (_email: string, purpose: string, _pending: string | null, create: () => Promise<unknown>) => {
+    grants.purposes.push(purpose);
+    return create();
+  },
+}));
+
 const req = (role: string) =>
   new NextRequest("http://localhost/api/sales/users", {
     method: "POST",
@@ -35,6 +43,7 @@ const req = (role: string) =>
 
 beforeEach(() => {
   state.created = 0;
+  grants.purposes = [];
 });
 
 describe("POST /api/sales/users (SEC-10)", () => {
@@ -65,6 +74,8 @@ describe("POST /api/sales/users (SEC-10)", () => {
     state.role = "admin";
     const { POST } = await import("./route");
     expect((await POST(req("admin"))).status).toBe(201);
+    // S4-01E: staff creation runs inside a single-use "staff" creation grant.
+    expect(grants.purposes).toEqual(["staff"]);
   });
 });
 

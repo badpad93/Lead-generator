@@ -1,4 +1,4 @@
-import { test, expect, signIn, tokenFor, email, id, mockState, outbox, MOCK, type PersonaKey } from "../support";
+import { test, expect, signIn, tokenFor, email, id, mockState, outbox, registerViaApi, MOCK, type PersonaKey } from "../support";
 import type { APIRequestContext, Locator, Page } from "@playwright/test";
 import { PASSWORD } from "../fixtures/personas.mjs";
 
@@ -182,28 +182,29 @@ test.describe("registration and onboarding", () => {
     await page.goto("/services/coffee");
     await page.getByTestId("service-signup").click();
     await expect(page).toHaveURL(/\/signup\?intent=coffee/);
-    // S4-01B: the same nine fields, split over two wizard steps (4 + 5).
-    await expect(page.getByTestId("wizard-account").locator("input:not([type=hidden])")).toHaveCount(4);
-    await expect(page.getByRole("button", { name: /Google/ })).toBeVisible();
-
-    await page.getByLabel("First name").fill(NEWCOMER.first);
-    await page.getByLabel("Last name").fill(NEWCOMER.last);
+    // S4-01E: contact details first (seven required fields), then the sign-in method.
+    await expect(page.getByTestId("wizard-contact").locator("input:not([type=hidden]), select")).toHaveCount(7);
+    await expect(page.getByRole("button", { name: /Google/ })).toHaveCount(0);
+    await page.getByLabel("First Name").fill(NEWCOMER.first);
+    await page.getByLabel("Last Name").fill(NEWCOMER.last);
+    await page.getByLabel("Phone Number").fill("512-555-0123");
+    await page.getByLabel("Street Address").fill("4 Test Way");
+    await page.getByLabel("City").fill("Austin");
+    await page.getByLabel("State").selectOption("TX");
+    await page.getByLabel("ZIP Code").fill("78701");
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await expect(page.getByRole("button", { name: /Continue with Google/ })).toBeVisible();
+    expect((await mockState<AuthUser>(request, "auth_users")).some((u) => u.email === NEWCOMER.email), "no account before step 2").toBe(false);
+    await page.getByTestId("signup-with-email").click();
     await page.getByLabel("Email").fill(NEWCOMER.email);
     await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
-    await page.getByRole("button", { name: "Continue", exact: true }).click();
-    await expect(page.getByTestId("wizard-contact").locator("input:not([type=hidden])")).toHaveCount(5);
-    await page.getByLabel("Phone number").fill("512-555-0123");
-    await page.getByLabel("Street address").fill("4 Test Way");
-    await page.getByLabel("City").fill("Austin");
-    await page.getByLabel("State").fill("TX");
-    await page.getByLabel("ZIP code").fill("78701");
     await page.getByRole("button", { name: "Create My Free Account" }).click();
     await expect(page).toHaveURL(/\/check-email/);
     const user = (await mockState<AuthUser>(request, "auth_users")).find((u) => u.email === NEWCOMER.email);
     expect(user?.user_metadata).toMatchObject({ signup_intent: "coffee" });
     const leads = (await mockState<Lead>(request, "sales_leads")).filter((l) => l.email?.toLowerCase() === NEWCOMER.email);
     expect(leads).toHaveLength(1);
-    expect(leads[0]).toMatchObject({ phone: "512-555-0123", address: "4 Test Way", city: "Austin", state: "TX", zip_code: "78701" });
+    expect(leads[0]).toMatchObject({ phone: "(512) 555-0123", address: "4 Test Way", city: "Austin", state: "TX", zip_code: "78701" });
     const verifyMail = (await outbox(request)).find((m) => m.to === NEWCOMER.email);
     const token = /verify-email\?token=([a-f0-9]+)/.exec(verifyMail?.html ?? "")?.[1];
     expect(token, "verification link").toBeTruthy();
@@ -243,9 +244,9 @@ test.describe("registration and onboarding", () => {
   });
 
   test("a second registration with the same email creates no second account or lead", async ({ request, blockedRequests: _blocked }) => {
-    const body = { first_name: NEWCOMER.first, last_name: NEWCOMER.last, email: NEWCOMER.email, password: PASSWORD, phone: "512-555-0123", address: "4 Test Way", city: "Austin", state: "TX", zip: "78701", intent: "equipment" };
-    expect((await request.post("/api/auth/signup-email", { data: body })).status()).toBe(200);
-    expect((await request.post("/api/auth/signup-email", { data: body })).status()).toBe(409);
+    const who = { first: NEWCOMER.first, last: NEWCOMER.last, email: NEWCOMER.email, intent: "equipment" };
+    expect((await registerViaApi(request, who)).status()).toBe(200);
+    expect((await registerViaApi(request, who)).status()).toBe(409);
     expect((await mockState<AuthUser>(request, "auth_users")).filter((u) => u.email === NEWCOMER.email)).toHaveLength(1);
     expect((await mockState<Lead>(request, "sales_leads")).filter((l) => l.email?.toLowerCase() === NEWCOMER.email)).toHaveLength(1);
   });

@@ -9,6 +9,7 @@ import http from "node:http";
 import crypto from "node:crypto";
 import { selectRows, applyUpdate, applyDelete, applyInsert } from "./postgrest.mjs";
 import { seed, PASSWORD } from "../fixtures/personas.mjs";
+import { authFlowRoutes, lookupRpc, pkceGrant, resetAuthFlows } from "./authFlows.mjs";
 
 const PORT = Number(process.env.MOCK_SUPABASE_PORT ?? 54399);
 export const JWT_SECRET = "e2e-local-only-secret";
@@ -16,6 +17,8 @@ export const SERVICE_KEY = "e2e-service-role-key";
 
 let db = seed();
 let outbox = [];
+// S4-01E: tables whose writes fail (CRM failure and recovery scenarios).
+const failingWrites = new Set();
 
 function b64url(input) {
   return Buffer.from(input).toString("base64url");
@@ -115,7 +118,8 @@ function clampRole(role) {
 function adminCreateUser(res, body) {
   const email = String(body.email ?? "").toLowerCase();
   if (db.auth_users.some((x) => x.email === email)) return send(res, 422, { code: "email_exists", msg: "A user with this email address has already been registered" });
-  const u = { id: crypto.randomUUID(), email, created_at: new Date().toISOString(), email_confirmed_at: null, user_metadata: body.user_metadata ?? {} };
+  const confirmed = body.email_confirm ? new Date().toISOString() : null;
+  const u = { id: crypto.randomUUID(), email, created_at: new Date().toISOString(), email_confirmed_at: confirmed, user_metadata: body.user_metadata ?? {}, app_metadata: body.app_metadata ?? {} };
   db.auth_users.push(u);
   return send(res, 200, publicUser(u));
 }
@@ -125,8 +129,13 @@ function adminUser(req, res, url) {
   const u = db.auth_users.find((x) => x.id === id);
   if (!u) return send(res, 404, { msg: "User not found" });
   if (req.method === "GET") return send(res, 200, publicUser(u));
+  if (req.method === "DELETE") {
+    db.auth_users = db.auth_users.filter((x) => x.id !== id);
+    return send(res, 200, {});
+  }
   return readBody(req).then((body) => {
-    if (body.app_metadata) u.app_metadata = body.app_metadata;
+    // Like Auth: app_metadata updates are merged, null removes a key.
+    if (body.app_metadata) u.app_metadata = Object.fromEntries(Object.entries({ ...(u.app_metadata ?? {}), ...body.app_metadata }).filter(([, v]) => v !== null));
     if (body.user_metadata) u.user_metadata = body.user_metadata;
     if (body.email_confirm) u.email_confirmed_at = new Date().toISOString();
     return send(res, 200, publicUser(u));
@@ -146,7 +155,9 @@ const AUTH_ROUTES = {
   "POST /auth/v1/admin/users": async (req, res) => adminCreateUser(res, await readBody(req)),
   "POST /auth/v1/token": async (req, res, url) => {
     const body = await readBody(req);
-    return url.searchParams.get("grant_type") === "refresh_token" ? refreshGrant(res, body) : passwordGrant(res, body);
+    const grant = url.searchParams.get("grant_type");
+    if (grant === "pkce") return pkceGrant(() => db, HELPERS, res, body);
+    return grant === "refresh_token" ? refreshGrant(res, body) : passwordGrant(res, body);
   },
   "GET /auth/v1/user": (req, res) => {
     const claims = bearerClaims(req);
@@ -187,21 +198,33 @@ function respondWrite(req, res, rows) {
   return send(res, 201, wantsSingle(req) ? rows[0] ?? null : rows);
 }
 
+// Column defaults the migrations declare and the app relies on (S4-01E tables).
+const COLUMN_DEFAULTS = {
+  pending_registrations: () => ({ status: "pending", attempts: 0, user_id: null, role: "operator" }),
+  auth_creation_grants: () => ({ consumed_at: null, expires_at: new Date(Date.now() + 600_000).toISOString() }),
+};
+
+function insertRows(req, name, url, body) {
+  const conflict = url.searchParams.get("on_conflict");
+  const isUpsert = String(req.headers.prefer ?? "").includes("resolution=merge-duplicates");
+  const defaults = COLUMN_DEFAULTS[name]?.() ?? {};
+  const rows = (Array.isArray(body) ? body : [body]).map((r) => (isUpsert ? r : { ...defaults, ...r }));
+  return applyInsert(db[name], rows, isUpsert ? (conflict ?? "id").split(",") : null);
+}
+
 async function restWrite(req, res, name, url) {
   const body = await readBody(req);
+  if (failingWrites.has(name)) return send(res, 503, { code: "57014", message: "mock: writes to this table are failing" });
   db[name] = db[name] ?? [];
   if (req.method === "PATCH") return respondWrite(req, res, applyUpdate(db[name], url.searchParams, body));
   if (req.method === "DELETE") return respondWrite(req, res, applyDelete(db, name, url.searchParams));
-  const conflict = url.searchParams.get("on_conflict");
-  const isUpsert = String(req.headers.prefer ?? "").includes("resolution=merge-duplicates");
-  const rows = applyInsert(db[name], Array.isArray(body) ? body : [body], isUpsert ? (conflict ?? "id").split(",") : null);
-  return respondWrite(req, res, rows);
+  return respondWrite(req, res, insertRows(req, name, url, body));
 }
 
 async function rpc(req, res, fn) {
   const body = await readBody(req);
   db.rpc_calls.push({ fn, body });
-  return send(res, 200, null);
+  return send(res, 200, lookupRpc(() => db, fn, body) ?? null);
 }
 
 // ---------------- storage ----------------
@@ -220,7 +243,13 @@ function storage(req, res, url) {
 
 // ---------------- test control ----------------
 function control(_req, res, url) {
-  if (url.pathname === "/__mock/reset") { db = seed(); outbox = []; return send(res, 200, { ok: true }); }
+  if (url.pathname === "/__mock/reset") { db = seed(); outbox = []; failingWrites.clear(); resetAuthFlows(); return send(res, 200, { ok: true }); }
+  if (url.pathname === "/__mock/fail") {
+    const table = url.searchParams.get("table") ?? "";
+    if (url.searchParams.get("on") === "1") failingWrites.add(table);
+    else failingWrites.delete(table);
+    return send(res, 200, { failing: [...failingWrites] });
+  }
   if (url.pathname === "/__mock/outbox") return send(res, 200, outbox);
   const table = url.pathname.replace("/__mock/state/", "");
   return send(res, 200, db[table] ?? []);
@@ -234,10 +263,20 @@ function rest(req, res, url) {
   return req.method === "GET" || req.method === "HEAD" ? restGet(req, res, table[1], url) : restWrite(req, res, table[1], url);
 }
 
+const HELPERS = { send, readBody, session, publicUser };
+const FLOWS = authFlowRoutes(() => db, HELPERS, `http://127.0.0.1:${PORT}`);
+
+/** Exact auth routes, the S4-01E flows and the synthetic OpenID provider. */
+function authHandler(req, url) {
+  const key = `${req.method} ${url.pathname}`;
+  if (AUTH_ROUTES[key] ?? FLOWS[key]) return AUTH_ROUTES[key] ?? FLOWS[key];
+  return url.pathname.startsWith("/oidc/") ? FLOWS.provider : null;
+}
+
 async function route(req, res) {
   const url = new URL(req.url, `http://127.0.0.1:${PORT}`);
   if (req.method === "OPTIONS") return send(res, 204);
-  const auth = AUTH_ROUTES[`${req.method} ${url.pathname}`];
+  const auth = authHandler(req, url);
   if (auth) return auth(req, res, url);
   if (url.pathname.startsWith("/__mock/")) return control(req, res, url);
   if (url.pathname === "/resend/emails" && req.method === "POST") return resendEmail(req, res);

@@ -1,206 +1,65 @@
-import { contactProblem } from "@/lib/signupContact";
-import { NextRequest, NextResponse } from "next/server";
-import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { NextResponse, type NextRequest } from "next/server";
 import { createAndSendVerificationEmail } from "@/lib/emailVerification";
-import { resolveSignupRole } from "@/lib/auth/selfServiceRoles";
-import { attributionFromCookieHeader } from "@/lib/attribution";
-import { captureSignupLead, notifyLocatorApplication } from "@/lib/signupLead";
-import { readIntent, type SignupIntent } from "@/lib/experience/returnPath";
+import { EMAIL_RE, PASSWORD_MIN_LENGTH } from "@/lib/experience/wizardSteps";
+import { createAccountFromPending } from "@/lib/registration/accounts";
+import { findAuthUserIdByEmail } from "@/lib/registration/authUsers";
+import { lookupPending, recordAttempt, REGISTRATION_COOKIE } from "@/lib/registration/pendingRegistration";
 
-interface SignupBody {
-  firstName: string; lastName: string; companyName: string; salesRepName: string;
-  email: string; phone: string; address: string; city: string; state: string; zip: string;
-  password: string; role: string; storefrontSlug: string | null;
-  intent: string | null; next: string | null;
+/**
+ * S4-01E Step 2 (email): creates the account ONLY for a live pending
+ * registration in this browser. Name, phone and address come from that
+ * server-side record; anything the request body says about them is
+ * ignored. Email verification, duplicate-email handling and the password
+ * rule are unchanged. The password is passed to Supabase Auth and never
+ * stored or logged here.
+ */
+export const dynamic = "force-dynamic";
+
+const MAX_ATTEMPTS = 10;
+const EXPIRED = "Your registration session has expired. Please enter your information again.";
+const FAILED = "We couldn't create your account. Please try again.";
+
+function json(body: unknown, status = 200): NextResponse {
+  return NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
 }
 
-const text = (v: unknown): string => typeof v === "string" ? v.trim() : "";
-
-/** Parse the request. Role is untrusted (SEC-01); intent/next are sanitized. */
-function parseBody(body: Record<string, unknown>): SignupBody {
-  const slug = text(body.storefront_slug).toLowerCase();
-  const intent = readIntent({ intent: body.intent, next: body.next });
-  return {
-    firstName: text(body.first_name),
-    lastName: text(body.last_name),
-    companyName: text(body.company_name),
-    salesRepName: text(body.sales_rep_name),
-    email: text(body.email).toLowerCase(),
-    phone: text(body.phone),
-    address: text(body.address),
-    city: text(body.city),
-    state: text(body.state),
-    zip: text(body.zip),
-    password: String(body.password || ""),
-    // SEC-01: only self-service roles (or the restricted storefront
-    // "customer" role) are accepted; anything else becomes operator.
-    role: resolveSignupRole(body.role),
-    // Storefront-invite signups carry the tenant slug so the whole
-    // verification leg (email + pages) wears the operator's brand.
-    storefrontSlug: /^[a-z0-9][a-z0-9-]{1,60}[a-z0-9]$/.test(slug) ? slug : null,
-    intent: intent.intent,
-    next: intent.next,
-  };
+function credentialProblem(email: string, password: string): string | null {
+  if (!EMAIL_RE.test(email)) return "Please enter a valid email address";
+  if (password.length < PASSWORD_MIN_LENGTH) return `Password must be at least ${PASSWORD_MIN_LENGTH} characters`;
+  return null;
 }
 
-/** The first problem with the submission, or null. */
-function signupProblem(b: SignupBody): string | null {
-  if (!b.firstName) return "First name is required";
-  if (!b.lastName) return "Last name is required";
-  if (!b.email) return "Email is required";
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email)) return "Please enter a valid email address";
-  if (b.password.length < 8) return "Password must be at least 8 characters";
-  return contactProblem(b);
-}
+const accountExists = () =>
+  json({ error: "An account already exists with this email. Please sign in using your existing method.", code: "ACCOUNT_EXISTS" }, 409);
 
 export async function POST(req: NextRequest) {
   try {
-    const parsed = parseBody((await req.json()) as Record<string, unknown>);
-    const problem = signupProblem(parsed);
-    if (problem) return NextResponse.json({ error: problem }, { status: 400 });
-    const { firstName, lastName, companyName, salesRepName, email, phone, address, city, state, zip, password, role, storefrontSlug } = parsed;
+    const body = ((await req.json().catch(() => ({}))) ?? {}) as Record<string, unknown>;
+    const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    const password = typeof body.password === "string" ? body.password : "";
+    const problem = credentialProblem(email, password);
+    if (problem) return json({ error: problem }, 400);
 
-    // Check if a user with this email already exists (OAuth or email/password)
-    const { data: existingList } = await supabaseAdmin.auth.admin.listUsers();
-    const existing = existingList?.users?.find((u) => u.email?.toLowerCase() === email);
-    if (existing) {
-      return NextResponse.json(
-        {
-          error:
-            "An account already exists with this email. Please sign in using your existing method or contact support to add password login.",
-          code: "ACCOUNT_EXISTS",
-        },
-        { status: 409 },
-      );
+    const lookup = await lookupPending(req.cookies.get(REGISTRATION_COOKIE)?.value);
+    if (lookup.state !== "pending") return json({ error: EXPIRED, code: "REGISTRATION_EXPIRED" }, 410);
+    if ((await recordAttempt(lookup.pending)) > MAX_ATTEMPTS) {
+      return json({ error: "Too many attempts. Please wait a few minutes and try again." }, 429);
     }
+    if (await findAuthUserIdByEmail(email)) return accountExists();
 
-    const fullName = `${firstName} ${lastName}`.trim();
+    const pending = lookup.pending;
+    const created = await createAccountFromPending({ pending, email, password, channel: "email", emailConfirmed: false });
+    if (!created.ok) return created.code === "ACCOUNT_EXISTS" ? accountExists() : json({ error: FAILED }, 500);
 
-    // Create the Supabase auth user. We start with email_confirm=false so they
-    // need to click our verification email before email_confirmed_at is set.
-    const { data: created, error: createErr } = await supabaseAdmin.auth.admin.createUser({
-      email,
-      password,
-      email_confirm: false,
-      user_metadata: {
-        full_name: fullName,
-        first_name: firstName,
-        last_name: lastName,
-        phone,
-        address,
-        city,
-        state,
-        zip,
-        role,
-        provider: "email",
-        // Sprint 2 intent preservation: where the visitor came from and
-        // where to return once verified (sanitized above). Survives the
-        // verification link being opened on another device.
-        ...(parsed.intent ? { signup_intent: parsed.intent } : {}),
-        ...(parsed.next ? { signup_next: parsed.next } : {}),
-      },
-    });
+    const verify = await createAndSendVerificationEmail({ userId: created.userId, email, firstName: pending.firstName, storefrontSlug: pending.storefrontSlug });
+    // The account exists either way; /resend-verification can send another.
+    if (!verify.ok) console.error("[signup-email] verification email failed");
 
-    if (createErr || !created.user) {
-      // listUsers above only sees the first page; Supabase still enforces
-      // unique emails, so report a duplicate the same way.
-      if (/already (been )?registered|already exists/i.test(createErr?.message ?? "")) {
-        return NextResponse.json({ error: "An account already exists with this email. Please sign in.", code: "ACCOUNT_EXISTS" }, { status: 409 });
-      }
-      return NextResponse.json(
-        { error: createErr?.message || "Failed to create account" },
-        { status: 500 },
-      );
-    }
-
-    const userId = created.user.id;
-
-    // Ensure profile row reflects our intended values (handle_new_user trigger
-    // may have inserted a baseline). This error MUST be checked: an
-    // unchecked failure here (e.g. the profiles_role_check constraint
-    // rejecting a role value — exactly what happened when 'customer'
-    // shipped before migration 180) leaves the account with the bare
-    // trigger baseline (wrong role, no contact fields) and the user
-    // strands on /complete-profile with no visible cause.
-    const { error: profileErr } = await supabaseAdmin
-      .from("profiles")
-      .upsert(
-        {
-          id: userId,
-          full_name: fullName,
-          email,
-          phone,
-          address,
-          city,
-          state,
-          zip,
-          role,
-          company_name: companyName || null,
-          referring_sales_rep_name: salesRepName || null,
-          email_verified: false,
-        },
-        { onConflict: "id" },
-      );
-    if (profileErr) {
-      console.error("[signup-email] profile upsert failed:", profileErr);
-      // Roll back the half-created auth user so the email isn't
-      // burned on an account with a corrupt profile.
-      try {
-        await supabaseAdmin.auth.admin.deleteUser(userId);
-      } catch {}
-      return NextResponse.json(
-        { error: `Account setup failed: ${profileErr.message}` },
-        { status: 500 },
-      );
-    }
-
-    // REG-07 / ONB-01: CRM lead (deduped by email) and the locator alert,
-    // server-side. Best-effort: never blocks the account. The welcome email
-    // follows email verification (/api/auth/verify-email).
-    if (!storefrontSlug) {
-      await recordSignupLead(req, {
-        email, fullName, phone, address, city, state, zip, companyName, role,
-        intent: { intent: parsed.intent, next: parsed.next }, salesRep: salesRepName,
-      });
-    }
-
-    // Send verification email
-    const verifyResult = await createAndSendVerificationEmail({
-      userId,
-      email,
-      firstName,
-      storefrontSlug,
-    });
-
-    if (!verifyResult.ok) {
-      // Account was created but email failed — log and return success anyway.
-      // The user can resend from /resend-verification.
-      console.error("[signup-email] verification email failed:", verifyResult.error);
-    }
-
-    return NextResponse.json({ ok: true, user_id: userId, email });
+    const res = json({ ok: true, email, next: pending.next });
+    res.cookies.set(REGISTRATION_COOKIE, "", { httpOnly: true, secure: req.nextUrl.protocol === "https:", sameSite: "lax", path: "/", maxAge: 0 });
+    return res;
   } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e);
-    return NextResponse.json({ error: msg }, { status: 500 });
-  }
-}
-
-interface NewSignup {
-  email: string; fullName: string; phone: string; address: string; city: string;
-  state: string; zip: string; companyName: string; role: string;
-  intent: SignupIntent; salesRep: string;
-}
-
-/** CRM lead + locator alert. A CRM problem never blocks the account. */
-async function recordSignupLead(req: NextRequest, p: NewSignup): Promise<void> {
-  try {
-    const lead = await captureSignupLead({
-      ...p,
-      channel: "email",
-      attribution: attributionFromCookieHeader(req.headers.get("cookie")),
-    });
-    if (lead.created && p.role === "locator") await notifyLocatorApplication(p.fullName || p.email, p.email);
-  } catch (e) {
-    console.error("[signup-email] lead capture failed:", e instanceof Error ? e.message : e);
+    console.error("[signup-email] failed:", e instanceof Error ? e.message.slice(0, 80) : "unknown");
+    return json({ error: FAILED }, 500);
   }
 }

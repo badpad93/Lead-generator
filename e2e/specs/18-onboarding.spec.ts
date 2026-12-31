@@ -1,4 +1,4 @@
-import { test, expect, signIn, email, id, outbox, mockState, tokenFor, fillSignupContact, MOCK, SIGNUP_CONTACT } from "../support";
+import { test, expect, signIn, email, id, outbox, mockState, tokenFor, completeStepOne, fillContactStep, nextProviderIdentity, registerWithEmail, STORED_CONTACT, STORED_PHONE, SIGNUP_CONTACT } from "../support";
 import type { APIRequestContext, Page } from "@playwright/test";
 import { PASSWORD, MARKETPLACE_IDS } from "../fixtures/personas.mjs";
 
@@ -16,22 +16,11 @@ async function leadsFor(request: APIRequestContext, address: string): Promise<Le
   return (await mockState<Lead>(request, "sales_leads")).filter((l) => l.email?.toLowerCase() === address);
 }
 
-/** Steps 1 and 2 of the wizard, then the check-email step. */
+/** S4-01E: Step 1 (contact details), Step 2 (email + password), then the check-email step. */
 async function register(page: Page, who: { first: string; last: string; email: string }) {
   const wizard = page.getByTestId("onboarding-wizard");
   await expect(wizard.getByRole("heading", { name: "Let's Get Started" })).toBeVisible();
-  await expect(page.getByTestId("wizard-progress")).toContainText("Step 1 of 3");
-  await page.getByLabel("First name").fill(who.first);
-  await page.getByLabel("Last name").fill(who.last);
-  await page.getByLabel("Email").fill(who.email);
-  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await expect(wizard.getByRole("heading", { name: "Tell Us a Little About Yourself" })).toBeFocused();
-  await expect(page.getByTestId("wizard-progress")).toContainText("Step 2 of 3");
-  await fillSignupContact(page);
-  await page.getByRole("button", { name: "Create My Free Account" }).click();
-  await expect(page).toHaveURL(/\/check-email/);
-  await expect(page.getByTestId("wizard-verify")).toContainText("Check your email");
+  await registerWithEmail(page, who);
 }
 
 /** Opens the captured verification link, then signs in from the confirmation screen. */
@@ -72,13 +61,13 @@ test.describe("S4-01B onboarding scenarios", () => {
     await expect(page, "straight back to the form, machine kept, no welcome detour").toHaveURL(`/financing?machine=${MACHINE}`);
     await expect(page.getByLabel("Full Name *")).toHaveValue("Synthetic Financer");
     await expect(page.getByLabel("Email *")).toHaveValue(who.email);
-    await expect(page.getByLabel("Phone *")).toHaveValue(SIGNUP_CONTACT.phone);
+    await expect(page.getByLabel("Phone *")).toHaveValue(STORED_PHONE);
 
     await page.goto("/");
     expect(await mockState<{ user_id: string }>(request, "financing_applications"), "account creation is not an application").toHaveLength(applicationsBefore);
     expect(await leadsFor(request, who.email)).toHaveLength(1);
     const profile = (await mockState<Profile>(request, "profiles")).find((p) => p.email === who.email);
-    expect(profile).toMatchObject(SIGNUP_CONTACT);
+    expect(profile).toMatchObject(STORED_CONTACT);
   });
 
   test("2. machine: preview, register, return to the machine, then financing with that machine", async ({ page, request, blockedRequests: _blocked }) => {
@@ -113,12 +102,10 @@ test.describe("S4-01B onboarding scenarios", () => {
     // Creating an account with that email again points to sign-in, with the destination kept.
     await page.context().clearCookies();
     await page.goto("/signup?intent=financing&next=%2Ffinancing");
-    await page.getByLabel("First name").fill("Synthetic");
-    await page.getByLabel("Last name").fill("Operator");
+    await completeStepOne(page, { first: "Synthetic", last: "Operator" });
+    await page.getByTestId("signup-with-email").click();
     await page.getByLabel("Email").fill(email("operator"));
     await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
-    await page.getByRole("button", { name: "Continue", exact: true }).click();
-    await fillSignupContact(page);
     await page.getByRole("button", { name: "Create My Free Account" }).click();
     const exists = page.getByRole("alert").filter({ hasText: "An account already exists with this email." });
     await expect(exists).toBeVisible();
@@ -150,7 +137,7 @@ test.describe("S4-01B onboarding scenarios", () => {
     await page.goto("/request-location");
     await expect(page.getByLabel("Contact Name")).toHaveValue("Synthetic Owner");
     await expect(page.getByLabel("Email")).toHaveValue(who.email);
-    await expect(page.getByLabel("Phone Number")).toHaveValue(SIGNUP_CONTACT.phone);
+    await expect(page.getByLabel("Phone Number")).toHaveValue(STORED_PHONE);
     await expect(page.getByLabel("Full Address")).toHaveValue("");
     await page.getByTestId("account-address-toggle").getByRole("checkbox").check();
     await expect(page.getByLabel("Full Address")).toHaveValue(/1 Synthetic Way, Austin, TX 78701/);
@@ -160,44 +147,38 @@ test.describe("S4-01B onboarding scenarios", () => {
     expect(leads.map((l) => l.source), "only the registration lead").toEqual(["website_signup"]);
   });
 
-  test("5. Google (mocked): provider details reused, contact step, back to the destination, no duplicates", async ({ page, request, blockedRequests: _blocked }) => {
+  // S4-01E: Google registration runs on the server after Step 1; the
+  // synthetic provider stands in for Google's consent screen.
+  test("5. Google: contact first, account created on return, back to the destination, no duplicates", async ({ page, request, blockedRequests: _blocked }) => {
     const address = "e2e+google@example.test";
-    const created = await request.post(`${MOCK}/auth/v1/admin/users`, { data: { email: address, user_metadata: { full_name: "Gia Google" } } });
-    const user = await created.json();
-    await request.put(`${MOCK}/auth/v1/admin/users/${user.id}`, { data: { app_metadata: { provider: "google", providers: ["google"] }, email_confirm: true } });
-    const tokens = await (await request.post(`${MOCK}/auth/v1/token?grant_type=password`, { data: { email: address, password: PASSWORD } })).json();
-
-    // The provider's consent screen is replaced by an immediate redirect back with a session.
-    await page.route(`${MOCK}/auth/v1/authorize**`, async (route) => {
-      const back = new URL(new URL(route.request().url()).searchParams.get("redirect_to") ?? "/auth/callback");
-      const target = `${new URL(page.url()).origin}${back.pathname}${back.search}#access_token=${tokens.access_token}&refresh_token=${tokens.refresh_token}&token_type=bearer&expires_in=3600`;
-      await route.fulfill({ status: 302, headers: { location: target } });
-    });
-
+    await nextProviderIdentity(request, { sub: "google-sub-1", email: address, email_verified: true, name: "Gia Google", given_name: "Gia", family_name: "Google" });
     await page.goto(`/financing?machine=${MACHINE}&rep=Jane%20Rep`);
     await expect(page.getByTestId("onboarding-wizard")).toHaveAttribute("data-topic", "financing");
-    await page.getByRole("button", { name: /Google/ }).click();
+    await completeStepOne(page, { first: "Synthetic", last: "Financer" });
+    expect((await mockState<{ email: string }>(request, "auth_users")).some((u) => u.email === address), "no account before the provider").toBe(false);
+    await page.getByTestId("signup-with-google").click();
 
-    const step = page.getByTestId("oauth-contact");
-    await expect(step.getByRole("heading", { name: "Tell Us a Little About Yourself" })).toBeVisible();
-    await expect(step).toContainText(`Signed in as ${address}`);
-    await fillSignupContact(page);
-    await page.getByRole("button", { name: "Complete My Account" }).click();
     await expect(page).toHaveURL(new RegExp(`/financing\\?machine=${MACHINE}&rep=Jane(%20|\\+)Rep$`), { timeout: 15_000 });
-    await expect(page.getByLabel("Full Name *")).toHaveValue("Gia Google");
+    // The details entered in Step 1 win over the provider's name.
+    await expect(page.getByLabel("Full Name *")).toHaveValue("Synthetic Financer");
+    await expect(page.getByLabel("Phone *")).toHaveValue(STORED_PHONE);
 
-    const profile = (await mockState<Profile & { referring_sales_rep_name: string | null }>(request, "profiles")).find((p) => p.id === user.id);
-    expect(profile).toMatchObject({ ...SIGNUP_CONTACT, referring_sales_rep_name: "Jane Rep" });
+    const users = (await mockState<{ id: string; email: string }>(request, "auth_users")).filter((u) => u.email === address);
+    expect(users).toHaveLength(1);
+    const profile = (await mockState<Profile & { referring_sales_rep_name: string | null }>(request, "profiles")).find((p) => p.id === users[0].id);
+    expect(profile).toMatchObject({ ...STORED_CONTACT, full_name: "Synthetic Financer", referring_sales_rep_name: "Jane Rep" });
     let leads = await leadsFor(request, address);
     expect(leads).toHaveLength(1);
     expect(leads[0].notes).toContain("Registered via google");
     expect(leads[0].notes).toContain("Signed up for: Financing (/financing)");
     expect(leads[0].notes).toContain("Sales rep credit: Jane Rep");
 
-    // Signing in with Google again goes straight through: no contact step, no second lead.
-    await page.goto(`/auth/callback#access_token=${tokens.access_token}&refresh_token=${tokens.refresh_token}&token_type=bearer&expires_in=3600`);
+    // Signing in with Google again resolves to the same account: no contact step, no second lead.
+    await page.context().clearCookies();
+    await page.goto("/login?redirect=%2Fdashboard");
+    await page.getByRole("button", { name: /Continue with Google/ }).click();
+    // Not yet onboarded (S4-01C), so the general destination starts at /welcome.
     await expect(page).toHaveURL(/\/(dashboard|welcome)/, { timeout: 15_000 });
-    await expect(page.getByTestId("oauth-contact")).toHaveCount(0);
     leads = await leadsFor(request, address);
     expect(leads).toHaveLength(1);
     expect((await mockState<{ email: string }>(request, "auth_users")).filter((u) => u.email === address)).toHaveLength(1);
@@ -249,58 +230,55 @@ test.describe("wizard layout", () => {
       await page.setViewportSize({ width, height: 900 });
       await page.goto("/signup?intent=financing&next=%2Ffinancing");
       const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      const touch = async (name: string) => {
+        const b = await page.getByRole("button", { name, exact: true }).boundingBox();
+        expect(b && b.height, `${name} touch target`).toBeGreaterThanOrEqual(44);
+      };
       await expect(page.getByTestId("onboarding-wizard")).toBeVisible();
       expect(await overflow(), "step 1").toBeLessThanOrEqual(0);
-      for (const name of ["Continue", "Continue with Google"]) {
-        const b = await page.getByRole("button", { name, exact: true }).boundingBox();
-        expect(b && b.height, `${name} touch target`).toBeGreaterThanOrEqual(44);
-      }
-      await page.getByLabel("First name").fill("Synthetic");
-      await page.getByLabel("Last name").fill("Width");
-      await page.getByLabel("Email").fill("e2e+width@example.test");
-      await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
-      await page.getByRole("button", { name: "Continue", exact: true }).click();
-      await expect(page.getByLabel("ZIP code")).toBeVisible();
+      await touch("Continue");
+      await expect(page.getByLabel("Phone Number")).toHaveAttribute("type", "tel");
+      await expect(page.getByLabel("ZIP Code")).toHaveAttribute("inputmode", "numeric");
+      await completeStepOne(page, { first: "Synthetic", last: "Width" });
       expect(await overflow(), "step 2").toBeLessThanOrEqual(0);
-      for (const name of ["Back", "Create My Free Account"]) {
-        const b = await page.getByRole("button", { name, exact: true }).boundingBox();
-        expect(b && b.height, `${name} touch target`).toBeGreaterThanOrEqual(44);
-      }
+      for (const name of ["Continue with Google", "Continue with Yahoo", "Continue with Microsoft", "Continue with Email", "Back"]) await touch(name);
+      await page.getByTestId("signup-with-email").click();
+      await touch("Create My Free Account");
+      expect(await overflow(), "email form").toBeLessThanOrEqual(0);
     });
   }
 
-  test("step 1 reports every problem accessibly and focuses the first one", async ({ page, blockedRequests: _blocked }) => {
+  test("step 1 reports every problem accessibly and focuses the first one", async ({ page, request, blockedRequests: _blocked }) => {
     await page.goto("/signup");
     await page.getByRole("button", { name: "Continue", exact: true }).click();
-    const first = page.getByLabel("First name");
+    const first = page.getByLabel("First Name");
     await expect(first).toBeFocused();
     await expect(first).toHaveAttribute("aria-invalid", "true");
     await expect(first).toHaveAccessibleDescription(/Please enter your first name/);
-    await page.getByLabel("First name").fill("Synthetic");
+    await expect(page.getByLabel("Phone Number")).toHaveAccessibleDescription("Please enter your phone number.");
+    await expect(page.getByLabel("Street Address")).toHaveAccessibleDescription("Please enter your street address.");
+    await first.fill("Synthetic");
     await expect(first, "a message clears once the field is edited").not.toHaveAttribute("aria-invalid", "true");
-    await page.getByLabel("Email").fill("not-an-email");
+    await fillContactStep(page, { first: "Synthetic", last: "Checker" });
+    await page.getByLabel("Phone Number").fill("512-555-014");
     await page.getByRole("button", { name: "Continue", exact: true }).click();
-    await expect(page.getByLabel("Last name")).toBeFocused();
-    await expect(page.getByLabel("Email")).toHaveAttribute("aria-invalid", "true");
-    await expect(page.getByLabel("Email")).toHaveAccessibleDescription(/Please enter a valid email address/);
-    await page.getByLabel("Password", { exact: true }).fill("short");
-    await page.getByRole("button", { name: "Show password" }).click();
-    await expect(page.getByLabel("Password", { exact: true })).toHaveAttribute("type", "text");
-    await expect(page.getByLabel("Email")).toHaveAttribute("type", "email");
-    await expect(page.getByRole("heading", { name: "Tell Us a Little About Yourself" })).toHaveCount(0);
+    await expect(page.getByLabel("Phone Number")).toBeFocused();
+    await expect(page.getByLabel("Phone Number")).toHaveAccessibleDescription("Please enter a valid 10-digit phone number.");
+    await expect(page.getByRole("heading", { name: "Create Your Free Account" })).toHaveCount(0);
+    expect(await mockState(request, "pending_registrations"), "nothing saved until the details are valid").toHaveLength(0);
   });
 
-  test("going back keeps step 1 answers but never the password in storage", async ({ page, blockedRequests: _blocked }) => {
+  test("going back keeps the details; the password and contact details never reach browser storage or the URL", async ({ page, blockedRequests: _blocked }) => {
     await page.goto("/signup?intent=coffee");
-    await page.getByLabel("First name").fill("Synthetic");
-    await page.getByLabel("Last name").fill("Back");
+    await completeStepOne(page, { first: "Synthetic", last: "Back" });
+    await page.getByTestId("signup-with-email").click();
     await page.getByLabel("Email").fill("e2e+back@example.test");
     await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
-    await page.getByRole("button", { name: "Continue", exact: true }).click();
     await page.getByRole("button", { name: "Back", exact: true }).click();
-    await expect(page.getByLabel("First name")).toHaveValue("Synthetic");
+    await expect(page.getByLabel("First Name")).toHaveValue("Synthetic");
+    await expect(page.getByLabel("Phone Number")).toHaveValue(SIGNUP_CONTACT.phone);
     await expect(page.getByRole("heading", { name: "Let's Get Started" })).toBeFocused();
     const stored = await page.evaluate(() => JSON.stringify({ ...sessionStorage, ...localStorage }) + document.cookie + location.href);
-    expect(stored).not.toContain(PASSWORD);
+    for (const secret of [PASSWORD, "555-0142", "(512)", SIGNUP_CONTACT.address, "Synthetic"]) expect(stored).not.toContain(secret);
   });
 });

@@ -4,6 +4,7 @@ import { getCapabilities } from "@/lib/capabilities/server";
 import { buildNavigation } from "@/lib/capabilities/navigation";
 import { sanitizeInterests } from "@/lib/experience/interests";
 import { readIntent } from "@/lib/experience/returnPath";
+import { retryCrmSyncFor } from "@/lib/registration/crmSync";
 
 /**
  * GET /api/account/experience — the signed-in account's capabilities and
@@ -21,6 +22,8 @@ function displayName(...candidates: unknown[]): string {
 export async function GET(req: NextRequest) {
   const user = await getAuthUserFromRequest(req);
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  // S4-01E: every signed-in page loads this; retries a failed CRM write (no-op unless marked).
+  await retryCrmSyncFor(user);
   const r = await getCapabilities(user);
   const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
   return NextResponse.json(

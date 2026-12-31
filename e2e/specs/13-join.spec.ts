@@ -1,4 +1,4 @@
-import { test, expect, signIn, email, mockState, outbox, fillSignupContact } from "../support";
+import { test, expect, signIn, email, mockState, outbox, registerWithEmail } from "../support";
 import type { APIRequestContext, Page } from "@playwright/test";
 import { PASSWORD } from "../fixtures/personas.mjs";
 
@@ -99,15 +99,9 @@ test("registering from a gated page returns to it with filters, intent, attribut
   await page.goto("/browse-requests?state=TX&utm_source=newsletter&rep=Jane%20Rep");
   await expect(page).toHaveURL(/\/signup\?intent=location-marketplace&next=.*&rep=Jane(%20|\+)Rep.*utm_source=newsletter/);
 
-  await expect(page.getByTestId("wizard-account").locator("input:not([type=hidden])"), "step 1: name, email, password only").toHaveCount(4);
-  await page.getByLabel("First name").fill(NEWCOMER.first);
-  await page.getByLabel("Last name").fill(NEWCOMER.last);
-  await page.getByLabel("Email").fill(NEWCOMER.email);
-  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await expect(page.getByTestId("wizard-contact").locator("input:not([type=hidden])"), "step 2: the five contact fields").toHaveCount(5);
-  await fillSignupContact(page);
-  await page.getByRole("button", { name: "Create My Free Account" }).click();
+  // S4-01E: step 1 is the seven contact fields; step 2 the sign-in method.
+  await expect(page.getByTestId("wizard-contact").locator("input:not([type=hidden]), select"), "step 1: the seven contact fields").toHaveCount(7);
+  await registerWithEmail(page, NEWCOMER);
   await expect(page).toHaveURL(/\/check-email\?next=/);
   await expect(page.getByTestId("wizard-verify-next")).toHaveText("Then sign in and we'll take you straight to vending locations.");
 

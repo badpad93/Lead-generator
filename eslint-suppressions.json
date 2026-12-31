@@ -1008,11 +1008,6 @@
       "count": 1
     }
   },
-  "src/app/api/auth/yahoo/callback/route.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/app/api/careers/apply/route.ts": {
     "complexity": {
       "count": 1
@@ -2070,9 +2065,6 @@
     }
   },
   "src/app/auth/callback/CallbackClient.tsx": {
-    "@next/next/no-location-assign-relative-destination": {
-      "count": 8
-    },
     "complexity": {
       "count": 1
     }
@@ -3520,11 +3512,6 @@
       "count": 1
     }
   },
-  "src/app/signup/SignupClient.tsx": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/app/tools/lead-generator/manage/page.tsx": {
     "complexity": {
       "count": 1
@@ -3596,9 +3583,6 @@
     }
   },
   "src/lib/auth.ts": {
-    "@next/next/no-location-assign-relative-destination": {
-      "count": 2
-    },
     "complexity": {
       "count": 1
     }

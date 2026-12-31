@@ -10,6 +10,7 @@ const HIDDEN_PREFIXES = [
   "/financing", "/sales", "/admin", "/dashboard", "/welcome", "/account", "/coffee", "/placement",
   "/operator", "/manufacturer", "/my-listings", "/your-leads", "/saved-requests", "/tools",
   "/signup", "/login", "/join", "/complete-profile", "/check-email", "/verify-email",
+  "/complete-account", "/auth",
 ];
 
 /** The homepage and service journeys keep one call to action: the free account. */

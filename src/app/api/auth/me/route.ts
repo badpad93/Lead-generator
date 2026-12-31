@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { resubmitIfChangesRequested } from "@/lib/locatorReview";
 import { createClient } from "@supabase/supabase-js";
 import { resolveSignupRole, canSelfChangeRole } from "@/lib/auth/selfServiceRoles";
+import { retryPendingCrmSync } from "@/lib/registration/crmSync";
 
 /** GET /api/auth/me — get current user's profile */
 export async function GET(req: NextRequest) {
@@ -74,6 +75,9 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(created);
   }
 
+  // S4-01E: a CRM write that failed during registration or completion is
+  // retried here (idempotent; only when the marker is set).
+  await retryPendingCrmSync(user, profile);
   return NextResponse.json(withReviewNote(profile, user.app_metadata));
 }
 

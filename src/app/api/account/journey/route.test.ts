@@ -9,6 +9,12 @@ const mocks = vi.hoisted(() => ({
   profilesWritten: vi.fn(),
 }));
 
+// S4-01E: the contact gate is covered in contactGate tests; open by default here.
+const contactGate = vi.hoisted(() => ({ blocked: false }));
+vi.mock("@/lib/registration/contactGateApi", () => ({
+  contactRequiredResponse: async () =>
+    contactGate.blocked ? Response.json({ code: "CONTACT_REQUIRED", redirect: "/complete-account" }, { status: 403 }) : null,
+}));
 vi.mock("@/lib/apiAuth", () => ({ getAuthUserFromRequest: async () => mocks.user }));
 vi.mock("@/lib/capabilities/server", () => ({ getCapabilities: async () => ({ kind: "operator", capabilities: ["operator_tools"], locatorState: null }) }));
 vi.mock("@/lib/journeys/server/preferencesStore", () => ({ savePreferenceAction: mocks.save }));
@@ -25,6 +31,7 @@ function post(body: unknown) {
 describe("POST /api/account/journey", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    contactGate.blocked = false;
     mocks.user = { id: "u-1", email: "owner@example.test", user_metadata: {} };
     mocks.save.mockImplementation(async (_id: string, action: { type: string; goals?: string[] }) => ({
       ok: true, prefs: { activeGoals: action.goals ?? [], primaryGoal: null, retiredGoals: [], acknowledged: {}, skipped: {}, version: 1 },
@@ -35,6 +42,12 @@ describe("POST /api/account/journey", () => {
     mocks.user = null;
     expect((await post({ type: "dismiss_checklist" })).status).toBe(401);
     expect((await GET(new NextRequest("https://example.test/api/account/journey"))).status).toBe(401);
+    expect(mocks.save).not.toHaveBeenCalled();
+  });
+
+  it("S4-01E: saves nothing for an account without complete contact details", async () => {
+    contactGate.blocked = true;
+    expect((await post({ type: "set_goals", goals: ["become_locator"], primary: null })).status).toBe(403);
     expect(mocks.save).not.toHaveBeenCalled();
   });
 

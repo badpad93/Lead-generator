@@ -33,7 +33,7 @@ export default function VerifiedStep({ email, next }: { email: string; next: str
   if (signedIn) return <AllSet line={copy.done} href={target} redirect />;
   return (
     <div data-testid="wizard-verified" data-topic={copy.topic}>
-      <WizardProgress step={3} />
+      <WizardProgress step="done" />
       <CheckCircle2 className="mb-4 h-12 w-12 text-green-primary" aria-hidden="true" />
       <h1 className="text-2xl font-bold tracking-tight text-navy sm:text-3xl">Your email is confirmed</h1>
       <p className="mt-2 text-gray-600">

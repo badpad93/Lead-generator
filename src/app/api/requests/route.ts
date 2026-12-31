@@ -5,6 +5,7 @@ import { getUserIdFromRequest } from "@/lib/apiAuth";
 import { sanitizeSearch } from "@/lib/sanitizeSearch";
 import { sendFormConfirmationEmails } from "@/lib/confirmationEmail";
 import { teaserVendingRequest } from "@/lib/publicListingShapes";
+import { contactRequiredResponse } from "@/lib/registration/contactGateApi";
 
 const PAGE_SIZE = 12;
 
@@ -183,6 +184,8 @@ export async function POST(req: NextRequest) {
   if (!userId) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  const contactGate = await contactRequiredResponse(req, userId);
+  if (contactGate) return contactGate;
 
   try {
     const body = await req.json();

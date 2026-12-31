@@ -6,6 +6,8 @@ import { NextRequest } from "next/server";
  * network call happens; the auth gate is exercised with "no session".
  */
 const authMock = vi.hoisted(() => ({ user: null as Record<string, unknown> | null }));
+// S4-01E contact gate: the profile the service client returns (null: no profile row).
+const profileMock = vi.hoisted(() => ({ row: null as Record<string, unknown> | null, fail: false, reads: 0 }));
 vi.mock("@supabase/ssr", () => ({
   createServerClient: () => ({
     auth: {
@@ -15,7 +17,19 @@ vi.mock("@supabase/ssr", () => ({
   }),
 }));
 vi.mock("@supabase/supabase-js", () => ({
-  createClient: () => ({ from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null }) }) }) }) }),
+  createClient: () => ({
+    from: () => ({
+      select: (columns: string) => ({
+        eq: () => ({
+          maybeSingle: async () => {
+            if (!columns.includes("phone")) return { data: null };
+            profileMock.reads++;
+            return profileMock.fail ? { data: null, error: { code: "57014" } } : { data: profileMock.row, error: null };
+          },
+        }),
+      }),
+    }),
+  }),
 }));
 
 import { proxy } from "./proxy";
@@ -35,6 +49,9 @@ function req(path: string, host = PREVIEW_HOST, cookies: Record<string, string> 
 
 beforeEach(() => {
   authMock.user = null;
+  profileMock.row = null;
+  profileMock.fail = false;
+  profileMock.reads = 0;
   for (const k of ["VERCEL_ENV", "NODE_ENV"]) saved[k] = process.env[k];
   process.env.NEXT_PUBLIC_SUPABASE_URL ||= "https://example.supabase.co";
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||= "anon-placeholder";
@@ -298,35 +315,110 @@ describe("Marketplace discovery is public", () => {
 });
 
 
-describe("native social login recovery entry", () => {
-  const nativeUser = (provider: string) => ({
-    id: "abcd1234-0000-4000-8000-000000000001",
+describe("S4-01E contact gate (persisted profile, any provider or account age)", () => {
+  const USER_ID = "abcd1234-0000-4000-8000-000000000001";
+  const signedIn = (provider = "google") => ({
+    id: USER_ID,
     email: "synthetic@example.test",
-    email_confirmed_at: "2026-12-01T00:00:00Z",
+    email_confirmed_at: "2020-01-01T00:00:00Z",
+    created_at: "2020-01-01T00:00:00Z",
     app_metadata: { provider },
+    // Editable metadata claiming completeness must not count.
+    user_metadata: { phone: "(512) 555-0142", address: "1 Synthetic Way", city: "Austin", state: "TX", zip: "78701", full_name: "Sam Synthetic" },
   });
+  const complete = {
+    role: "operator", storefront_tenant_id: null, full_name: "Sam Synthetic", email: "synthetic@example.test",
+    phone: "(512) 555-0142", address: "1 Synthetic Way", city: "Austin", state: "TX", zip: "78701",
+  };
   const unlocked = { vc_sf_lock: "abcd1234.-" };
   beforeEach(() => { process.env.VERCEL_ENV = "preview"; });
-  it.each(["google", "azure", "microsoft"])("lets verified %s sessions render login with non-dashboard return intact", async (provider) => {
-    authMock.user = nativeUser(provider);
-    const res = await proxy(req("/login?redirect=%2Ffinancing", PREVIEW_HOST, unlocked));
-    expect(res.status).toBe(200);
+
+  it.each(["google", "azure", "yahoo", "email"])("sends an incomplete %s account to /complete-account, keeping the destination", async (provider) => {
+    authMock.user = signedIn(provider);
+    profileMock.row = { ...complete, phone: null };
+    const res = await proxy(req("/financing?machine=abc", PREVIEW_HOST, unlocked));
+    expect(res.headers.get("location")).toBe(`https://${PREVIEW_HOST}/complete-account?next=%2Ffinancing%3Fmachine%3Dabc`);
+  });
+
+  it.each(["/dashboard", "/request-location", "/marketplace", "/post-machine", "/my-listings", "/account"])("blocks %s for an incomplete account", async (path) => {
+    authMock.user = signedIn();
+    profileMock.row = { ...complete, zip: "" };
+    const res = await proxy(req(path, PREVIEW_HOST, unlocked));
+    expect(res.headers.get("location")).toMatch(new RegExp(`^https://${PREVIEW_HOST}/complete-account`));
+  });
+
+  it("treats a missing profile as incomplete", async () => {
+    authMock.user = signedIn();
+    const res = await proxy(req("/dashboard", PREVIEW_HOST, unlocked));
+    expect(res.headers.get("location")).toBe(`https://${PREVIEW_HOST}/complete-account?next=%2Fdashboard`);
+  });
+
+  it("keeps the completion page, verification and auth pages open (no loop)", async () => {
+    authMock.user = signedIn();
+    profileMock.row = { ...complete, phone: null };
+    for (const p of ["/complete-account", "/complete-account?next=%2Ffinancing", "/auth/callback", "/verify-email-required", "/privacy-policy"]) {
+      expect((await proxy(req(p, PREVIEW_HOST, unlocked))).headers.get("location"), p).toBeNull();
+    }
+  });
+
+  it("lets a complete account through and caches the result in a signed cookie", async () => {
+    authMock.user = signedIn();
+    profileMock.row = complete;
+    const first = await proxy(req("/dashboard", PREVIEW_HOST, unlocked));
+    expect(first.headers.get("location")).toBeNull();
+    const cookie = first.cookies.get("vc_contact");
+    expect(cookie?.httpOnly).toBe(true);
+    profileMock.row = null;
+    const again = await proxy(req("/dashboard", PREVIEW_HOST, { ...unlocked, vc_contact: cookie!.value }));
+    expect(again.headers.get("location")).toBeNull();
+  });
+
+  it("ignores a cached cookie that is forged or belongs to someone else", async () => {
+    authMock.user = signedIn();
+    profileMock.row = complete;
+    const issued = (await proxy(req("/dashboard", PREVIEW_HOST, unlocked))).cookies.get("vc_contact")!.value;
+    profileMock.row = { ...complete, phone: null };
+    authMock.user = { ...signedIn(), id: "ffff0000-0000-4000-8000-000000000009" };
+    const other = await proxy(req("/dashboard", PREVIEW_HOST, { vc_sf_lock: "ffff0000.-", vc_contact: issued }));
+    expect(other.headers.get("location")).toMatch(/\/complete-account/);
+    authMock.user = signedIn();
+    const forged = await proxy(req("/dashboard", PREVIEW_HOST, { ...unlocked, vc_contact: `${USER_ID}.9999999999.forged` }));
+    expect(forged.headers.get("location")).toMatch(/\/complete-account/);
+  });
+
+  it("never grants access when the profile lookup fails", async () => {
+    authMock.user = signedIn();
+    profileMock.fail = true;
+    const res = await proxy(req("/dashboard", PREVIEW_HOST, unlocked));
+    expect(res.headers.get("location")).toMatch(/\/complete-account/);
+    expect(res.cookies.get("vc_contact")).toBeUndefined();
+  });
+
+  it.each(["admin", "director_of_sales", "market_leader", "sales", "placement_partner"])("does not gate the staff or partner role %s", async (role) => {
+    authMock.user = signedIn("email");
+    profileMock.row = { role, storefront_tenant_id: null, full_name: "Staff Person", email: "synthetic@example.test" };
+    const res = await proxy(req("/dashboard", PREVIEW_HOST, unlocked));
     expect(res.headers.get("location")).toBeNull();
   });
-  it.each(["email", "yahoo"])("retains immediate redirect for %s accounts", async (provider) => {
-    authMock.user = { ...nativeUser(provider), user_metadata: { provider: "google" } };
-    const res = await proxy(req("/login?redirect=%2Ffinancing", PREVIEW_HOST, unlocked));
-    expect(res.headers.get("location")).toBe(`https://${PREVIEW_HOST}/financing`);
-  });
-  it("retains the enrolled storefront lock before native recovery", async () => {
-    authMock.user = nativeUser("google");
-    const res = await proxy(req("/login?redirect=%2Ffinancing", PREVIEW_HOST, { vc_sf_lock: "abcd1234.twelve28" }));
-    expect(res.headers.get("location")).toBe(`https://${PREVIEW_HOST}/coffee/o/twelve28`);
-  });
-  it("does not change the root, signup, or join redirects", async () => {
-    authMock.user = nativeUser("google");
+
+  it("does not change the root, signup, or join redirects for a complete account", async () => {
+    authMock.user = signedIn();
+    profileMock.row = complete;
     for (const p of ["/", "/signup", "/join"]) {
       expect((await proxy(req(p, PREVIEW_HOST, unlocked))).headers.get("location")).toBe(`https://${PREVIEW_HOST}/dashboard`);
     }
+  });
+
+  it("no longer holds a signed-in social account on /login (recovery happens on /complete-account)", async () => {
+    authMock.user = signedIn("google");
+    profileMock.row = { ...complete, phone: null };
+    const res = await proxy(req("/login?redirect=%2Ffinancing", PREVIEW_HOST, unlocked));
+    expect(res.headers.get("location")).toBe(`https://${PREVIEW_HOST}/financing`);
+  });
+
+  it("keeps the enrolled storefront lock ahead of the contact gate", async () => {
+    authMock.user = signedIn("google");
+    const res = await proxy(req("/login?redirect=%2Ffinancing", PREVIEW_HOST, { vc_sf_lock: "abcd1234.twelve28" }));
+    expect(res.headers.get("location")).toBe(`https://${PREVIEW_HOST}/coffee/o/twelve28`);
   });
 });

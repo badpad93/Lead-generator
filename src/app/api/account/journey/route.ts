@@ -7,6 +7,7 @@ import { noteGoalsOnLead, recordOnboarding } from "@/lib/experience/onboarding";
 import { parsePreferenceAction, type JourneyPreferences, type PreferenceAction } from "@/lib/journeys/preferences";
 import { loadGoalState } from "@/lib/journeys/server/guideData";
 import { savePreferenceAction } from "@/lib/journeys/server/preferencesStore";
+import { contactRequiredResponse } from "@/lib/registration/contactGateApi";
 
 /**
  * S4-01C customer goals and journey preferences for the signed-in caller.
@@ -30,9 +31,16 @@ export async function GET(req: NextRequest) {
   return NextResponse.json(await loadGoalState(user, r), { headers: NO_STORE });
 }
 
-export async function POST(req: NextRequest) {
+/** The signed-in account allowed to change preferences, or the response that stops it. */
+async function allowedUser(req: NextRequest): Promise<User | NextResponse> {
   const user = await getAuthUserFromRequest(req);
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  return (await contactRequiredResponse(req, user.id, user.email ?? null)) ?? user;
+}
+
+export async function POST(req: NextRequest) {
+  const user = await allowedUser(req);
+  if (user instanceof Response) return user;
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   const action = parsePreferenceAction(body);
   if (!action) return NextResponse.json({ error: "That change isn't supported." }, { status: 400, headers: NO_STORE });

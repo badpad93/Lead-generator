@@ -70,8 +70,10 @@ test.describe("goal selection and personalized dashboards", () => {
     await expect(journey(page, "obtain_financing")).toHaveAttribute("data-primary", "true");
     const next = page.getByTestId("next-step");
     await expect(next).toHaveAttribute("data-kind", "journey");
-    // This persona has no contact details yet, which the journey asks for first.
-    await expect(next).toContainText("Complete your contact information");
+    // S4-01E: every standard account has its contact details from registration,
+    // so the profile step is already done and the journey starts on financing.
+    await expect(journey(page, "obtain_financing").locator('[data-step="profile"]')).toHaveAttribute("data-state", "completed");
+    await expect(next).toContainText("Review financing information");
     await expect(page.getByTestId("next-step-reason")).toContainText("Obtain Financing");
     const apply = journey(page, "obtain_financing").locator('[data-step="apply"]');
     await expect(apply).toHaveAttribute("data-state", "not_started");

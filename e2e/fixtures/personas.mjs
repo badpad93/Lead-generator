@@ -4,11 +4,13 @@ export const PASSWORD = "E2e-Local-Only-1!";
 /** Emailed non-circumvention link token for the synthetic agreement. */
 export const NCA_TOKEN = "e2e0nca0token0000000000000000000000000000000000000000000000000001";
 
-const ADDRESS = { phone: "555-0100", address: "1 Test Way", city: "Austin", state: "TX", zip: "78701", country: "US" };
+// S4-01E: a complete, valid synthetic contact (10-digit phone, 555-01xx fiction range).
+const ADDRESS = { phone: "(512) 555-0100", address: "1 Test Way", city: "Austin", state: "TX", zip: "78701", country: "US" };
 
 /** key -> profile overrides. `role` is the database role the app reads. */
 export const PERSONAS = {
-  newOperator: { role: "operator", full_name: "New Operator", phone: "", address: "", city: "", state: "", zip: "" },
+  // S4-01E: every new account has its contact details (collected before it exists).
+  newOperator: { role: "operator", full_name: "New Operator", ...ADDRESS },
   operator: { role: "operator", full_name: "Established Operator", company_name: "Synthetic Vending LLC", ...ADDRESS },
   pendingLocator: { role: "locator", locator_status: "pending_approval", full_name: "Pending Locator", ...ADDRESS },
   approvedLocator: { role: "locator", locator_status: "approved", full_name: "Approved Locator", ...ADDRESS },
@@ -25,6 +27,9 @@ export const PERSONAS = {
   coffeeOperator: { role: "operator", full_name: "Coffee Operator", company_name: "Synthetic Coffee Co", coffee_access_enabled: true, coffee_agreement_signed: true, ...ADDRESS },
   business: { role: "location_manager", full_name: "Business Manager", company_name: "Synthetic Office Park", ...ADDRESS },
   approvedSupplier: { role: "requestor", full_name: "Approved Supplier", company_name: "Synthetic Equipment Works", ...ADDRESS },
+  // S4-01E (appended): an account created before mandatory contact details,
+  // through native Google sign-in, with no phone or address.
+  legacyIncomplete: { role: "operator", full_name: "Legacy Customer", phone: "", address: "", city: "", state: "", zip: "" },
 };
 
 export function personaEmail(key) {
@@ -146,7 +151,7 @@ function marketplaceFixtures() {
 export function seed() {
   const keys = Object.keys(PERSONAS);
   return {
-    auth_users: keys.map((k) => ({ id: personaId(k), email: personaEmail(k), created_at: "2026-12-01T00:00:00.000Z", email_confirmed_at: "2026-12-01T00:00:00.000Z", user_metadata: {} })),
+    auth_users: keys.map((k) => ({ id: personaId(k), email: personaEmail(k), created_at: k === "legacyIncomplete" ? "2025-06-01T00:00:00.000Z" : "2026-12-01T00:00:00.000Z", email_confirmed_at: "2026-12-01T00:00:00.000Z", user_metadata: {}, app_metadata: k === "legacyIncomplete" ? { provider: "google", providers: ["google"] } : {} })),
     profiles: keys.map(profileFor),
     ...salesFixtures(),
     ...experienceFixtures(),

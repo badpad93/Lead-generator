@@ -1,5 +1,4 @@
-import { test, expect, signIn, mockState, fillSignupContact } from "../support";
-import { PASSWORD } from "../fixtures/personas.mjs";
+import { test, expect, signIn, mockState, registerWithEmail } from "../support";
 
 // Sprint 3: Get Locations, Get Vending and Become a Locator route people
 // into the existing workflows without changing any of them. Synthetic data only.
@@ -105,16 +104,9 @@ test("locator recruitment signs up a locator who still needs approval", async ({
   }
   await expect(page.getByTestId("journey-signup")).toHaveAttribute("href", "/signup?intent=locators&next=%2Fplacement");
   await page.getByTestId("journey-signup").click();
-  // S4-01B: the same fields over two wizard steps.
+  // S4-01E: contact details first, then the sign-in method.
   await expect(page.getByTestId("onboarding-wizard")).toContainText("Create your free account to get started as a Vending Connector locator.");
-  await page.getByLabel("First name").fill(LOCATOR.first);
-  await page.getByLabel("Last name").fill(LOCATOR.last);
-  await page.getByLabel("Email").fill(LOCATOR.email);
-  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await fillSignupContact(page);
-  await page.getByRole("button", { name: "Create My Free Account" }).click();
-  await expect(page).toHaveURL(/\/check-email/);
+  await registerWithEmail(page, LOCATOR);
 
   const profile = (await mockState<Profile>(request, "profiles")).find((p) => p.email === LOCATOR.email);
   expect(profile?.role).toBe("locator");

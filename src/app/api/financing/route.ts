@@ -9,6 +9,7 @@ import { sendFormConfirmationEmails } from "@/lib/confirmationEmail";
 import { linkQuoteToApplication } from "@/lib/commerce/financingLinkage";
 import { linkPlanToApplication } from "@/lib/businessPlan/financingRef";
 import { financingLeadFor } from "@/lib/financingLead";
+import { contactRequiredResponse } from "@/lib/registration/contactGateApi";
 
 /**
  * Prequalification thresholds — an applicant clears every check to
@@ -72,6 +73,9 @@ export async function POST(req: NextRequest) {
       { status: 401 },
     );
   }
+  // S4-01E: an account without complete contact details cannot apply yet.
+  const contactGate = await contactRequiredResponse(req, userId);
+  if (contactGate) return contactGate;
 
   const { data: application, error: insertErr } = await supabaseAdmin
     .from("financing_applications")

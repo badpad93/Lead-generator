@@ -5,6 +5,7 @@ import { sendLocationRequestConfirmation } from "@/lib/intakeEmail";
 import { APEX_ADMIN_NOTIFY } from "@/lib/adminNotifyRecipients";
 import { attributionFromCookieHeader, attributionSummary } from "@/lib/attribution";
 import { getUserIdFromRequest } from "@/lib/apiAuth";
+import { contactRequiredResponse } from "@/lib/registration/contactGateApi";
 
 /**
  * Location services intake. No deposit is collected — the submission creates a
@@ -182,6 +183,8 @@ async function createAccount(p: Parsed, owner: Owner): Promise<void> {
 export async function POST(req: NextRequest) {
   const userId = await getUserIdFromRequest(req);
   if (!userId) return NextResponse.json({ error: "Sign in to request location services.", requires_sign_in: true }, { status: 401 });
+  const contactGate = await contactRequiredResponse(req, userId);
+  if (contactGate) return contactGate;
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return err("Invalid JSON"); }
 

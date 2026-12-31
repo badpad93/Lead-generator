@@ -75,9 +75,9 @@ test.describe("homepage and navigation", () => {
 test.describe("sign-up reload recovery", () => {
   test("a reload explains the fresh form and keeps no password or contact details", async ({ page, blockedRequests: _blocked }) => {
     await page.goto("/signup?intent=financing&next=%2Ffinancing");
-    await page.getByLabel("First name").fill("Synthetic");
-    await page.getByLabel("Email").fill("e2e+reload@example.test");
-    await page.getByLabel("Password", { exact: true }).fill("E2e-Local-Only-1!");
+    // S4-01E: details typed on Step 1 stay in the page until Continue saves them on the server.
+    await page.getByLabel("First Name").fill("Synthetic");
+    await page.getByLabel("Phone Number").fill("512-555-0177");
     await expect(page.getByTestId("signup-restart-notice")).toHaveCount(0);
     page.once("dialog", (d) => d.accept());
     await page.reload();
@@ -85,11 +85,11 @@ test.describe("sign-up reload recovery", () => {
     await expect(notice).toBeVisible();
     await expect(notice).toContainText("we don't keep your password or contact details");
     await expect(notice).toContainText("We'll still take you where you were headed");
-    await expect(page.getByLabel("Email")).toHaveValue("");
+    await expect(page.getByLabel("First Name")).toHaveValue("");
+    await expect(page.getByLabel("Phone Number")).toHaveValue("");
     await expect(page).toHaveURL(/next=%2Ffinancing/);
-    const stored = await page.evaluate(() => JSON.stringify({ ...sessionStorage, ...localStorage }));
-    expect(stored).not.toContain("E2e-Local-Only-1!");
-    expect(stored).not.toContain("e2e+reload@example.test");
+    const stored = await page.evaluate(() => JSON.stringify({ ...sessionStorage, ...localStorage }) + document.cookie);
+    expect(stored).not.toContain("555-0177");
     expect(stored).not.toContain("Synthetic");
     await notice.getByRole("button", { name: "Dismiss" }).click();
     await expect(notice).toHaveCount(0);
