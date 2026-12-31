@@ -117,6 +117,25 @@ test.describe("guest", () => {
     }
   });
 
+  test("a signed-in customer on a service page goes straight to the service, not to sign-up or sign-in", async ({ page, blockedRequests: _blocked }) => {
+    await signIn(page, "operator");
+    await page.goto("/services/financing");
+    const actions = page.getByTestId("service-actions");
+    await expect(actions).toHaveAttribute("data-signed-in", "true");
+    await expect(page.getByTestId("service-signup")).toHaveCount(0);
+    await expect(page.getByTestId("service-signin")).toHaveCount(0);
+    const go = page.getByTestId("service-continue");
+    await expect(go).toHaveText("Start your financing application");
+    await expect(go).toHaveAttribute("href", "/financing");
+    await go.click();
+    await expect(page).toHaveURL("/financing");
+    for (const slug of SERVICE_SLUGS) {
+      await page.goto(`/services/${slug}`);
+      await expect(page.getByTestId("service-continue"), slug).toBeVisible();
+      await expect(page.getByTestId("service-signup"), slug).toHaveCount(0);
+    }
+  });
+
   test("link previews carry each page's own text and the site image", async ({ page, blockedRequests: _blocked }) => {
     const meta = (prop: string) => page.locator(`meta[property="${prop}"], meta[name="${prop}"]`).first();
     await page.goto("/services/coffee");

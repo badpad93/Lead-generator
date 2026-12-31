@@ -15,6 +15,8 @@ export interface Service {
   interests: InterestKey[];
   /** Where a registered customer continues after signing up. */
   next: string;
+  /** The button a signed-in customer sees in place of the sign-up buttons (it opens `next`). */
+  memberCta: string;
   /** Existing public page with more detail, if any. */
   explore?: { label: string; href: string };
   audience: "operators" | "businesses" | "partners";
@@ -29,6 +31,7 @@ export const SERVICES: Service[] = [
     points: ["Browse current smart cooler models", "Delivery options at checkout", "Pair with a coffee program"],
     interests: ["purchase_equipment"],
     next: "/smart-coolers",
+    memberCta: "See smart coolers",
     explore: { label: "See smart coolers", href: "/smart-coolers" },
     audience: "operators",
   },
@@ -40,6 +43,7 @@ export const SERVICES: Service[] = [
     points: ["Machines from manufacturers and operators", "Sell machines you no longer need", "Finance qualifying purchases"],
     interests: ["purchase_equipment"],
     next: "/machines-for-sale",
+    memberCta: "Browse machines for sale",
     audience: "operators",
   },
   {
@@ -50,6 +54,7 @@ export const SERVICES: Service[] = [
     points: ["One short pre-qualification form", "SBA application for qualifying applicants", "Financing tied to the machine you choose"],
     interests: ["start_business", "purchase_equipment"],
     next: "/financing",
+    memberCta: "Start your financing application",
     explore: { label: "Start a financing application", href: "/financing" },
     audience: "operators",
   },
@@ -61,6 +66,7 @@ export const SERVICES: Service[] = [
     points: ["Pick the markets and machine types", "Work with an experienced locator", "Track progress in your account"],
     interests: ["find_locations"],
     next: "/request-location",
+    memberCta: "Request location services",
     explore: { label: "Hire a locator", href: "/locators" },
     audience: "operators",
   },
@@ -72,6 +78,7 @@ export const SERVICES: Service[] = [
     points: ["New requests across the country", "Filter by state, location type and machine", "Save the ones you want to pursue"],
     interests: ["find_locations", "grow_business"],
     next: "/browse-requests",
+    memberCta: "Browse location requests",
     audience: "operators",
   },
   {
@@ -82,6 +89,7 @@ export const SERVICES: Service[] = [
     points: ["Order coffee and supplies for your accounts", "Your own branded ordering page for customers", "Proposals and pricing tools"],
     interests: ["offer_coffee"],
     next: "/coffee",
+    memberCta: "Go to commercial coffee",
     audience: "operators",
   },
   {
@@ -92,6 +100,7 @@ export const SERVICES: Service[] = [
     points: ["Apply from your account in minutes", "Sign the supply agreement online", "Order and reorder coffee and supplies"],
     interests: ["workplace_coffee"],
     next: "/dashboard",
+    memberCta: "Go to your dashboard",
     audience: "businesses",
   },
   {
@@ -102,6 +111,7 @@ export const SERVICES: Service[] = [
     points: ["Describe your location in minutes", "Operators who serve your area respond", "Snacks, drinks, smart coolers and coffee"],
     interests: ["business_vending"],
     next: "/post-request",
+    memberCta: "Post your vending request",
     audience: "businesses",
   },
   {
@@ -112,6 +122,7 @@ export const SERVICES: Service[] = [
     points: ["See what operators are looking for", "List the locations you secure", "Track submissions and earnings"],
     interests: ["sell_locations"],
     next: "/dashboard",
+    memberCta: "Go to your dashboard",
     explore: { label: "Placement Provider program", href: "/placement" },
     audience: "partners",
   },
@@ -123,6 +134,7 @@ export const SERVICES: Service[] = [
     points: ["Apply as a manufacturer or wholesaler", "Fulfill orders from your portal", "Reach active operators"],
     interests: ["sell_products"],
     next: "/manufacturer/apply",
+    memberCta: "Apply as a supplier",
     audience: "partners",
   },
 ];

@@ -5,13 +5,14 @@ import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { SERVICES, serviceBySlug } from "@/lib/experience/services";
 import { signupHref } from "@/lib/experience/returnPath";
 import { serviceMetadata } from "@/lib/experience/socialMetadata";
-import TrackedLink from "@/app/components/experience/TrackedLink";
 import ServiceIcon from "@/app/components/experience/ServiceIcon";
+import ServiceHeroActions from "./ServiceHeroActions";
 
 /**
  * Focused service journey: what this is, what you can do with it, and one
  * clear next step. The signup link carries the intent so the visitor's
- * interest is preselected and they return here-ish once verified.
+ * interest is preselected and they return here-ish once verified. A
+ * signed-in customer gets a button straight to the service instead.
  */
 
 export function generateStaticParams() {
@@ -45,23 +46,7 @@ export default async function ServicePage({ params }: { params: Promise<{ slug: 
           </div>
           <h1 className="mt-4 text-3xl font-bold leading-tight tracking-tight sm:text-5xl">{s.headline}</h1>
           <p className="mt-4 max-w-2xl text-lg text-navy-100">{s.summary}</p>
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-            <TrackedLink
-              href={signupHref(s.slug)}
-              event="service_signup_click"
-              eventProps={{ service: s.slug }}
-              data-testid="service-signup"
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-green-primary px-6 py-3.5 font-semibold text-navy transition-colors hover:bg-green-hover"
-            >
-              Create Your Free Account <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </TrackedLink>
-            <Link
-              href={`/login?redirect=${encodeURIComponent(s.next)}`}
-              className="inline-flex items-center justify-center rounded-xl border border-white/30 px-6 py-3.5 font-semibold text-white hover:bg-white/10"
-            >
-              Sign in
-            </Link>
-          </div>
+          <ServiceHeroActions slug={s.slug} next={s.next} memberCta={s.memberCta} signupHref={signupHref(s.slug)} />
         </div>
       </section>
       <section className="bg-white">

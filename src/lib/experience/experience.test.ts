@@ -34,6 +34,13 @@ describe("service journeys", () => {
       expect(serviceBySlug(s.slug)).toBe(s);
     }
   });
+  it("gives signed-in customers a button to the service, never to sign up or sign in again", () => {
+    for (const s of SERVICES) {
+      expect(s.memberCta.trim().length, s.slug).toBeGreaterThan(0);
+      expect(s.memberCta, s.slug).not.toMatch(/sign ?(up|in)|create|register|free account/i);
+    }
+    expect(serviceBySlug("financing")).toMatchObject({ next: "/financing", memberCta: "Start your financing application" });
+  });
   it("contains no prices or statistics", () => {
     const copy = JSON.stringify(SERVICES);
     expect(copy).not.toMatch(/\$\d|\d+%|\d{2,}\+/);
