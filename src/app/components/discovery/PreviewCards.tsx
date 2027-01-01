@@ -88,9 +88,17 @@ export function LocationCard({ p, event }: { p: LocationPreview; event: string }
   );
 }
 
-export function MachineCard({ p, event }: { p: MachinePreview; event: string }) {
+interface MachineCardProps {
+  p: MachinePreview;
+  event: string;
+  /** Where the listing opens. */
+  base?: string;
+  kind?: string;
+}
+
+export function MachineCard({ p, event, base = "/machines-for-sale", kind = "machine" }: MachineCardProps) {
   return (
-    <TrackedLink href={`/machines-for-sale/${p.id}`} event={event} eventProps={{ kind: "machine" }} className={CARD} data-testid="preview-machine">
+    <TrackedLink href={`${base}/${p.id}`} event={event} eventProps={{ kind }} className={CARD} data-testid={`preview-${kind}`}>
       <Photo src={p.imageUrl} alt={p.title} />
       <div className="flex flex-1 flex-col gap-2 p-4">
         <h3 className="line-clamp-2 font-semibold text-navy">{p.title}</h3>
@@ -103,6 +111,11 @@ export function MachineCard({ p, event }: { p: MachinePreview; event: string }) 
       <Unlock label="Price and details with a free account" />
     </TrackedLink>
   );
+}
+
+/** S4-02A: a pre-owned machine on Vending Trader. */
+export function UsedMachineCard({ p, event }: { p: MachinePreview; event: string }) {
+  return <MachineCard p={p} event={event} base="/vending-trader" kind="used-machine" />;
 }
 
 export function SmartCoolerCard({ p, event }: { p: SmartCoolerPreview; event: string }) {

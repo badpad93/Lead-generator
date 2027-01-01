@@ -1,4 +1,6 @@
 import { LOCATION_TYPES, MACHINE_TYPES } from "@/lib/types";
+import { categoryForType } from "@/lib/vendingTrader/categories";
+import { conditionCopy } from "@/lib/vendingTrader/conditions";
 
 /**
  * Public marketplace previews (Sprint 3).
@@ -81,7 +83,10 @@ export interface PreviewGroup<T> {
 
 export interface MarketplacePreviews {
   locations: PreviewGroup<LocationPreview>;
+  /** New, manufacturer and unclassified equipment. */
   machines: PreviewGroup<MachinePreview>;
+  /** S4-02A Vending Trader: approved pre-owned machines. Never also in `machines`. */
+  usedMachines: PreviewGroup<MachinePreview>;
   smartCoolers: PreviewGroup<SmartCoolerPreview>;
   routes: PreviewGroup<RoutePreview>;
   locatorOpportunities: PreviewGroup<LocatorOpportunityPreview>;
@@ -89,7 +94,7 @@ export interface MarketplacePreviews {
 
 export function emptyPreviews(): MarketplacePreviews {
   const none = () => ({ count: 0, items: [] });
-  return { locations: none(), machines: none(), smartCoolers: none(), routes: none(), locatorOpportunities: none() };
+  return { locations: none(), machines: none(), usedMachines: none(), smartCoolers: none(), routes: none(), locatorOpportunities: none() };
 }
 
 // ─── field helpers ───────────────────────────────────────────────────
@@ -132,6 +137,10 @@ export function machineTypeLabels(v: unknown, max = 3): string[] {
 }
 
 const CONDITION_LABELS: Record<string, string> = { new: "New", used: "Used", refurbished: "Refurbished" };
+
+function conditionLabel(v: unknown): string | null {
+  return CONDITION_LABELS[String(v)] ?? conditionCopy(v)?.label ?? null;
+}
 
 /**
  * Only images we host: a site path, or a Supabase Storage URL. Anything else
@@ -189,10 +198,19 @@ export function toMachinePreview(row: Row): MachinePreview | null {
     id: row.id,
     title: makeModel || (typeLabel ? `${typeLabel} machine` : "Vending machine"),
     typeLabel,
-    condition: CONDITION_LABELS[String(row.condition)] ?? null,
+    condition: conditionLabel(row.condition),
     place: where,
     imageUrl: firstImage(row),
   };
+}
+
+/** A Vending Trader preview: the same public fields, named by its marketplace category. */
+export function toUsedMachinePreview(row: Row): MachinePreview | null {
+  const p = toMachinePreview(row);
+  if (!p) return null;
+  const { label } = categoryForType(row.machine_type);
+  const named = Boolean(text(row.machine_make) || text(row.machine_model));
+  return { ...p, title: named ? p.title : label, typeLabel: label };
 }
 
 export function toRoutePreview(row: Row): RoutePreview | null {

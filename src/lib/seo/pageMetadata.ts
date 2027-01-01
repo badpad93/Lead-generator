@@ -24,6 +24,10 @@ export function privatePageMetadata(title: string): Metadata {
   return { title, robots: { index: false, follow: false }, alternates: null };
 }
 
+const TRADER_TITLE = "Buy & Sell Used Vending Machines | Vending Trader";
+const TRADER_DESCRIPTION =
+  "Explore pre-owned vending machines and list your used vending equipment for sale through Vending Trader, powered by Vending Connector.";
+
 export const PUBLIC_PAGE_METADATA = {
   "/smart-coolers": publicPageMetadata(
     "/smart-coolers",
@@ -35,6 +39,16 @@ export const PUBLIC_PAGE_METADATA = {
     "Hire a Vending Locator",
     "Choose a locator (or any available specialist), tell us your location needs, and we'll start securing placements for your machines. Charged by the hour, billed weekly.",
   ),
+  // S4-02A: its own brand ends the title, so the template's is left off.
+  "/vending-trader": {
+    ...publicPageMetadata(
+      "/vending-trader",
+      "Buy & Sell Used Vending Machines",
+      TRADER_DESCRIPTION,
+    ),
+    title: { absolute: TRADER_TITLE },
+    ...socialMetadata({ title: TRADER_TITLE, description: TRADER_DESCRIPTION, path: "/vending-trader" }),
+  },
   "/careers": publicPageMetadata(
     "/careers",
     "Careers",

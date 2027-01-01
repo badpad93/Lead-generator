@@ -179,9 +179,10 @@ export default async function HomeMarketplace() {
         <div className="mt-10 grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-3">
           <LocationsFeature pv={pv.locations} />
           <EquipmentTile />
+          <CompactTile id="vending-trader" count={pv.usedMachines.count} />
           <CompactTile id="routes" count={pv.routes.count} />
           <CompactTile id="coffee" count={0} />
-          <CompactTile id="locators" count={pv.locatorOpportunities.count} wide />
+          <CompactTile id="locators" count={pv.locatorOpportunities.count} />
         </div>
         <Footer />
       </div>

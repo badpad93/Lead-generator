@@ -5,7 +5,7 @@
  * anonymous visitors). Copy describes what the platform actually does.
  */
 
-export type CategoryId = "locations" | "smart-coolers" | "machines" | "routes" | "coffee" | "locators";
+export type CategoryId = "locations" | "smart-coolers" | "machines" | "vending-trader" | "routes" | "coffee" | "locators";
 
 export interface MarketplaceCategory {
   id: CategoryId;
@@ -42,12 +42,21 @@ export const MARKETPLACE_CATEGORIES: readonly MarketplaceCategory[] = [
   },
   {
     id: "machines",
-    title: "Vending Machines",
-    blurb: "New and used machines from sellers and manufacturers, reviewed before they're listed.",
-    cta: "View Equipment",
+    title: "New Vending Machines",
+    blurb: "New machines from manufacturers and sellers, reviewed before they're listed.",
+    cta: "Shop New Machines",
     href: "/machines-for-sale",
     icon: "equipment",
     countLabel: (n) => plural(n, "machine listed", "machines listed"),
+  },
+  {
+    id: "vending-trader",
+    title: "Vending Trader",
+    blurb: "Buy and sell used vending machines. Every listing is reviewed before it's published.",
+    cta: "Explore Vending Trader",
+    href: "/vending-trader",
+    icon: "vending-trader",
+    countLabel: (n) => plural(n, "used machine listed", "used machines listed"),
   },
   {
     id: "routes",
