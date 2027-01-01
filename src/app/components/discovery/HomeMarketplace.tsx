@@ -117,14 +117,14 @@ function EquipmentTile() {
   );
 }
 
-function CompactTile({ id, count, wide = false }: { id: CategoryId; count: number; wide?: boolean }) {
+function CompactTile({ id, count }: { id: CategoryId; count: number }) {
   const c = categoryById(id);
   return (
     <TrackedLink
       href={c.href}
       event={EVENT}
       eventProps={{ category: id }}
-      className={`${TILE} col-span-2 flex-row sm:col-span-1 sm:flex-col ${wide ? "sm:col-span-2 lg:col-span-1" : ""}`}
+      className={`${TILE} min-w-0 flex-row sm:flex-col`}
       data-testid={`home-marketplace-${id}`}
     >
       <span className="ml-4 mt-5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-green-50 text-green-dark sm:mx-5">
@@ -179,6 +179,8 @@ export default async function HomeMarketplace() {
         <div className="mt-10 grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-3">
           <LocationsFeature pv={pv.locations} />
           <EquipmentTile />
+        </div>
+        <div className="mt-4 grid gap-4 sm:mt-5 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4">
           <CompactTile id="vending-trader" count={pv.usedMachines.count} />
           <CompactTile id="routes" count={pv.routes.count} />
           <CompactTile id="coffee" count={0} />
