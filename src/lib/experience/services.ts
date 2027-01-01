@@ -44,6 +44,7 @@ export const SERVICES: Service[] = [
     interests: ["purchase_equipment"],
     next: "/machines-for-sale",
     memberCta: "Browse machines for sale",
+    explore: { label: "Explore used machines", href: "/vending-trader" },
     audience: "operators",
   },
   {

@@ -33,8 +33,14 @@ describe("guest navigation links", () => {
     expect(items.map((i) => i.href)).not.toContain("/machines-for-sale");
   });
 
-  it("offers buying and selling in the marketplace", () => {
-    const market = guestNavigation().find((g) => g.label === "Marketplace")?.items?.map((i) => i.href) ?? [];
-    expect(market).toEqual(expect.arrayContaining(["/smart-coolers", "/explore#machines", "/routes-for-sale", "/post-machine"]));
+  it("keeps new equipment, used equipment and selling apart in the Equipment group", () => {
+    const group = (label: string) => guestNavigation().find((g) => g.label === label)?.items?.map((i) => [i.label, i.href]);
+    expect(group("Equipment")).toEqual([
+      ["Shop New Machines", "/explore#machines"],
+      ["AI Smart Coolers", "/smart-coolers"],
+      ["Vending Trader", "/vending-trader"],
+      ["Sell Your Machine", "/vending-trader/sell"],
+    ]);
+    expect(group("Marketplace")?.map(([, href]) => href)).toEqual(["/routes-for-sale", "/browse-requests", "/browse-operators"]);
   });
 });

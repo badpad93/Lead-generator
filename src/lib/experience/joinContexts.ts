@@ -38,6 +38,25 @@ const CONTEXTS: Entry[] = [
     intent: "location-marketplace",
     useCase: "location-marketplace",
   },
+  // S4-02A Vending Trader. Selling comes first: its path is the more specific.
+  {
+    id: "trader-sell",
+    prefixes: ["/vending-trader/sell"],
+    headline: "Sell Your Vending Machine",
+    lead: "Create a free account to list your pre-owned vending equipment.",
+    benefits: ["Submit your machine's details and photos", "Our team reviews every listing before it's published", "Follow your listing from your account"],
+    intent: null,
+    useCase: "equipment",
+  },
+  {
+    id: "trader",
+    prefixes: ["/vending-trader"],
+    headline: "Explore Used Vending Machines",
+    lead: "Create a free account to see pre-owned machines in full and ask about the ones you like.",
+    benefits: ["See prices, photos and details", "Search by category, price and state", "Ask about a machine"],
+    intent: "equipment",
+    useCase: "equipment",
+  },
   {
     id: "equipment",
     prefixes: ["/machines-for-sale", "/post-machine"],

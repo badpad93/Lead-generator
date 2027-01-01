@@ -8,7 +8,7 @@ import { joinContextFor } from "./joinContexts";
 import type { SignupIntent } from "./returnPath";
 
 export type WizardTopic =
-  | "machines" | "financing" | "locations" | "business" | "routes" | "locator" | "coffee" | "website" | "general";
+  | "machines" | "trader" | "selling" | "financing" | "locations" | "business" | "routes" | "locator" | "coffee" | "website" | "general";
 
 export interface WizardCopy {
   topic: WizardTopic;
@@ -25,6 +25,16 @@ const COPY: Record<WizardTopic, Omit<WizardCopy, "topic">> = {
     lead: "Create your free account to browse vending machines, compare equipment and explore purchasing options.",
     done: "Let's find your next vending machine.",
     destination: "the equipment you were viewing",
+  },
+  trader: {
+    lead: "Create your free account to browse pre-owned vending machines and ask about the ones you like.",
+    done: "Let's find your next machine on Vending Trader.",
+    destination: "Vending Trader",
+  },
+  selling: {
+    lead: "Create your free account to list your used vending machine for sale.",
+    done: "Let's get your machine listed.",
+    destination: "your machine listing",
   },
   financing: {
     lead: "Create your free account to explore financing options and begin your application.",
@@ -71,6 +81,8 @@ const COPY: Record<WizardTopic, Omit<WizardCopy, "topic">> = {
 /** Destination context (joinContexts id) → topic. */
 const BY_CONTEXT: Record<string, WizardTopic> = {
   equipment: "machines",
+  trader: "trader",
+  "trader-sell": "selling",
   financing: "financing",
   locations: "locations",
   "location-services": "locations",

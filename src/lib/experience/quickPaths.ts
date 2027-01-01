@@ -19,6 +19,6 @@ export const QUICK_PATHS: QuickPath[] = [
   { id: "financing", label: "Get financing", href: "/services/financing", icon: "financing" },
   { id: "locations", label: "Find locations", href: "/explore#locations", icon: "location-marketplace" },
   { id: "vending", label: "Vending for my business", href: "/get-vending", icon: "business-vending" },
-  { id: "sell", label: "Sell equipment", href: "/post-machine", icon: "equipment" },
+  { id: "sell", label: "Sell equipment", href: "/vending-trader/sell", icon: "equipment" },
   { id: "locator", label: "Become a locator", href: "/become-a-locator", icon: "locators" },
 ];

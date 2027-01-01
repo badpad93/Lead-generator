@@ -6,14 +6,13 @@
  */
 import { revalidateTag, unstable_cache } from "next/cache";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { TRADER_CACHE_TAG } from "../cacheTag";
 import { onlyResale } from "../classification";
 import { TRADER_CATEGORIES, categoryForType, inCategory, type TraderCategoryId } from "../categories";
 import type { TraderFilters } from "../filters";
 import { CARD_COLUMNS, DETAIL_COLUMNS, toCard, toDetail, type TraderCard, type TraderDetail } from "../listing";
 
 export const PAGE_SIZE = 12;
-/** Cached public figures (never listings a visitor's session unlocked). */
-export const TRADER_CACHE_TAG = "vending-trader";
 const REVALIDATE_SECONDS = 300;
 const RELATED = 3;
 const UNKNOWN_PLACE = '("","Unknown","unknown")';
