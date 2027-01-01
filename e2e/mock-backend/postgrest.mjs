@@ -22,8 +22,13 @@ function coerce(b, sample) {
 
 function likeMatch(a, pattern, insensitive) {
   if (a == null) return false;
-  const re = new RegExp(`^${pattern.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/[*%]/g, ".*")}$`, insensitive ? "i" : "");
-  return re.test(String(a));
+  // % and * match anything, _ one character; a backslash makes the next one literal.
+  const source = pattern.replace(/\\(.)|[*%]|_|[.+?^${}()|[\]]/g, (m, escaped) => {
+    if (escaped) return escaped.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if (m === "%" || m === "*") return ".*";
+    return m === "_" ? "." : `\\${m}`;
+  });
+  return new RegExp(`^${source}$`, insensitive ? "i" : "").test(String(a));
 }
 
 function isMatch(a, b) {
@@ -37,6 +42,15 @@ function parseList(raw) {
   return raw.replace(/^\(|\)$/g, "").split(",").map((s) => s.trim().replace(/^"|"$/g, ""));
 }
 
+/** Values usually arrive decoded already; a literal % (ilike.%term%) is not an escape. */
+function decode(value) {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
 const RESERVED = new Set(["select", "order", "limit", "offset", "or", "and", "on_conflict", "columns"]);
 
 function parseCondition(col, expr) {
@@ -44,7 +58,7 @@ function parseCondition(col, expr) {
   const body = negate ? expr.slice(4) : expr;
   const dot = body.indexOf(".");
   const op = body.slice(0, dot);
-  const value = decodeURIComponent(body.slice(dot + 1));
+  const value = decode(body.slice(dot + 1));
   const fn = OPS[op];
   if (!fn) return () => true;
   return (row) => negate !== fn(row[col], value);
@@ -118,11 +132,28 @@ function compare(a, b) {
   return a > b ? 1 : -1;
 }
 
+/** -1, 0 or 1 when either side is null; undefined when neither is. */
+function compareNulls(x, y, nullsFirst) {
+  if (x !== null && y !== null) return undefined;
+  if (x === y) return 0;
+  return (x === null) === nullsFirst ? -1 : 1;
+}
+
+/** One "column.direction.nullsfirst|nullslast" term, with PostgreSQL's null defaults. */
+function orderTerm(term) {
+  const [col, ...mods] = term.split(".");
+  const sign = mods.includes("desc") ? -1 : 1;
+  const nullsFirst = mods.includes("nullsfirst") || (sign === -1 && !mods.includes("nullslast"));
+  return (a, b) => {
+    const [x, y] = [a[col] ?? null, b[col] ?? null];
+    return compareNulls(x, y, nullsFirst) ?? sign * compare(x, y);
+  };
+}
+
 function sortRows(rows, order) {
   if (!order) return rows;
-  const [col, dir] = order.split(",")[0].split(".");
-  const sign = dir === "desc" ? -1 : 1;
-  return [...rows].sort((a, b) => sign * compare(a[col], b[col]));
+  const terms = order.split(",").map(orderTerm);
+  return [...rows].sort((a, b) => terms.reduce((sign, t) => sign || t(a, b), 0));
 }
 
 export function selectRows(table, params) {
