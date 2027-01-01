@@ -235,7 +235,12 @@ export function renderOutreachEmail(template: TemplateKey, input: RenderInput): 
     `Unsubscribe from these emails: ${unsubscribe}`,
   ].join("\n\n");
 
-  return { template, templateVersion: `apex.${template}.v${def.version}`, subject: def.subject, html, text, assets: [...def.assets] };
+  return { template, templateVersion: templateVersionId(template), subject: def.subject, html, text, assets: [...def.assets] };
+}
+
+/** The stored id of the current approved copy, e.g. `apex.welcome.v1`. */
+export function templateVersionId(template: TemplateKey): string {
+  return `apex.${template}.v${TEMPLATES[template].version}`;
 }
 
 export function templateAssets(template: TemplateKey): AssetKey[] {

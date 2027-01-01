@@ -52,7 +52,9 @@ export type PlatformFlagKey =
   | "assistant.checkout_public_enabled"
   // REV-03: publish new location requests to the placement marketplace at
   // intake. Off unless an admin turns it on (decision pending).
-  | "marketplace.publish_location_requests";
+  | "marketplace.publish_location_requests"
+  // Apex founder outreach email (migration 20270101200000). Off by default.
+  | "outreach.apex_enabled";
 
 /** Back-compat alias — existing storefront callers keep compiling. */
 export type StorefrontFlagKey = PlatformFlagKey;
