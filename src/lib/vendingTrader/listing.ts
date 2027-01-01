@@ -42,7 +42,8 @@ export interface TraderDetail extends TraderCard {
   quantity: number;
   cardReader: boolean;
   install: boolean;
-  deliveryFeeCents: number | null;
+  /** What the seller says delivery costs, in dollars. */
+  deliveryFee: number | null;
 }
 
 function text(v: unknown): string | null {
@@ -126,6 +127,11 @@ function specs(row: Row): SpecItem[] {
   return all.flatMap(([label, value]) => (value ? [{ label, value }] : []));
 }
 
+function sellerFee(row: Row): number | null {
+  const cents = positive(row.delivery_fee_cents);
+  return row.includes_delivery === true && cents !== null ? cents / 100 : null;
+}
+
 export function toDetail(row: Row): TraderDetail {
   return {
     ...toCard(row),
@@ -138,7 +144,7 @@ export function toDetail(row: Row): TraderDetail {
     quantity: positive(row.quantity) ?? 1,
     cardReader: row.includes_card_reader === true,
     install: row.includes_install === true,
-    deliveryFeeCents: positive(row.delivery_fee_cents),
+    deliveryFee: sellerFee(row),
   };
 }
 

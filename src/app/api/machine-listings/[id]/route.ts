@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { canReadListing } from "@/lib/machineListings/access";
 import { pickPublicMachineListing } from "@/lib/machineListings/publicShape";
 
 /** GET /api/machine-listings/[id] — fetch a single machine listing by ID */
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
@@ -19,7 +20,8 @@ export async function GET(
     .eq("id", id)
     .single();
 
-  if (error || !data) {
+  // S4-02A: a listing the caller may not read is reported as not found.
+  if (error || !data || !(await canReadListing(req, data))) {
     return NextResponse.json({ error: "Listing not found" }, { status: 404 });
   }
 

@@ -4,6 +4,7 @@ import { createMachineListingSchema } from "@/lib/schemas";
 import { getUserIdFromRequest } from "@/lib/apiAuth";
 import { sanitizeSearch } from "@/lib/sanitizeSearch";
 import { sendFormConfirmationEmails } from "@/lib/confirmationEmail";
+import { exceptResale } from "@/lib/vendingTrader/classification";
 import { contactRequiredResponse } from "@/lib/registration/contactGateApi";
 
 const PAGE_SIZE = 12;
@@ -115,6 +116,9 @@ export async function GET(req: NextRequest) {
     .neq("state", "Unknown")
     .neq("city", "unknown")
     .neq("state", "unknown");
+
+  // S4-02A: pre-owned resale machines need an account, as their pages do.
+  if (!(await getUserIdFromRequest(req))) query = exceptResale(query);
 
   if (search) {
     const s = sanitizeSearch(search);
