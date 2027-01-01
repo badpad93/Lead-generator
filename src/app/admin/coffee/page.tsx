@@ -25,6 +25,7 @@ import {
   Play,
   RefreshCw,
   DollarSign,
+  FileSignature,
   Settings as SettingsIcon,
 } from "lucide-react";
 import { createBrowserClient } from "@/lib/supabase";
@@ -987,6 +988,14 @@ export default function AdminCoffeePage() {
           >
             <DollarSign className="h-4 w-4" />
             Manage Tier Pricing
+          </Link>
+          <Link
+            href="/admin/coffee/agreements"
+            className="inline-flex items-center gap-2 rounded-xl border border-emerald-600 px-4 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-50 transition-colors"
+            title="Countersign coffee supply agreements that operators have signed"
+          >
+            <FileSignature className="h-4 w-4" />
+            Supply Agreements
           </Link>
         </div>
       </div>

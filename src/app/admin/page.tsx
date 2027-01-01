@@ -42,6 +42,7 @@ import LocationServicesManager from "./LocationServicesManager";
 import { BuyerInquiries, ClassFilterBar, ConditionSelect, EquipmentClassBadge, filterByClass, type ClassFilter } from "./MachineListingTools";
 import LocatorReviewCell from "./LocatorReviewCell";
 import ConversionsManager from "./ConversionsManager";
+import CountersignQueueBanner from "./CountersignQueueBanner";
 import Link from "next/link";
 import { createBrowserClient } from "@/lib/supabase";
 import {
@@ -4781,6 +4782,7 @@ export default function AdminPage() {
       </div>
 
       <div className="mx-auto max-w-[1400px] px-4 py-5 sm:py-8 sm:px-6 lg:px-8">
+        <CountersignQueueBanner />
         {/* Tabs */}
         <div className="mb-8 flex flex-wrap gap-1 rounded-xl border border-gray-200 bg-white p-1 shadow-sm">
           {tabs.map((tab) => {

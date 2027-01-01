@@ -83,6 +83,21 @@ const FILTER_OPTIONS = [
 
 type AgreementTab = "machine_purchase" | "location_placement";
 
+/**
+ * Links such as the admin countersign banner open the list pre-filtered:
+ * /sales/agreements?status=partially_signed&type=machine_purchase.
+ * Only known values are accepted.
+ */
+function filtersFromUrl(search: string): { status?: string; tab?: AgreementTab } {
+  const params = new URLSearchParams(search);
+  const status = params.get("status") ?? "";
+  const type = params.get("type");
+  return {
+    status: FILTER_OPTIONS.some((o) => o.value === status) ? status : undefined,
+    tab: type === "machine_purchase" || type === "location_placement" ? type : undefined,
+  };
+}
+
 function formatStatus(s: string): string {
   return s.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
@@ -100,6 +115,10 @@ export default function AgreementsListPage() {
   useEffect(() => {
     const supabase = createBrowserClient();
     supabase.auth.getSession().then(({ data: { session } }) => {
+      // Set together with the token, so the first fetch already uses them.
+      const fromUrl = filtersFromUrl(window.location.search);
+      if (fromUrl.status) setFilter(fromUrl.status);
+      if (fromUrl.tab) setTab(fromUrl.tab);
       if (session?.access_token) setToken(session.access_token);
     });
   }, []);
