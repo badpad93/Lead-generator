@@ -47,7 +47,7 @@ export function SupplierHome({ h }: { h: HomeSummary }) {
     <div className="grid gap-4 lg:grid-cols-2" data-testid="home-supplier">
       {h.capabilities.includes("supplier") ? <SupplierOrders count={s.openOrders} /> : <SupplierApplication status={s.status} />}
       <Section title="Resources">
-        <QuickLinks links={[{ label: "Machines for sale", href: "/machines-for-sale" }, { label: "How it works", href: "/how-it-works" }]} />
+        <QuickLinks links={[{ label: "Shop new machines", href: "/explore#machines" }, { label: "How it works", href: "/how-it-works" }]} />
       </Section>
     </div>
   );

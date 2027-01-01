@@ -10,21 +10,22 @@ import type { GoalKey } from "./goals";
 export type OpportunityCategory = keyof MarketplacePreviews;
 
 const GOAL_CATEGORIES: Record<GoalKey, OpportunityCategory[]> = {
-  start_business: ["smartCoolers", "machines", "locations"],
-  grow_business: ["locations", "routes", "machines"],
-  purchase_equipment: ["smartCoolers", "machines"],
+  start_business: ["smartCoolers", "machines", "usedMachines", "locations"],
+  grow_business: ["locations", "usedMachines", "routes", "machines"],
+  purchase_equipment: ["smartCoolers", "usedMachines", "machines"],
   obtain_financing: ["machines", "smartCoolers"],
   sell_equipment: [],
   get_vending_services: [],
   become_locator: ["locatorOpportunities"],
   become_supplier: [],
   coffee_services: [],
-  explore_platform: ["locations", "machines", "smartCoolers", "routes"],
+  explore_platform: ["locations", "machines", "smartCoolers", "usedMachines", "routes"],
 };
 
 export const CATEGORY_META: Record<OpportunityCategory, { title: string; href: string; cta: string }> = {
   locations: { title: "Locations looking for vending", href: "/browse-requests", cta: "Browse all locations" },
-  machines: { title: "Machines for sale", href: "/machines-for-sale", cta: "Browse all machines" },
+  usedMachines: { title: "Used machines on Vending Trader", href: "/vending-trader/browse", cta: "Browse used machines" },
+  machines: { title: "New vending machines", href: "/machines-for-sale", cta: "Shop new machines" },
   smartCoolers: { title: "AI smart coolers", href: "/smart-coolers", cta: "See smart coolers" },
   routes: { title: "Routes for sale", href: "/routes-for-sale", cta: "Browse all routes" },
   locatorOpportunities: { title: "Operators looking for locations", href: "/services/locators", cta: "Learn about locating" },

@@ -61,8 +61,9 @@ function NewOperator({ h, op, guided }: { h: HomeSummary; op: Op; guided: boolea
           <QuickLinks
             links={[
               { label: "How Vending Connector works", href: "/how-it-works" },
-              { label: "Smart coolers", href: "/smart-coolers" },
-              { label: "Machines for sale", href: "/machines-for-sale" },
+              { label: "AI smart coolers", href: "/smart-coolers" },
+              { label: "Shop new machines", href: "/explore#machines" },
+              { label: "Vending Trader: used machines", href: "/vending-trader" },
               { label: "Find businesses to pitch", href: "/tools/lead-generator" },
             ]}
           />
@@ -101,6 +102,16 @@ function EstablishedOperator({ op }: { op: Op }) {
           <OpportunitiesCard op={op} />
         </div>
       </div>
+      <Section title="Equipment">
+        <QuickLinks
+          links={[
+            { label: "Explore pre-owned equipment", href: "/vending-trader/browse" },
+            { label: "Sell a machine", href: "/vending-trader/sell" },
+            { label: "My machine listings", href: "/my-listings#machines" },
+            { label: "Shop new machines", href: "/explore#machines" },
+          ]}
+        />
+      </Section>
     </div>
   );
 }

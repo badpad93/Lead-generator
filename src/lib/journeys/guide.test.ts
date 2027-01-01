@@ -17,6 +17,8 @@ describe("S4-01C intent recognition", () => {
   it("maps signup intent and original destination to a goal", () => {
     expect(goalFromIntent("financing", null)).toBe("obtain_financing");
     expect(goalFromIntent(null, "/machines-for-sale/abc")).toBe("purchase_equipment");
+    expect(goalFromIntent(null, "/vending-trader/browse?state=TX")).toBe("purchase_equipment");
+    expect(goalFromIntent(null, "/vending-trader/sell")).toBe("sell_equipment");
     expect(goalFromIntent(null, "/post-route")).toBe("sell_equipment");
     expect(goalFromIntent(null, "/placement/onboarding")).toBe("become_locator");
     expect(goalFromIntent(null, "/coffeeshop")).toBeNull();
@@ -104,9 +106,14 @@ describe("S4-01C next action", () => {
 
 describe("S4-01C opportunities", () => {
   it("maps goals to categories deterministically and shows only live inventory", () => {
-    expect(categoriesFor(["purchase_equipment", "grow_business"])).toEqual(["smartCoolers", "machines", "locations", "routes"]);
+    expect(categoriesFor(["purchase_equipment", "grow_business"])).toEqual(["smartCoolers", "usedMachines", "machines", "locations", "routes"]);
     expect(categoriesFor(["sell_equipment"])).toEqual([]);
     expect(selectOpportunities(["grow_business"], emptyPreviews())).toEqual([]);
+    const previews = emptyPreviews();
+    previews.usedMachines = { count: 3, items: [{ id: "u1", title: "AMS 39", typeLabel: null, condition: "Good", place: "TX", imageUrl: null }] };
+    expect(selectOpportunities(["purchase_equipment"], previews)).toEqual([
+      { category: "usedMachines", title: "Used machines on Vending Trader", href: "/vending-trader/browse", cta: "Browse used machines", count: 3 },
+    ]);
   });
 });
 

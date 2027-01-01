@@ -54,19 +54,21 @@ test.describe("homepage and navigation", () => {
     await expect(page).toHaveURL("/services/financing");
     await page.goto("/");
     await bar.locator('[data-path="sell"]').click();
-    await expect(page).toHaveURL(/\/signup\?intent=[a-z-]+&next=%2Fpost-machine$/);
+    await expect(page).toHaveURL(/\/signup\?intent=[a-z-]+&next=%2Fvending-trader%2Fsell$/);
     await expect(page.getByTestId("onboarding-wizard")).toBeVisible();
   });
 
-  test("the guest marketplace menu offers buying, selling and routes, with no dead ends", async ({ page, blockedRequests: _blocked }) => {
+  test("the guest menus offer new and used equipment, selling and routes, with no dead ends", async ({ page, blockedRequests: _blocked }) => {
     await page.setViewportSize(DESKTOP);
     await page.goto("/how-it-works");
     const nav = page.getByTestId("primary-nav");
     await nav.getByRole("button", { name: "Marketplace" }).click();
     await expect(nav.getByRole("link", { name: /^Routes for Sale/ })).toHaveAttribute("href", "/routes-for-sale");
-    await expect(nav.getByRole("link", { name: /^Sell a Machine/ })).toHaveAttribute("href", "/post-machine");
-    await nav.getByRole("link", { name: /^Machines for Sale/ }).click();
-    // Pre-owned listings preview publicly instead of a sign-up wall.
+    await nav.getByRole("button", { name: "Equipment" }).click();
+    await expect(nav.getByRole("link", { name: /^Vending Trader/ })).toHaveAttribute("href", "/vending-trader");
+    await expect(nav.getByRole("link", { name: /^Sell Your Machine/ })).toHaveAttribute("href", "/vending-trader/sell");
+    await nav.getByRole("link", { name: /^Shop New Machines/ }).click();
+    // New listings preview publicly instead of a sign-up wall.
     await expect(page).toHaveURL("/explore#machines");
     await expect(page.getByTestId("explore-machines")).toBeVisible();
   });
@@ -183,7 +185,7 @@ test.describe("dashboard command center", () => {
   });
 
   const PAIRINGS: Array<[Persona, string, string[]]> = [
-    ["newOperator", "purchase_equipment", ["financing", "location_help", "website"]],
+    ["newOperator", "purchase_equipment", ["financing", "vending_trader", "location_help"]],
     ["business", "get_vending_services", ["smart_coolers", "workplace_coffee", "operators"]],
     ["newOperator", "explore_platform", ["equipment", "financing", "locations"]],
   ];
