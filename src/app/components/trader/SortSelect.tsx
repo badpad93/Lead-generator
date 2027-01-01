@@ -19,7 +19,7 @@ export default function SortSelect({ filters, scope = "phone" }: { filters: Trad
   };
   return (
     <div className="flex items-center gap-2">
-      <label htmlFor={`${scope}-sort`} className="sr-only whitespace-nowrap text-sm font-semibold text-navy lg:not-sr-only">Sort by</label>
+      <label htmlFor={`${scope}-sort`} className="sr-only whitespace-nowrap text-sm font-semibold text-navy lg:not-sr-only lg:whitespace-nowrap">Sort by</label>
       <select id={`${scope}-sort`} value={value} onChange={(e) => change(e.target.value)} aria-busy={pending} className={FIELD}>
         {Object.entries(SORTS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
       </select>

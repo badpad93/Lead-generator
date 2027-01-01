@@ -101,7 +101,7 @@ export function MachineCard({ p, event, base = "/machines-for-sale", kind = "mac
     <TrackedLink href={`${base}/${p.id}`} event={event} eventProps={{ kind }} className={CARD} data-testid={`preview-${kind}`}>
       <Photo src={p.imageUrl} alt={p.title} />
       <div className="flex flex-1 flex-col gap-2 p-4">
-        <h3 className="line-clamp-2 font-semibold text-navy">{p.title}</h3>
+        <h3 className="line-clamp-2 break-words font-semibold text-navy">{p.title}</h3>
         <div className="flex flex-wrap gap-1.5">
           {p.condition && <Chip tone="green">{p.condition}</Chip>}
           {p.typeLabel && <Chip>{p.typeLabel}</Chip>}

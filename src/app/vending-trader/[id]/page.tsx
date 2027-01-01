@@ -45,7 +45,7 @@ function Summary({ m }: { m: TraderDetail }) {
     <section className={`${CARD} p-5 sm:p-6`} aria-label="Summary" data-testid="trader-summary">
       <p className="text-sm font-semibold text-green-dark">{m.category}</p>
       <h1 className="mt-1 break-words text-2xl font-bold tracking-tight text-navy">{m.title}</h1>
-      {m.makeModel && m.makeModel !== m.title && <p className="mt-1 text-gray-600">{m.makeModel}</p>}
+      {m.makeModel && m.makeModel !== m.title && <p className="mt-1 break-words text-gray-600">{m.makeModel}</p>}
       <p className="mt-4 text-3xl font-bold text-navy">{formatPrice(m.price)}</p>
       <p className="text-sm text-gray-500">{m.price === null ? "The seller hasn't set a price." : "Seller's asking price"}</p>
       <Terms m={m} />
@@ -136,7 +136,7 @@ export default async function TraderListingPage({ params, searchParams }: Props)
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />{back === BROWSE_PATH ? "All used machines" : "Back to results"}
           </Link>
         </div>
-        <div className="mt-4 grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start lg:gap-8">
+        <div className="mt-4 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start lg:gap-8">
           <Gallery images={m.images} title={m.title} />
           <div className="lg:sticky lg:top-20 lg:row-span-2"><Summary m={m} /></div>
           <div className="min-w-0 space-y-6">

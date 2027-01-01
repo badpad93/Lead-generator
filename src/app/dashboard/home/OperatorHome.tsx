@@ -61,7 +61,7 @@ function NewOperator({ h, op, guided }: { h: HomeSummary; op: Op; guided: boolea
           <QuickLinks
             links={[
               { label: "How Vending Connector works", href: "/how-it-works" },
-              { label: "AI smart coolers", href: "/smart-coolers" },
+              { label: "Smart coolers", href: "/smart-coolers" },
               { label: "Shop new machines", href: "/explore#machines" },
               { label: "Vending Trader: used machines", href: "/vending-trader" },
               { label: "Find businesses to pitch", href: "/tools/lead-generator" },

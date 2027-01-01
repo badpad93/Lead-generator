@@ -121,7 +121,7 @@ export function Available({ used }: { used: MarketplacePreviews["usedMachines"] 
           <>
             <p className="mt-2 text-gray-600">The latest pre-owned machines approved for Vending Trader.</p>
             <ul className="mt-6 grid gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
-              {used.items.map((p) => <li key={p.id}><UsedMachineCard p={p} event={EVENT} /></li>)}
+              {used.items.map((p) => <li key={p.id} className="min-w-0"><UsedMachineCard p={p} event={EVENT} /></li>)}
             </ul>
             <Link href={BROWSE_PATH} className={`${NAVY} mt-8 w-full sm:w-auto`}>
               Browse Used Machines <ArrowRight className="h-4 w-4" aria-hidden="true" />

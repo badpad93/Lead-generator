@@ -28,7 +28,7 @@ export async function recordInquiry({ userId, listingId, input }: NewInquiry): P
   if (open.error) throw new Error(open.error.message);
   if (open.data.some((r) => r.message === message)) return "duplicate";
   if (open.data.length >= MAX_OPEN_INQUIRIES) return "limit";
-  const { error } = await supabaseAdmin.from("commerce_listing_inquiries").insert({ user_id: userId, machine_listing_id: listingId, message });
+  const { error } = await supabaseAdmin.from("commerce_listing_inquiries").insert({ user_id: userId, machine_listing_id: listingId, message, status: "new" });
   if (error) throw new Error(error.message);
   return "created";
 }
