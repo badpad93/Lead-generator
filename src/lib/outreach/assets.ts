@@ -23,13 +23,15 @@ export interface AssetSpec {
   sha256: string | null;
   /** Inline images only. */
   contentId?: string;
+  /** Owner hold: blocks every email that needs this file, even once pinned. */
+  hold?: string;
 }
 
 export const ASSET_MANIFEST: Record<AssetKey, AssetSpec> = {
   signature: { key: "signature", filename: "James Padden Signature.png", contentType: "image/png", version: "v1", bytes: null, sha256: null, contentId: SIGNATURE_CONTENT_ID },
   program_booklet: { key: "program_booklet", filename: "Apex Program Booklet.pdf", contentType: "application/pdf", version: "v1", bytes: null, sha256: null },
   vendera_spec: { key: "vendera_spec", filename: "VendEra Spec Sheet.png", contentType: "image/png", version: "v1", bytes: null, sha256: null },
-  umwsb_application: { key: "umwsb_application", filename: "UMWSB Financing Application.pdf", contentType: "application/pdf", version: "v1", bytes: null, sha256: null },
+  umwsb_application: { key: "umwsb_application", filename: "UMWSB Financing Application.pdf", contentType: "application/pdf", version: "v1", bytes: null, sha256: null, hold: "Confirm the current blank lender-approved application: the supplied copy differs from the repository copy and answers the broker compensation question." },
 };
 
 /**
@@ -40,7 +42,7 @@ export const ASSET_MANIFEST: Record<AssetKey, AssetSpec> = {
 export const MAX_TOTAL_ATTACHMENT_BYTES = 14 * 1024 * 1024;
 
 export type AssetProblem =
-  | { key: AssetKey; code: "missing" | "not_pinned" | "size_mismatch" | "checksum_mismatch" | "wrong_type" }
+  | { key: AssetKey; code: "owner_hold" | "missing" | "not_pinned" | "size_mismatch" | "checksum_mismatch" | "wrong_type" }
   | { key: null; code: "total_too_large" };
 
 export interface OutreachAttachment {
@@ -66,13 +68,33 @@ export function sha256Hex(bytes: Uint8Array): string {
 
 type FileProblem = Exclude<AssetProblem, { key: null }>["code"];
 
+/** Blocked by the manifest itself, before any bytes are read. */
+function specProblem({ hold, bytes, sha256 }: AssetSpec): "owner_hold" | "not_pinned" | null {
+  if (hold) return "owner_hold";
+  return bytes && sha256 ? null : "not_pinned";
+}
+
 /** What is wrong with one file, or null when it is exactly the approved file. */
 function fileProblem(spec: AssetSpec, bytes: Uint8Array | null | undefined): FileProblem | null {
-  if (!spec.bytes || !spec.sha256) return "not_pinned";
+  const blocked = specProblem(spec);
+  if (blocked) return blocked;
   if (!bytes || bytes.length === 0) return "missing";
   if (bytes.length !== spec.bytes) return "size_mismatch";
   if (sha256Hex(bytes) !== spec.sha256) return "checksum_mismatch";
   return looksLike(spec.contentType, bytes) ? null : "wrong_type";
+}
+
+/**
+ * Each email's own file blockers, from the manifest alone. One unavailable
+ * file holds only the emails that carry it.
+ */
+export function templateFileBlockers(manifest: Record<AssetKey, AssetSpec> = ASSET_MANIFEST): Record<TemplateKey, AssetProblem[]> {
+  const blockers = (template: TemplateKey) =>
+    templateAssets(template).flatMap((key): AssetProblem[] => {
+      const code = specProblem(manifest[key]);
+      return code ? [{ key, code }] : [];
+    });
+  return { welcome: blockers("welcome"), meeting_confirmed: blockers("meeting_confirmed"), post_intro: blockers("post_intro") };
 }
 
 /**
