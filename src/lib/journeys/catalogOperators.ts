@@ -156,7 +156,7 @@ export const SELL_EQUIPMENT: JourneyDefinition = {
     profileStep("Complete your account information"),
     {
       id: "requirements", title: "Review listing requirements", description: "What a machine or route listing needs before our team reviews it.",
-      href: "/post-machine", cta: "See the listing form", milestone: "reviewed_listing_requirements", sources: ["listings"], evaluate: listingSubmitted,
+      href: "/vending-trader/sell", cta: "See what to prepare", milestone: "reviewed_listing_requirements", sources: ["listings"], evaluate: listingSubmitted,
     },
     {
       id: "create", title: "Create and submit your listing", description: "Post a machine or a route. Every listing is reviewed before it goes live.",

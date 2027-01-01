@@ -36,6 +36,8 @@ const INTENT_GOALS: Record<string, GoalKey> = {
 const PATH_GOALS: Array<[string, GoalKey]> = [
   ["/financing", "obtain_financing"],
   ["/machines-for-sale", "purchase_equipment"],
+  ["/vending-trader/sell", "sell_equipment"],
+  ["/vending-trader", "purchase_equipment"],
   ["/smart-coolers", "purchase_equipment"],
   ["/request-location", "grow_business"],
   ["/browse-requests", "grow_business"],

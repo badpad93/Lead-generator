@@ -14,8 +14,8 @@ const input = (goals: GoalKey[], over: Partial<RelatedInput> = {}): RelatedInput
 const ids = (i: RelatedInput) => relatedServices(i).map((r) => r.id);
 
 describe("related services", () => {
-  it("pairs equipment buyers with financing, location help and websites", () => {
-    expect(ids(input(["purchase_equipment"]))).toEqual(["financing", "location_help", "website"]);
+  it("pairs equipment buyers with financing, Vending Trader and location help", () => {
+    expect(ids(input(["purchase_equipment"]))).toEqual(["financing", "vending_trader", "location_help"]);
   });
 
   it("pairs business customers with smart coolers, workplace coffee and operators", () => {

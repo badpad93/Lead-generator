@@ -24,7 +24,8 @@ const footerColumns = [
   {
     title: "Marketplace",
     links: [
-      { label: "Machines for Sale", href: "/machines-for-sale" },
+      { label: "Shop New Machines", href: "/explore" },
+      { label: "Vending Trader", href: "/vending-trader" },
       { label: "Locations for Sale", href: "/browse-requests" },
       { label: "Routes for Sale", href: "/routes-for-sale" },
       { label: "Operator Directory", href: "/browse-operators" },

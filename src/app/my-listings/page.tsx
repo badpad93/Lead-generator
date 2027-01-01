@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { getAccessToken } from "@/lib/auth";
 import { US_STATES } from "@/lib/types";
+import MyMachines from "./MyMachines";
 
 interface UserListing {
   id: string;
@@ -184,7 +185,7 @@ function MyListingsContent() {
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">My Listings</h1>
-          <p className="text-gray-500 text-sm mt-1">Post leads, locations, or routes for sale on the marketplace</p>
+          <p className="text-gray-500 text-sm mt-1">Your machines, leads, locations and routes on the marketplace</p>
         </div>
         <button
           onClick={() => setShowCreate(true)}
@@ -194,6 +195,9 @@ function MyListingsContent() {
         </button>
       </div>
 
+      <MyMachines />
+
+      <h2 className="mb-3 text-lg font-bold text-navy">Leads, locations and routes</h2>
       <div className="mb-6 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3">
         <p className="text-blue-800 text-sm">
           When your listing sells, VendingConnector takes a 15% platform fee and the remaining 85% is paid out to you via your preferred payout method.

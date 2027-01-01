@@ -39,6 +39,7 @@ import SmartCoolersManager from "./SmartCoolersManager";
 import VendingBrandsManager from "./VendingBrandsManager";
 import MachineOrdersManager from "./MachineOrdersManager";
 import LocationServicesManager from "./LocationServicesManager";
+import { BuyerInquiries, ClassFilterBar, ConditionSelect, EquipmentClassBadge, filterByClass, type ClassFilter } from "./MachineListingTools";
 import LocatorReviewCell from "./LocatorReviewCell";
 import ConversionsManager from "./ConversionsManager";
 import Link from "next/link";
@@ -3342,6 +3343,9 @@ interface MachineListingRow {
   admin_notes: string | null;
   buy_now_enabled: boolean;
   buy_now_price: number | null;
+  manufacturer_partner_id?: string | null;
+  brand_id?: string | null;
+  wholesale_price_cents?: number | null;
   created_at: string;
   profiles?: { id: string; full_name: string; email: string } | null;
 }
@@ -3359,11 +3363,14 @@ function MachineListingsManager({
   const [editForm, setEditForm] = useState({
     title: "",
     status: "",
+    condition: "",
     asking_price: "",
     admin_notes: "",
     buy_now_enabled: false,
     buy_now_price: "",
   });
+  const [classFilter, setClassFilter] = useState<ClassFilter>("all");
+  const shown = filterByClass(listings, classFilter);
   const [saving, setSaving] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<MachineListingRow | null>(
     null
@@ -3394,6 +3401,7 @@ function MachineListingsManager({
     setEditForm({
       title: listing.title,
       status: listing.status,
+      condition: listing.condition || "",
       asking_price:
         listing.asking_price != null ? String(listing.asking_price) : "",
       admin_notes: listing.admin_notes || "",
@@ -3416,6 +3424,7 @@ function MachineListingsManager({
         body: JSON.stringify({
           title: editForm.title,
           status: editForm.status,
+          condition: editForm.condition || null,
           asking_price: editForm.asking_price
             ? Number(editForm.asking_price)
             : null,
@@ -3519,17 +3528,19 @@ function MachineListingsManager({
           User-Submitted Machines
         </h2>
         <p className="text-xs text-black-primary/50">
-          Moderate operator-listed machines on /machines-for-sale
+          New equipment and Vending Trader resale listings. Buyers only see approved ones.
         </p>
       </div>
+
+      <ClassFilterBar rows={listings} value={classFilter} onChange={setClassFilter} />
 
       {loading ? (
         <div className="flex items-center justify-center py-12">
           <Loader2 className="h-6 w-6 animate-spin text-green-primary" />
         </div>
-      ) : listings.length === 0 ? (
+      ) : shown.length === 0 ? (
         <p className="py-8 text-center text-sm text-black-primary/40">
-          No machine listings yet
+          No machine listings here
         </p>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-gray-100">
@@ -3557,7 +3568,7 @@ function MachineListingsManager({
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50">
-              {listings.map((listing) => (
+              {shown.map((listing) => (
                 <tr key={listing.id} className="hover:bg-gray-50/50">
                   <td className="px-4 py-3 font-medium text-black-primary max-w-[200px] truncate">
                     {listing.title}
@@ -3568,6 +3579,7 @@ function MachineListingsManager({
                           .join(" ")}
                       </div>
                     ) : null}
+                    <div><EquipmentClassBadge row={listing} /></div>
                   </td>
                   <td className="px-4 py-3 text-black-primary/60 text-xs">
                     {listing.city && listing.state
@@ -3631,6 +3643,8 @@ function MachineListingsManager({
         </div>
       )}
 
+      <BuyerInquiries token={token} />
+
       {/* Edit Modal */}
       {editing && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
@@ -3678,6 +3692,7 @@ function MachineListingsManager({
                   <option value="rejected">Rejected</option>
                 </select>
               </div>
+              <ConditionSelect value={editForm.condition} onChange={(condition) => setEditForm((f) => ({ ...f, condition }))} className={inputClass} />
               <div>
                 <label className="mb-1 block text-sm font-medium text-black-primary">
                   Asking Price ($)

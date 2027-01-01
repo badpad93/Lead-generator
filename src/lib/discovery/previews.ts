@@ -10,9 +10,13 @@ import {
   toMachinePreview,
   toRoutePreview,
   toSmartCoolerPreview,
+  toUsedMachinePreview,
   type MarketplacePreviews,
   type PreviewGroup,
 } from "./previewShapes";
+
+import { exceptResale, onlyResale } from "@/lib/vendingTrader/classification";
+import { TRADER_CACHE_TAG } from "@/lib/vendingTrader/cacheTag";
 
 /**
  * Server loader for the public marketplace previews (homepage and /explore).
@@ -64,11 +68,14 @@ async function locations(): Promise<Result> {
   return (await q.order("created_at", { ascending: false }).limit(FETCH)) as unknown as Result;
 }
 
-async function machines(): Promise<Result> {
-  return (await supabaseAdmin
-    .from("machine_listings")
-    .select(cols("machine"), { count: "exact" })
-    .eq("status", "active")
+/**
+ * S4-02A: each listing is in exactly one group. Pre-owned resale machines
+ * are Vending Trader's; everything else stays with new equipment.
+ */
+async function machines(group: "resale" | "other"): Promise<Result> {
+  const listed = supabaseAdmin.from("machine_listings").select(cols("machine"), { count: "exact" }).eq("status", "active");
+  const scoped = group === "resale" ? onlyResale(listed) : exceptResale(listed);
+  return (await scoped
     .not("city", "is", null).not("state", "is", null)
     .not("city", "in", UNKNOWN_PLACE).not("state", "in", UNKNOWN_PLACE)
     .order("created_at", { ascending: false })
@@ -106,9 +113,10 @@ async function settle(p: Promise<Result>): Promise<Result> {
 }
 
 async function loadPreviews(): Promise<MarketplacePreviews> {
-  const [loc, mach, rte, loct, coolers] = await Promise.all([
+  const [loc, mach, used, rte, loct, coolers] = await Promise.all([
     settle(locations()),
-    settle(machines()),
+    settle(machines("other")),
+    settle(machines("resale")),
     settle(routes()),
     settle(locatorOpportunities()),
     getSmartCoolerMachines(),
@@ -116,15 +124,16 @@ async function loadPreviews(): Promise<MarketplacePreviews> {
   const previews: MarketplacePreviews = {
     locations: group(loc, toLocationPreview),
     machines: group(mach, toMachinePreview),
+    usedMachines: group(used, toUsedMachinePreview),
     routes: group(rte, toRoutePreview),
     locatorOpportunities: group(loct, toLocatorOpportunityPreview),
     smartCoolers: { count: coolers.length, items: coolers.slice(0, PREVIEW_LIMIT).map(toSmartCoolerPreview) },
   };
-  if ([loc, mach, rte, loct].some((r) => r.error)) throw new PreviewLoadError(previews);
+  if ([loc, mach, used, rte, loct].some((r) => r.error)) throw new PreviewLoadError(previews);
   return previews;
 }
 
-const cachedPreviews = unstable_cache(loadPreviews, ["marketplace-previews-v1"], { revalidate: REVALIDATE_SECONDS });
+const cachedPreviews = unstable_cache(loadPreviews, ["marketplace-previews-v2"], { revalidate: REVALIDATE_SECONDS, tags: [TRADER_CACHE_TAG] });
 
 /** Public previews of the live marketplaces. Never throws. */
 export async function getMarketplacePreviews(): Promise<MarketplacePreviews> {

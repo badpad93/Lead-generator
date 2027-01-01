@@ -43,6 +43,6 @@ export const TOOLTIP_COPY: Record<string, string> = {
     "List your vending route or machine portfolio for sale on the marketplace.",
   "Request Location Services":
     "We find high quality locations for your vending machines",
-  "Machines for Sale":
-    "Browse used and refurbished vending machines listed by operators across the country.",
+  "Vending Trader":
+    "Buy and sell used vending machines on Vending Trader.",
 };

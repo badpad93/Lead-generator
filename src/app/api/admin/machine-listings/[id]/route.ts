@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getAdminUserId } from "@/lib/adminAuth";
+import { refreshTraderCache } from "@/lib/vendingTrader/server/inventory";
 
 /** PATCH /api/admin/machine-listings/[id] — admin updates a machine listing */
 export async function PATCH(
@@ -66,6 +67,7 @@ export async function PATCH(
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
+    refreshTraderCache();
     return NextResponse.json(data);
   } catch (e) {
     const msg = e instanceof Error ? e.message : "Unknown error";
@@ -94,5 +96,6 @@ export async function DELETE(
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
+  refreshTraderCache();
   return NextResponse.json({ success: true });
 }

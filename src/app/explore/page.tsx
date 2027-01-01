@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import TrackedLink from "@/app/components/experience/TrackedLink";
 import ServiceIcon from "@/app/components/experience/ServiceIcon";
 import GuestOnly from "@/app/components/discovery/GuestOnly";
-import { LocationCard, LocatorCard, MachineCard, RouteCard, SmartCoolerCard } from "@/app/components/discovery/PreviewCards";
+import { LocationCard, LocatorCard, MachineCard, RouteCard, SmartCoolerCard, UsedMachineCard } from "@/app/components/discovery/PreviewCards";
 import { getMarketplacePreviews } from "@/lib/discovery/previews";
 import { ACCESS_LEVELS, MARKETPLACE_CATEGORIES, categoryById, type CategoryId } from "@/lib/discovery/categories";
 import { socialMetadata } from "@/lib/experience/socialMetadata";
@@ -19,7 +19,7 @@ import { serviceBySlug } from "@/lib/experience/services";
 
 const TITLE = "Explore the Vending Marketplace";
 const DESCRIPTION =
-  "Browse a live preview of vending location opportunities, smart coolers, vending machines, routes for sale, commercial coffee and locator opportunities on Vending Connector.";
+  "Browse a live preview of vending location opportunities, smart coolers, new and used vending machines, routes for sale, commercial coffee and locator opportunities on Vending Connector.";
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -166,6 +166,7 @@ export default async function ExplorePage() {
         <Category id="locations" count={pv.locations.count} cards={pv.locations.items.map((p) => <LocationCard key={p.id} p={p} event={EVENT} />)} />
         <Category id="smart-coolers" count={pv.smartCoolers.count} cards={pv.smartCoolers.items.map((p) => <SmartCoolerCard key={p.id} p={p} event={EVENT} />)} />
         <Category id="machines" count={pv.machines.count} cards={pv.machines.items.map((p) => <MachineCard key={p.id} p={p} event={EVENT} />)} />
+        <Category id="vending-trader" count={pv.usedMachines.count} cards={pv.usedMachines.items.map((p) => <UsedMachineCard key={p.id} p={p} event={EVENT} />)} />
         <Category id="routes" count={pv.routes.count} cards={pv.routes.items.map((p) => <RouteCard key={p.id} p={p} event={EVENT} />)} />
         <Category id="coffee" count={0} />
         <Category id="locators" count={pv.locatorOpportunities.count} cards={pv.locatorOpportunities.items.map((p) => <LocatorCard key={p.id} p={p} event={EVENT} />)} />

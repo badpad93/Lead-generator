@@ -347,11 +347,14 @@ export default function PostMachinePage() {
         ]}
         next={[
           "We review the listing details and photos.",
-          "Once approved, your listing appears on Machines for Sale for signed-in buyers.",
+          condition === "new"
+            ? "Once approved, it's listed with new equipment for signed-in buyers."
+            : "Once approved, it appears on Vending Trader for signed-in buyers.",
+          "Follow its status any time under My Listings.",
           "Questions about your listing? Call us at the number below.",
         ]}
-        primary={{ label: "Back to my dashboard", href: "/dashboard" }}
-        secondary={{ label: "Browse machines for sale", href: "/machines-for-sale" }}
+        primary={{ label: "View My Listings", href: "/my-listings#machines" }}
+        secondary={{ label: "Return to Vending Trader", href: "/vending-trader" }}
         related={relatedItems(["routes", "website"])}
       />
     );
@@ -361,11 +364,11 @@ export default function PostMachinePage() {
     <div className="min-h-[calc(100vh-160px)] px-4 py-10 sm:py-14">
       <div className="mx-auto max-w-2xl">
         <Link
-          href="/machines-for-sale"
+          href="/vending-trader/sell"
           className="inline-flex items-center gap-1.5 text-sm text-black-primary/60 hover:text-green-primary transition-colors mb-6"
         >
           <ChevronLeft className="w-4 h-4" />
-          Back to Machines for Sale
+          Back to Vending Trader
         </Link>
 
         <div className="text-center mb-10">
@@ -373,8 +376,8 @@ export default function PostMachinePage() {
             Post a Machine for Sale
           </h1>
           <p className="text-black-primary/60 mt-2">
-            List a used vending machine for interested buyers. All submissions
-            are reviewed by admin before going live.
+            List a used vending machine on Vending Trader. Our team reviews
+            every listing before it goes live.
           </p>
         </div>
 
@@ -403,6 +406,8 @@ export default function PostMachinePage() {
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g. AMS 39 Combo Machine - Excellent Condition"
+              required
+              minLength={5}
               maxLength={200}
               className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-black-primary focus:border-green-primary focus:ring-2 focus:ring-green-primary/20"
             />
@@ -523,10 +528,11 @@ export default function PostMachinePage() {
                 htmlFor="condition"
                 className="block text-sm font-medium text-black-primary mb-1.5"
               >
-                Condition
+                Condition <span className="text-red-500">*</span>
               </label>
               <select
                 id="condition"
+                required
                 value={condition}
                 onChange={(e) => setCondition(e.target.value)}
                 className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-black-primary focus:border-green-primary focus:ring-2 focus:ring-green-primary/20"

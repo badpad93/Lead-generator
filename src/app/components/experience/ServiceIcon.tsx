@@ -1,4 +1,4 @@
-import { Sparkles, Package, Banknote, MapPin, Store, Coffee, Building2, Handshake, Factory, CupSoda, TrendingUp, Route, Globe, ListChecks, type LucideIcon } from "lucide-react";
+import { Sparkles, Package, Banknote, MapPin, Store, Coffee, Building2, Handshake, Factory, CupSoda, TrendingUp, Route, Globe, ListChecks, ArrowLeftRight, type LucideIcon } from "lucide-react";
 
 const ICONS: Record<string, LucideIcon> = {
   "ai-vending": Sparkles,
@@ -11,6 +11,7 @@ const ICONS: Record<string, LucideIcon> = {
   "business-vending": Building2,
   locators: Handshake,
   suppliers: Factory,
+  "vending-trader": ArrowLeftRight,
   // How It Works use cases without a service page.
   "ten-ten-ten": TrendingUp,
   routes: Route,

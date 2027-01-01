@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { LocationCard, LocatorCard, MachineCard, RouteCard, SmartCoolerCard } from "@/app/components/discovery/PreviewCards";
+import { LocationCard, LocatorCard, MachineCard, RouteCard, SmartCoolerCard, UsedMachineCard } from "@/app/components/discovery/PreviewCards";
 import type { OpportunitySection } from "@/lib/journeys/view";
 
 /**
@@ -17,6 +17,8 @@ function Cards({ s }: { s: OpportunitySection }) {
       return <>{s.items.map((p) => <LocationCard key={p.id} p={p} event={EVENT} />)}</>;
     case "machines":
       return <>{s.items.map((p) => <MachineCard key={p.id} p={p} event={EVENT} />)}</>;
+    case "usedMachines":
+      return <>{s.items.map((p) => <UsedMachineCard key={p.id} p={p} event={EVENT} unlock="See price and details" />)}</>;
     case "smartCoolers":
       return <>{s.items.map((p) => <SmartCoolerCard key={p.id} p={p} event={EVENT} />)}</>;
     case "routes":

@@ -11,7 +11,7 @@ import type { CustomerEvidence } from "./types";
 
 export type RelatedId =
   | "financing" | "equipment" | "location_help" | "locations" | "routes"
-  | "coffee_program" | "website" | "smart_coolers" | "workplace_coffee" | "operators";
+  | "coffee_program" | "website" | "smart_coolers" | "workplace_coffee" | "operators" | "vending_trader";
 
 export interface RelatedItem {
   id: RelatedId;
@@ -28,6 +28,7 @@ interface Definition extends Omit<RelatedItem, "id"> {
 const ITEMS: Record<RelatedId, Definition> = {
   financing: { title: "Equipment financing", reason: "See ways to pay for equipment over time.", href: "/services/financing", goal: "obtain_financing" },
   equipment: { title: "Smart coolers and machines", reason: "Compare equipment for your locations.", href: "/smart-coolers", goal: "purchase_equipment" },
+  vending_trader: { title: "Vending Trader", reason: "Used machines for sale, and a place to sell yours.", href: "/vending-trader" },
   location_help: { title: "Location assistance", reason: "Ask our locating team to look for placements for you.", href: "/request-location" },
   locations: { title: "Available locations", reason: "Businesses asking for vending on the marketplace.", href: "/browse-requests" },
   routes: { title: "Routes for sale", reason: "Established routes listed by other operators.", href: "/routes-for-sale" },
@@ -41,8 +42,8 @@ const ITEMS: Record<RelatedId, Definition> = {
 /** What pairs with each goal, most relevant first. */
 const PAIRS: Record<GoalKey, RelatedId[]> = {
   start_business: ["equipment", "financing", "location_help"],
-  grow_business: ["locations", "routes", "equipment", "coffee_program", "website"],
-  purchase_equipment: ["financing", "location_help", "website"],
+  grow_business: ["locations", "vending_trader", "routes", "equipment", "coffee_program", "website"],
+  purchase_equipment: ["financing", "vending_trader", "location_help", "website"],
   obtain_financing: ["equipment"],
   get_vending_services: ["smart_coolers", "workplace_coffee", "operators"],
   sell_equipment: [],

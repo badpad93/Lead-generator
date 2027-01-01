@@ -37,14 +37,21 @@ const link = (label: string, href: string): NavGroup => ({ label, href });
 const compact = (groups: Array<NavGroup | null | false>): NavGroup[] =>
   groups.filter((g): g is NavGroup => !!g).slice(0, MAX_PRIMARY_GROUPS);
 
+/** S4-02A: equipment destinations for guests and members, with new and used kept separate. */
+export function equipmentItems(): NavItem[] {
+  return [
+    { label: "Shop New Machines", href: "/explore#machines", description: "New vending machines" },
+    { label: "AI Smart Coolers", href: "/smart-coolers", description: "AI vending and grab-and-go coolers" },
+    { label: "Vending Trader", href: "/vending-trader", description: "Buy & sell used equipment" },
+    { label: "Sell Your Machine", href: "/vending-trader/sell", description: "List equipment you no longer need" },
+  ];
+}
+
+/** Members also get the financing overview here; the application stays the top-level Financing link. */
 function equipment(): NavGroup {
   return {
     label: "Equipment",
-    items: [
-      { label: "Smart Coolers & AI Vending", href: "/smart-coolers", description: "Grab-and-go smart coolers" },
-      { label: "Machines for Sale", href: "/machines-for-sale", description: "New and pre-owned vending machines" },
-      { label: "Sell a Machine", href: "/post-machine", description: "List equipment you no longer need" },
-    ],
+    items: [...equipmentItems(), { label: "Equipment Financing", href: "/services/financing", description: "Ways to pay for equipment over time" }],
   };
 }
 
@@ -163,7 +170,7 @@ function supplierNav(r: R): NavGroup[] {
     link("Home", "/dashboard"),
     has(r, "supplier") && link("Orders", "/manufacturer/orders"),
     link(has(r, "supplier") ? "Supplier Profile" : "My Application", "/manufacturer/apply"),
-    group("Resources", [{ label: "Machines for Sale", href: "/machines-for-sale" }, { label: "How It Works", href: "/how-it-works" }]),
+    group("Resources", [{ label: "Shop New Machines", href: "/explore#machines" }, { label: "How It Works", href: "/how-it-works" }]),
   ]);
 }
 
