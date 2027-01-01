@@ -54,7 +54,7 @@ test.describe("homepage and navigation", () => {
     await expect(page).toHaveURL("/services/financing");
     await page.goto("/");
     await bar.locator('[data-path="sell"]').click();
-    await expect(page).toHaveURL(/\/signup\?intent=[a-z-]+&next=%2Fvending-trader%2Fsell$/);
+    await expect(page).toHaveURL(/\/signup\?next=%2Fvending-trader%2Fsell$/);
     await expect(page.getByTestId("onboarding-wizard")).toBeVisible();
   });
 

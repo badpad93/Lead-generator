@@ -25,6 +25,7 @@ const PUBLIC_PAGES: Array<[string, string]> = [
   // S4-01B: the financing application and location request form need an
   // account (noindex, below); their public service pages stay indexable.
   ["/services/financing", "Equipment Financing | Vending Connector"],
+  ["/vending-trader", "Buy &amp; Sell Used Vending Machines | Vending Trader"],
   ["/smart-coolers", "Smart Coolers &amp; AI Vending Machines | Vending Connector"],
   ["/locators", "Hire a Vending Locator | Vending Connector"],
   ["/services/location-services", "Location Acquisition | Vending Connector"],
@@ -58,7 +59,7 @@ test("account and onboarding screens are noindex and claim no canonical", async 
 test("the sitemap lists public pages only", async ({ request }) => {
   const xml = await (await request.get("/sitemap.xml")).text();
   const paths = [...xml.matchAll(/<loc>([^<]*)<\/loc>/g)].map((m) => new URL(m[1]).pathname);
-  for (const p of ["/", "/services/financing", "/services/location-services", "/smart-coolers", "/locators", "/how-it-works", "/services/coffee"]) expect(paths).toContain(p);
+  for (const p of ["/", "/vending-trader", "/services/financing", "/services/location-services", "/smart-coolers", "/locators", "/how-it-works", "/services/coffee"]) expect(paths).toContain(p);
   for (const p of ["/login", "/signup", "/browse-requests", "/browse-operators", "/routes-for-sale", "/pricing", "/dashboard", "/financing", "/request-location"]) expect(paths).not.toContain(p);
   for (const p of paths) {
     const res = await request.get(p, { maxRedirects: 0 });
