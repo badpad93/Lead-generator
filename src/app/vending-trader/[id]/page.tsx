@@ -66,7 +66,7 @@ function Specs({ m }: { m: TraderDetail }) {
   return (
     <section className={`${CARD} p-5 sm:p-6`} aria-labelledby="specs-title">
       <h2 id="specs-title" className={H2}>Specifications</h2>
-      <dl className="mt-4 grid gap-x-8 sm:grid-cols-2">
+      <dl className="mt-4 grid grid-cols-1 gap-x-8 sm:grid-cols-2">
         {m.specs.map((s) => (
           <div key={s.label} className="flex justify-between gap-4 border-b border-gray-100 py-2.5 text-sm">
             <dt className="text-gray-600">{s.label}</dt>

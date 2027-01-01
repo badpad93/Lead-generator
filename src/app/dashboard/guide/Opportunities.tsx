@@ -18,7 +18,7 @@ function Cards({ s }: { s: OpportunitySection }) {
     case "machines":
       return <>{s.items.map((p) => <MachineCard key={p.id} p={p} event={EVENT} />)}</>;
     case "usedMachines":
-      return <>{s.items.map((p) => <UsedMachineCard key={p.id} p={p} event={EVENT} />)}</>;
+      return <>{s.items.map((p) => <UsedMachineCard key={p.id} p={p} event={EVENT} unlock="See price and details" />)}</>;
     case "smartCoolers":
       return <>{s.items.map((p) => <SmartCoolerCard key={p.id} p={p} event={EVENT} />)}</>;
     case "routes":

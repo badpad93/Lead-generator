@@ -94,9 +94,11 @@ interface MachineCardProps {
   /** Where the listing opens. */
   base?: string;
   kind?: string;
+  /** Footer line; members are not told to create an account. */
+  unlock?: string;
 }
 
-export function MachineCard({ p, event, base = "/machines-for-sale", kind = "machine" }: MachineCardProps) {
+export function MachineCard({ p, event, base = "/machines-for-sale", kind = "machine", unlock = "Price and details with a free account" }: MachineCardProps) {
   return (
     <TrackedLink href={`${base}/${p.id}`} event={event} eventProps={{ kind }} className={CARD} data-testid={`preview-${kind}`}>
       <Photo src={p.imageUrl} alt={p.title} />
@@ -108,14 +110,14 @@ export function MachineCard({ p, event, base = "/machines-for-sale", kind = "mac
         </div>
         <Place>{p.place}</Place>
       </div>
-      <Unlock label="Price and details with a free account" />
+      <Unlock label={unlock} />
     </TrackedLink>
   );
 }
 
 /** S4-02A: a pre-owned machine on Vending Trader. */
-export function UsedMachineCard({ p, event }: { p: MachinePreview; event: string }) {
-  return <MachineCard p={p} event={event} base="/vending-trader" kind="used-machine" />;
+export function UsedMachineCard({ p, event, unlock }: Pick<MachineCardProps, "p" | "event" | "unlock">) {
+  return <MachineCard p={p} event={event} base="/vending-trader" kind="used-machine" unlock={unlock} />;
 }
 
 export function SmartCoolerCard({ p, event }: { p: SmartCoolerPreview; event: string }) {
