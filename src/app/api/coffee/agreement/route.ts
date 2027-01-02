@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getUserIdFromRequest } from "@/lib/apiAuth";
-import { getActiveTemplate, getOrStartAgreement } from "@/lib/placementAgreements";
+import { getActiveTemplate, getOrStartAgreement, getSignedCoffeeAgreement } from "@/lib/placementAgreements";
+import { isCurrentCoffeeSupplyTemplate } from "@/lib/agreements/coffeeSupplyPackage";
 
 /**
  * GET /api/coffee/agreement
@@ -17,15 +18,17 @@ export async function GET(req: NextRequest) {
   const userId = await getUserIdFromRequest(req);
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const template = await getActiveTemplate("coffee_supply");
-  if (!template) {
-    return NextResponse.json(
-      { error: "No active Equipment Loan & Beverage Supply Agreement template" },
-      { status: 500 },
-    );
+  let start = await getSignedCoffeeAgreement(userId);
+  if (!start) {
+    const template = await getActiveTemplate("coffee_supply");
+    if (!template || !isCurrentCoffeeSupplyTemplate(template)) {
+      return NextResponse.json({ error: "Coffee agreement temporarily unavailable." }, { status: 503 });
+    }
+    start = await getOrStartAgreement(userId, "coffee_supply");
+    if (start && !isCurrentCoffeeSupplyTemplate(start.template)) {
+      return NextResponse.json({ error: "Coffee agreement temporarily unavailable." }, { status: 503 });
+    }
   }
-
-  const start = await getOrStartAgreement(userId, "coffee_supply");
   if (!start) {
     return NextResponse.json({ error: "Could not initialize agreement" }, { status: 500 });
   }

@@ -99,6 +99,29 @@ export async function getUserAgreement(userId: string, agreementType = "placemen
   return (data as UserAgreement) || null;
 }
 
+/** A customer-signed coffee agreement must remain viewable/countersignable
+ * against its original template, even when a new version goes live. */
+export async function getSignedCoffeeAgreement(userId: string): Promise<{ agreement: UserAgreement; template: AgreementTemplate } | null> {
+  const { data: agreement, error } = await supabaseAdmin
+    .from("user_agreements")
+    .select("*")
+    .eq("user_id", userId)
+    .eq("agreement_type", "coffee_supply")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error("Could not load existing coffee agreement");
+  if (!agreement || !["fully_executed", "provider_signed_pending_company_countersign"].includes(agreement.status)) return null;
+  const { data: template, error: templateError } = await supabaseAdmin
+    .from("agreement_templates")
+    .select("*")
+    .eq("id", agreement.agreement_template_id)
+    .eq("agreement_type", "coffee_supply")
+    .single();
+  if (templateError || !template) throw new Error("Could not load signed coffee agreement's template");
+  return { agreement: agreement as UserAgreement, template: template as AgreementTemplate };
+}
+
 // Get-or-create against the currently active template. Idempotent.
 export async function getOrStartAgreement(userId: string, agreementType = "placement_provider"): Promise<{ agreement: UserAgreement; template: AgreementTemplate } | null> {
   const template = await getActiveTemplate(agreementType);

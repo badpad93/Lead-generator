@@ -1,33 +1,69 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { COFFEE_ACK_LABELS } from "./agreements/coffeeSupplyPackage";
+import { COFFEE_ACK_LABELS, COFFEE_SUPPLY_MINIMUM, coffeeAckLabelsFor, isCurrentCoffeeSupplyTemplate } from "./agreements/coffeeSupplyPackage";
 
-/*
- * The Equipment Loan & Beverage Supply minimum is $360 per brewer per month
- * (v4). Guards that the amount + wording are consistent across the contract
- * template, the acknowledgments, and the UI copy.
- */
+const from = vi.hoisted(() => vi.fn());
+vi.mock("./supabaseAdmin", () => ({ supabaseAdmin: { from } }));
+import { getSignedCoffeeAgreement } from "./placementAgreements";
+
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const read = (rel: string) => readFileSync(ROOT + rel, "utf8");
+const current = { version: 5, content_html: "<p>Five Hundred Dollars ($500.00) per brewer per month</p>" };
+const legacy = { version: 3, content_html: "<p>One Thousand Dollars ($1,000.00) per machine per month</p>" };
 
-describe("coffee supply minimum is $360 per brewer per month", () => {
-  it("the v4 agreement template sets $360.00 per brewer per month", () => {
-    const sql = read("supabase/migrations/20261028000000_coffee_supply_agreement_v4.sql");
-    expect(sql).toContain("Three Hundred Sixty Dollars ($360.00) per brewer per month");
-    expect(sql).toContain("minimum purchase requirement of $360 per brewer per month");
-    expect(sql).not.toContain("One Thousand Dollars ($1,000.00) per machine per month");
+describe("coffee supply minimum for new agreements", () => {
+  it("v5 migration uses $500 per brewer per month and preserves history", () => {
+    const sql = read("supabase/migrations/20270102100300_coffee_supply_agreement_v5.sql");
+    expect(sql).toContain("Five Hundred Dollars ($500.00) per brewer per month");
+    expect(sql).toContain("minimum purchase requirement of $500 per brewer per month");
+    expect(sql).toContain("content_html = expected_html");
+    expect(sql).not.toContain("UPDATE public.user_agreements");
   });
-  it("the acknowledgment label reflects $360 per brewer per month", () => {
-    const min = COFFEE_ACK_LABELS.find((a) => a.key === "coffee_ack_minimum_purchase");
-    expect(min?.label).toContain("$360 per brewer per month");
-    expect(min?.label).not.toContain("1,000");
+  it("only the approved version and content qualifies for current signing", () => {
+    expect(isCurrentCoffeeSupplyTemplate(current)).toBe(true);
+    expect(isCurrentCoffeeSupplyTemplate(legacy)).toBe(false);
+    expect(isCurrentCoffeeSupplyTemplate({ ...current, content_html: legacy.content_html })).toBe(false);
+    expect(isCurrentCoffeeSupplyTemplate(null)).toBe(false);
   });
-  it("the checkout form + coffee agreement page show $360 per brewer", () => {
+  it("current acknowledgments match the new price without rewriting historical acknowledgments", () => {
+    expect(COFFEE_SUPPLY_MINIMUM).toBe("$500 per brewer per month");
+    expect(coffeeAckLabelsFor(current)).toEqual(COFFEE_ACK_LABELS);
+    const min = coffeeAckLabelsFor(legacy).find((a) => a.key === "coffee_ack_minimum_purchase");
+    expect(min?.label).not.toContain("$500");
+    expect(min?.label).toContain("displayed agreement");
+  });
+  it("advertisement and standalone agreement share current commercial term", () => {
     const form = read("src/app/smart-coolers/[id]/checkout/CheckoutForm.tsx");
-    expect(form).toContain("$360 per brewer, per month minimum");
-    expect(form).not.toContain("$1,000 per machine");
-    const page = read("src/app/coffee/agreement/page.tsx");
-    expect(page).toContain("$360/brewer/month");
+    expect(form).toContain("COFFEE_SUPPLY_MINIMUM");
+    expect(form).not.toContain("$360 per brewer");
+    expect(read("src/app/coffee/agreement/page.tsx")).toContain("COFFEE_SUPPLY_MINIMUM");
+    expect(read("src/app/api/coffee/agreement/sign/route.ts")).toContain("body.template_version !== active.version");
+    expect(read("src/app/api/smart-coolers/machines/[id]/checkout/route.ts")).toContain("fol_template_version !== template.version");
+  });
+});
+
+describe("existing signed coffee agreements", () => {
+  it("loads the original template when the latest agreement is signed, without creating a new row", async () => {
+    const historical = { status: "fully_executed", agreement_template_id: "original" };
+    const oldTemplate = { id: "original", ...legacy };
+    const query = { select: vi.fn(), eq: vi.fn(), order: vi.fn(), limit: vi.fn(), maybeSingle: vi.fn(), single: vi.fn() };
+    for (const fn of [query.select, query.eq, query.order, query.limit]) fn.mockReturnValue(query);
+    query.maybeSingle.mockResolvedValue({ data: historical });
+    query.single.mockResolvedValue({ data: oldTemplate });
+    from.mockReturnValue(query);
+    expect(await getSignedCoffeeAgreement("synthetic-owner")).toEqual({ agreement: historical, template: oldTemplate });
+    expect(query.eq).toHaveBeenCalledWith("user_id", "synthetic-owner");
+    expect(query.eq).toHaveBeenCalledWith("id", "original");
+  });
+
+  it("does not bypass a later correction or decline by discovering an older signed row", async () => {
+    const query = { select: vi.fn(), eq: vi.fn(), order: vi.fn(), limit: vi.fn(), maybeSingle: vi.fn() };
+    for (const fn of [query.select, query.eq, query.order, query.limit]) fn.mockReturnValue(query);
+    query.maybeSingle.mockResolvedValue({ data: { status: "correction_requested" } });
+    from.mockClear();
+    from.mockReturnValue(query);
+    expect(await getSignedCoffeeAgreement("synthetic-owner")).toBeNull();
+    expect(from).toHaveBeenCalledTimes(1);
   });
 });

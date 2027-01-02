@@ -18,7 +18,7 @@ Run each on staging first. Every file can be run twice safely.
 
 | File | Decision |
 |---|---|
-| `20261028000000_coffee_supply_agreement_v4.sql` | Production's active coffee agreement (v3) says $1,000 per machine per month. The signing page's checkbox says $360 per brewer. This file activates the $360 text for new signers and leaves signed agreements alone. |
+| `20270102100300_coffee_supply_agreement_v5.sql` | Owner approved $500 per brewer per month for new agreements. Supersedes the unapplied v4; do not apply v4 on production. Review and rehearse v5 in staging, deploy the compatible app, then activate v5 with owner approval. Existing signed contracts remain unchanged. |
 | Zero defaults on `purchase_agreements` (from `183_agreements_for_every_order.sql`) | Production still has the old defaults (for example $3,700 machine price, $375 freight, $50 storage) for any value the code leaves out; the repo intends 0. File 183 itself can no longer run: a later migration changed the view it creates, so it fails and rolls back. If you want the zero defaults, they need a short new file. Do not run 181, which sets different defaults. |
 
 ## Do not apply as written

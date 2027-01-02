@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { COFFEE_SUPPLY_MINIMUM, isCurrentCoffeeSupplyTemplate } from "@/lib/agreements/coffeeSupplyPackage";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Loader2, ArrowLeft, CheckCircle2, AlertCircle, Coffee, ShieldCheck } from "lucide-react";
@@ -98,6 +99,7 @@ export default function CoffeeAgreementPage() {
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify({
         typed_name: typedName.trim(),
+        template_version: template?.version,
         consent_esign: true,
         customer_name: customerName.trim(),
         customer_address: customerAddress.trim(),
@@ -279,7 +281,7 @@ export default function CoffeeAgreementPage() {
                 disabled={pendingCountersign}
                 className="mt-0.5"
               />
-              <span>I acknowledge the <strong>minimum purchase requirement</strong> of $360/brewer/month in beverage supplies.</span>
+              <span>I acknowledge the <strong>minimum purchase requirement</strong> {isCurrentCoffeeSupplyTemplate(template) ? `of ${COFFEE_SUPPLY_MINIMUM}` : "in the displayed agreement"} in beverage supplies.</span>
             </label>
             <label className="flex items-start gap-2 text-sm text-gray-700">
               <input

@@ -94,7 +94,7 @@ describe("customer sign page shows agreement, then gates on checkboxes (tests 9-
   const src = read(SIGN_PAGE);
   it("renders the full coffee agreement before the checkboxes", () => {
     const sectionIdx = src.indexOf("CoffeeSupplyAgreementSection");
-    const checkboxIdx = src.indexOf("COFFEE_ACK_LABELS");
+    const checkboxIdx = src.indexOf("coffeeAckLabelsFor");
     expect(sectionIdx).toBeGreaterThan(-1);
     expect(checkboxIdx).toBeGreaterThan(-1);
     expect(sectionIdx).toBeLessThan(checkboxIdx);
@@ -111,7 +111,7 @@ describe("customer sign page shows agreement, then gates on checkboxes (tests 9-
 describe("PDF + preview parity: accepted only when persisted true (tests 9-10)", () => {
   it("PDF marks each ack accepted only when its column is true", () => {
     const src = read(PDF);
-    expect(src).toContain("COFFEE_ACK_LABELS");
+    expect(src).toContain("coffeeAckLabelsFor(coffeeSnap)");
     expect(src).toContain('ag[key] === true');
     expect(src).toContain('accepted ? "[X]" : "[ ]"');
   });

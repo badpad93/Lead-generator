@@ -71,6 +71,16 @@ export function coffeePackageState(input: {
  *  customer to check on the signing page. Ordered; shared by the sign page
  *  (checkboxes), the server validation, and the PDF (accepted list) so all
  *  three surfaces list identical items. */
+export const COFFEE_SUPPLY_VERSION = 5;
+export const COFFEE_SUPPLY_MINIMUM = "$500 per brewer per month";
+
+/** New signing surfaces require the approved terms, not merely any active version. */
+export function isCurrentCoffeeSupplyTemplate(snapshot: unknown): snapshot is CoffeeSupplySnapshotLike {
+  return isUsableCoffeeSnapshot(snapshot) &&
+    snapshot.version === COFFEE_SUPPLY_VERSION &&
+    (snapshot.content_html ?? "").includes("Five Hundred Dollars ($500.00) per brewer per month");
+}
+
 export const COFFEE_ACK_FIELDS = [
   "coffee_ack_exclusive_supply",
   "coffee_ack_minimum_purchase",
@@ -83,13 +93,24 @@ export const COFFEE_ACK_LABELS: ReadonlyArray<{ key: CoffeeAckField; label: stri
   { key: "coffee_ack_exclusive_supply", label: "Exclusive supply requirement acknowledged" },
   {
     key: "coffee_ack_minimum_purchase",
-    label: "$360 per brewer per month minimum purchase acknowledged",
+    label: `${COFFEE_SUPPLY_MINIMUM} minimum purchase acknowledged`,
   },
   {
     key: "coffee_ack_shipping_service_return",
     label: "Shipping / installation / service / return obligations acknowledged",
   },
 ];
+
+/**
+ * A historical captured contract may have a different minimum. Never print
+ * the current amount as an acknowledgment of that older contract.
+ */
+export function coffeeAckLabelsFor(snapshot: unknown): typeof COFFEE_ACK_LABELS {
+  return isCurrentCoffeeSupplyTemplate(snapshot) ? COFFEE_ACK_LABELS : COFFEE_ACK_LABELS.map((ack) =>
+    ack.key === "coffee_ack_minimum_purchase"
+      ? { ...ack, label: "Minimum purchase requirement in the displayed agreement acknowledged" }
+      : ack);
+}
 
 export type CoffeeAcknowledgments = Partial<Record<CoffeeAckField, boolean | null | undefined>>;
 

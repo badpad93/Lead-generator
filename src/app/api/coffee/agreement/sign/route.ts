@@ -2,7 +2,8 @@ import { createResend } from "@/lib/monitoring/resend";
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getUserIdFromRequest } from "@/lib/apiAuth";
-import { signAsProvider, getOrStartAgreement, getActiveTemplate } from "@/lib/placementAgreements";
+import { signAsProvider, getOrStartAgreement, getActiveTemplate, getSignedCoffeeAgreement } from "@/lib/placementAgreements";
+import { isCurrentCoffeeSupplyTemplate } from "@/lib/agreements/coffeeSupplyPackage";
 import { generateCoffeeAgreementPdf } from "@/lib/pdf/coffeeAgreementPdf";
 
 /**
@@ -62,9 +63,24 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "You must acknowledge all three requirements" }, { status: 400 });
   }
 
+  if (await getSignedCoffeeAgreement(userId)) {
+    return NextResponse.json({ error: "A signed coffee agreement already exists." }, { status: 409 });
+  }
+  const active = await getActiveTemplate("coffee_supply");
+  if (!active || !isCurrentCoffeeSupplyTemplate(active)) {
+    return NextResponse.json({ error: "Coffee agreement temporarily unavailable." }, { status: 503 });
+  }
+  if (body.template_version !== active.version) {
+    return NextResponse.json({ error: "The coffee agreement changed. Reload and review before signing." }, { status: 409 });
+  }
   const start = await getOrStartAgreement(userId, "coffee_supply");
   if (!start) {
     return NextResponse.json({ error: "No active coffee supply agreement template" }, { status: 500 });
+  }
+
+  if (start.template.id !== active.id || !isCurrentCoffeeSupplyTemplate(start.template) ||
+      !["not_started", "draft", "correction_requested", "legacy_approved"].includes(start.agreement.status)) {
+    return NextResponse.json({ error: "The coffee agreement changed or was already signed. Reload before signing." }, { status: 409 });
   }
 
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || null;
@@ -129,7 +145,7 @@ export async function POST(req: NextRequest) {
     // signing itself has already succeeded.
     let signedPdfBytes: Uint8Array | null = null;
     try {
-      const template = await getActiveTemplate("coffee_supply");
+      const template = start.template;
       if (template) {
         signedPdfBytes = await generateCoffeeAgreementPdf({
           template_content_html: template.content_html,

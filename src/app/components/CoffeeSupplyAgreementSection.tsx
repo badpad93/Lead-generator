@@ -4,7 +4,7 @@ import type {
   CoffeeSupplySnapshotLike,
   CoffeeAcknowledgments,
 } from "@/lib/agreements/coffeeSupplyPackage";
-import { isUsableCoffeeSnapshot, COFFEE_ACK_LABELS } from "@/lib/agreements/coffeeSupplyPackage";
+import { isUsableCoffeeSnapshot, coffeeAckLabelsFor } from "@/lib/agreements/coffeeSupplyPackage";
 
 /**
  * Renders the FROZEN Equipment Loan & Beverage Supply Agreement captured on
@@ -18,8 +18,9 @@ import { isUsableCoffeeSnapshot, COFFEE_ACK_LABELS } from "@/lib/agreements/coff
  */
 /** Static, read-only acknowledgment list reflecting the PERSISTED state —
  *  a box is checked only when its field is truly true. */
-function AcknowledgmentList({ acknowledgments }: { acknowledgments: CoffeeAcknowledgments }) {
-  const allAccepted = COFFEE_ACK_LABELS.every((a) => acknowledgments[a.key] === true);
+function AcknowledgmentList({ acknowledgments, snapshot }: { acknowledgments: CoffeeAcknowledgments; snapshot: CoffeeSupplySnapshotLike }) {
+  const labels = coffeeAckLabelsFor(snapshot);
+  const allAccepted = labels.every((a) => acknowledgments[a.key] === true);
   return (
     <div className="mt-4 rounded-lg border border-gray-200 bg-gray-50 p-4">
       <p className="text-xs font-semibold text-gray-700 uppercase tracking-wide mb-2">
@@ -28,7 +29,7 @@ function AcknowledgmentList({ acknowledgments }: { acknowledgments: CoffeeAcknow
           : "Required customer acknowledgments (to be accepted at signing)"}
       </p>
       <ul className="space-y-1">
-        {COFFEE_ACK_LABELS.map(({ key, label }) => {
+        {labels.map(({ key, label }) => {
           const accepted = acknowledgments[key] === true;
           return (
             <li key={key} className={`text-sm ${accepted ? "text-green-700" : "text-gray-600"}`}>
@@ -78,7 +79,7 @@ export default function CoffeeSupplyAgreementSection({
         className="mt-3 prose prose-sm max-w-none text-gray-800"
         dangerouslySetInnerHTML={{ __html: s.content_html as string }}
       />
-      {acknowledgments ? <AcknowledgmentList acknowledgments={acknowledgments} /> : null}
+      {acknowledgments ? <AcknowledgmentList acknowledgments={acknowledgments} snapshot={s} /> : null}
     </section>
   );
 }

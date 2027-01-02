@@ -56,8 +56,11 @@ export const HARDENED_AFTER_BASELINE: Record<string, string> = {
   // admin session required on callback, no silent company replacement.
   "src/app/api/quickbooks/oauth/callback/route.ts": "83d7f21262714ace0fc29733a0767a76f581beec",
   "src/app/api/quickbooks/oauth/route.ts": "3b39ea5c0f2c4af2acd1a746d2bac1ec840a5a2a",
-  // New post-baseline payment route: direct smart-cooler checkout (QuickBooks invoice).
-  "src/app/api/smart-coolers/machines/[id]/checkout/route.ts": "ab486c81c0b76d3464ae229ca99864c4a48a85c1",
+  // Direct smart-cooler checkout: coffee v5 adds a read-only contract/version
+  // gate before any purchase or provider call. Mock route tests prove stale
+  // and unavailable terms make zero writes/invoices; current and machine-only
+  // checkout retain the existing invoice line amounts.
+  "src/app/api/smart-coolers/machines/[id]/checkout/route.ts": "4167504b0d993c026ddf71145eef019747ca610d",
   // New post-baseline payment lib: location-services weekly billing (QuickBooks invoices).
   "src/lib/locationServicesBilling.ts": "4eaa3ce230f14130056f259e9157b5bb9d46a498",
   // Phase 0A SEC-13: QuickBooks webhook HMAC compared in constant time
