@@ -4,7 +4,7 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getSalesUser } from "@/lib/salesAuth";
 
 import { APEX_ADMIN_NOTIFY } from "@/lib/adminNotifyRecipients";
-import { coffeePackageState } from "@/lib/agreements/coffeeSupplyPackage";
+import { coffeePackageState, unissuedCoffeeTermsNeedRefresh } from "@/lib/agreements/coffeeSupplyPackage";
 import { assertCanAccess } from "@/lib/sales/assertCanAccess";
 
 const FROM_EMAIL = process.env.FROM_EMAIL || "receipts@bytebitevending.com";
@@ -122,6 +122,13 @@ export async function POST(
           "This agreement requires the Equipment Loan & Beverage Supply Agreement, but no usable captured copy is stored. Regenerate the agreement so the coffee terms are captured before sending.",
         reason: coffee.reason,
       },
+      { status: 409 },
+    );
+  }
+
+  if (unissuedCoffeeTermsNeedRefresh(agreement)) {
+    return NextResponse.json(
+      { error: "Review and regenerate the unsent draft with the current coffee terms before sending." },
       { status: 409 },
     );
   }

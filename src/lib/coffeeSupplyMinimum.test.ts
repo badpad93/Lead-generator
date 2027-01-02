@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { COFFEE_ACK_LABELS, COFFEE_SUPPLY_MINIMUM, coffeeAckLabelsFor, isCurrentCoffeeSupplyTemplate } from "./agreements/coffeeSupplyPackage";
+import { COFFEE_ACK_LABELS, COFFEE_SUPPLY_MINIMUM, coffeeAckLabelsFor, isCurrentCoffeeSupplyTemplate, unissuedCoffeeTermsNeedRefresh } from "./agreements/coffeeSupplyPackage";
 
 const from = vi.hoisted(() => vi.fn());
 vi.mock("./supabaseAdmin", () => ({ supabaseAdmin: { from } }));
@@ -40,6 +40,32 @@ describe("coffee supply minimum for new agreements", () => {
     expect(read("src/app/coffee/agreement/page.tsx")).toContain("COFFEE_SUPPLY_MINIMUM");
     expect(read("src/app/api/coffee/agreement/sign/route.ts")).toContain("body.template_version !== active.version");
     expect(read("src/app/api/smart-coolers/machines/[id]/checkout/route.ts")).toContain("fol_template_version !== template.version");
+  });
+});
+
+describe("unissued combined coffee drafts", () => {
+  const draft = { agreement_status: "draft", coffee_supply_required: true, coffee_supply_snapshot: legacy };
+  it("requires an old or missing snapshot to be refreshed for first issuance", () => {
+    expect(unissuedCoffeeTermsNeedRefresh(draft)).toBe(true);
+    expect(unissuedCoffeeTermsNeedRefresh({ ...draft, agreement_status: "generated" })).toBe(true);
+    expect(unissuedCoffeeTermsNeedRefresh({ ...draft, coffee_supply_snapshot: null })).toBe(true);
+    expect(unissuedCoffeeTermsNeedRefresh({ ...draft, coffee_supply_snapshot: current })).toBe(false);
+    expect(unissuedCoffeeTermsNeedRefresh({ ...draft, coffee_supply_required: false })).toBe(false);
+  });
+  it("does not change terms of prior issued or signed agreements", () => {
+    for (const status of ["sent", "viewed", "signed", "countersigned", "executed"]) {
+      expect(unissuedCoffeeTermsNeedRefresh({ ...draft, agreement_status: status })).toBe(false);
+    }
+    expect(unissuedCoffeeTermsNeedRefresh({ ...draft, sent_at: "2026-12-01" })).toBe(false);
+    expect(unissuedCoffeeTermsNeedRefresh({ ...draft, operator_signed_at: "2026-12-01" })).toBe(false);
+  });
+  it("first-issuance guard runs before email or signature RPC", () => {
+    const send = read("src/app/api/sales/agreements/[id]/send/route.ts");
+    const sign = read("src/app/api/agreements/sign/[token]/sign/route.ts");
+    expect(send.indexOf("if (unissuedCoffeeTermsNeedRefresh(agreement))")).toBeGreaterThan(0);
+    expect(send.indexOf("if (unissuedCoffeeTermsNeedRefresh(agreement))")).toBeLessThan(send.indexOf("getResend().emails.send"));
+    expect(sign.indexOf("if (unissuedCoffeeTermsNeedRefresh(agreement))")).toBeGreaterThan(0);
+    expect(sign.indexOf("if (unissuedCoffeeTermsNeedRefresh(agreement))")).toBeLessThan(sign.indexOf("supabaseAdmin.rpc"));
   });
 });
 

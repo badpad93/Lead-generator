@@ -13,3 +13,5 @@ At discovery production had v3 active ($1,000 per machine/month), no v4, while t
 5. A rollback must coordinate both app and active template with owner/legal review. Do not deactivate, overwrite, delete or re-sign an already executed agreement to roll back a price. If the app or template is not aligned, hold new coffee signing until corrected.
 
 The new checkout server change adds only a read-only template/version gate before existing order and invoice work; the synthetic route test proves the old/stale/version-missing paths make no purchase or provider calls and normal invoice lines remain unchanged. Request review of the changed payment-route blob together with this candidate.
+
+Unsigned, unissued older combined-order drafts must be reviewed and regenerated with v5 before first sending/signing. If a draft link was manually shared, coordinate a reviewed reissue with the customer; do not silently alter their terms. Issued or executed snapshots are not rewritten by this rollout.

@@ -81,6 +81,22 @@ export function isCurrentCoffeeSupplyTemplate(snapshot: unknown): snapshot is Co
     (snapshot.content_html ?? "").includes("Five Hundred Dollars ($500.00) per brewer per month");
 }
 
+/** Unissued drafts may contain a pre-cutover snapshot. Do not silently
+ * replace an issued contract or permit first issuance on obsolete terms. */
+export function unissuedCoffeeTermsNeedRefresh(agreement: {
+  agreement_status?: string | null;
+  sent_at?: string | null;
+  viewed_at?: string | null;
+  operator_signed_at?: string | null;
+  coffee_supply_required?: boolean | null;
+  coffee_supply_snapshot?: unknown;
+}): boolean {
+  return agreement.coffee_supply_required === true &&
+    ["draft", "generated"].includes(agreement.agreement_status ?? "") &&
+    !agreement.sent_at && !agreement.viewed_at && !agreement.operator_signed_at &&
+    !isCurrentCoffeeSupplyTemplate(agreement.coffee_supply_snapshot);
+}
+
 export const COFFEE_ACK_FIELDS = [
   "coffee_ack_exclusive_supply",
   "coffee_ack_minimum_purchase",
