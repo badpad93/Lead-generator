@@ -39,7 +39,7 @@ Saved in `commerce_listing_inquiries` with the buyer and the machine, emailed to
 
 ## Known limitations
 
-- **Database access rules.** `machine_listings` row-level security allows any reader (`USING (true)`) and lets a seller update their own row, including `status`. Someone using the public database key directly could read contact fields or publish without approval. The app itself never does this, and every app read and write of the table uses the server. This predates S4-02A and needs a migration the owner approves.
+- **Database access rules.** `machine_listings` row-level security allows any reader (`USING (true)`) and lets a seller update their own row, including `status`. Someone using the public database key directly could read contact fields or publish without approval. The app itself never does this, and every app read and write of the table uses the server. This predates S4-02A. The fix is drafted in `supabase/migrations/20270102100000_machine_listings_server_only_access.sql` and is not applied yet.
 - Sellers cannot edit a submitted machine; they contact the team.
 - "Excellent", "Refurbished" and "Needs Repair" need a change to the condition CHECK constraint.
 - A resale listing opened at its old `/machines-for-sale/[id]` address still shows the older page to signed-in users.
