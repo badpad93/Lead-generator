@@ -14,7 +14,7 @@ import {
 import { buildOrderItemsFromAgreement } from "@/lib/agreements/sync";
 import { shouldAutoCreateOrderOnSign } from "@/lib/agreements/autoInvoiceGuard";
 import { htmlToBlocks } from "@/lib/pdf/coffeeAgreementPdf";
-import { isUsableCoffeeSnapshot, COFFEE_ACK_LABELS } from "@/lib/agreements/coffeeSupplyPackage";
+import { isUsableCoffeeSnapshot, coffeeAckLabelsFor } from "@/lib/agreements/coffeeSupplyPackage";
 import { initialsKeyFor, type AgreementSectionId } from "@/lib/agreements/sections";
 import { wrapText, measureWrappedHeight, ellipsize } from "@/lib/pdf/layout";
 import {
@@ -535,7 +535,7 @@ export async function generatePurchaseAgreementPdf(ag: any, signatures: any[], i
       9,
       dark,
     );
-    for (const { key, label } of COFFEE_ACK_LABELS) {
+    for (const { key, label } of coffeeAckLabelsFor(coffeeSnap)) {
       const accepted = ag[key] === true;
       drawWrapped(`${accepted ? "[X]" : "[ ]"}  ${label}`, helvetica, 8.5, accepted ? green : gray);
     }

@@ -99,6 +99,44 @@ export async function getUserAgreement(userId: string, agreementType = "placemen
   return (data as UserAgreement) || null;
 }
 
+/** Merely opening a new version creates a neutral not_started/draft row.
+ * It must not displace a signed agreement or an actual staff disposition.
+ * Query the latest substantive row (including decline, correction, revocation
+ * and supersession); do not filter to approved states and revive old terms. */
+export async function getEffectiveCoffeeAgreement(userId: string): Promise<UserAgreement | null> {
+  const { data, error } = await supabaseAdmin
+    .from("user_agreements")
+    .select("*")
+    .eq("user_id", userId)
+    .eq("agreement_type", "coffee_supply")
+    .not("status", "in", "(not_started,draft)")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error("Could not load existing coffee agreement");
+  return (data as UserAgreement) || null;
+}
+
+/** A price/version rollover is not an admin decision to reopen a closed agreement. */
+export function isCoffeeAgreementClosedForSigning(agreement: UserAgreement | null): boolean {
+  return agreement?.status === "declined" || agreement?.status === "revoked";
+}
+
+/** A customer-signed coffee agreement must remain viewable/countersignable
+ * against its original template, even when a new version goes live. */
+export async function getSignedCoffeeAgreement(userId: string): Promise<{ agreement: UserAgreement; template: AgreementTemplate } | null> {
+  const agreement = await getEffectiveCoffeeAgreement(userId);
+  if (!agreement || !["fully_executed", "provider_signed_pending_company_countersign"].includes(agreement.status)) return null;
+  const { data: template, error: templateError } = await supabaseAdmin
+    .from("agreement_templates")
+    .select("*")
+    .eq("id", agreement.agreement_template_id)
+    .eq("agreement_type", "coffee_supply")
+    .single();
+  if (templateError || !template) throw new Error("Could not load signed coffee agreement's template");
+  return { agreement: agreement as UserAgreement, template: template as AgreementTemplate };
+}
+
 // Get-or-create against the currently active template. Idempotent.
 export async function getOrStartAgreement(userId: string, agreementType = "placement_provider"): Promise<{ agreement: UserAgreement; template: AgreementTemplate } | null> {
   const template = await getActiveTemplate(agreementType);
@@ -388,7 +426,7 @@ export async function requireExecutedPlacementProviderAgreement(userId: string):
  * operator was grandfathered as legacy_approved during migration 117).
  */
 export async function requireExecutedCoffeeSupplyAgreement(userId: string): Promise<string | null> {
-  const agreement = await getUserAgreement(userId, "coffee_supply");
+  const agreement = await getEffectiveCoffeeAgreement(userId);
   if (!agreement) {
     return "Sign the Equipment Loan & Beverage Supply Agreement to place orders.";
   }

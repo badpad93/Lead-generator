@@ -5,7 +5,7 @@ import { handleFullySignedAgreement } from "@/lib/generateAgreementPdf";
 
 import { getRequiredInitialKeys } from "@/lib/agreementInitials";
 import { APEX_ADMIN_NOTIFY } from "@/lib/adminNotifyRecipients";
-import { coffeeAcksSatisfied } from "@/lib/agreements/coffeeSupplyPackage";
+import { coffeeAcksSatisfied, unissuedCoffeeTermsNeedRefresh } from "@/lib/agreements/coffeeSupplyPackage";
 
 const FROM_EMAIL = process.env.FROM_EMAIL || "receipts@bytebitevending.com";
 const ALWAYS_CC = [...APEX_ADMIN_NOTIFY];
@@ -38,6 +38,13 @@ export async function POST(
     return NextResponse.json(
       { error: "This agreement cannot be signed" },
       { status: 400 },
+    );
+  }
+
+  if (unissuedCoffeeTermsNeedRefresh(agreement)) {
+    return NextResponse.json(
+      { error: "This coffee agreement draft needs review. Please contact your representative for the current agreement." },
+      { status: 409 },
     );
   }
 

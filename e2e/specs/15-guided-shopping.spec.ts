@@ -10,7 +10,7 @@ const PATH = `/smart-coolers/${MACHINE}/checkout`;
 const ENABLED = "http://127.0.0.1:3101";
 const ACKS = [
   "I agree to source coffee, pods, and supplies exclusively through the marketplace while the brewer is on loan.",
-  "I understand the $360 per brewer, per month minimum purchase requirement.",
+  "I understand the $500 per brewer per month minimum purchase requirement.",
   "I understand I'm responsible for shipping, installation, maintenance, and return of the loaned brewer.",
 ];
 const CONTACT = { full_name: "Test Buyer", email: "buyer@example.test", phone: "" };
@@ -24,7 +24,7 @@ const WITH_COFFEE = {
     contact_name: CONTACT.full_name, email: CONTACT.email, phone: "",
     ...COFFEE_ADDRESS, items: [{ product_id: "synthetic-beans", quantity: 1 }], fol_signature: "Synthetic Signer",
     acks: { coffee_ack_exclusive_supply: true, coffee_ack_minimum_purchase: true, coffee_ack_shipping_service_return: true },
-    fol_template_version: 7,
+    fol_template_version: 5,
   },
 };
 
@@ -48,7 +48,7 @@ test.beforeEach(async ({ page, request, blockedRequests: _ }) => {
   });
   await page.route("**/api/coffee/products", (route) =>
     route.fulfill({ json: { products: [{ id: "synthetic-beans", name: "Synthetic Beans", price: 20 }] } }));
-  const template = { version: 7, title: "Synthetic Agreement", content_html: "<p>Synthetic terms</p>" };
+  const template = { version: 5, title: "Synthetic Agreement", content_html: "<p>Synthetic terms</p><p>Five Hundred Dollars ($500.00) per brewer per month</p>" };
   await page.route("**/api/smart-coolers/coffee-agreement", (route) =>
     route.fulfill(templateUp ? { json: { template } } : { status: 503, json: { error: "No active agreement template" } }));
   await page.route("**/api/smart-coolers/machines/*/checkout", async (route) => {

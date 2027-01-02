@@ -9,7 +9,7 @@ import AgreementBody from "@/app/components/AgreementBody";
 import CoffeeSupplyAgreementSection from "@/app/components/CoffeeSupplyAgreementSection";
 import { displayTitle } from "@/lib/agreements/titleDisplay";
 import {
-  COFFEE_ACK_LABELS,
+  coffeeAckLabelsFor,
   coffeeAcksSatisfied,
   coffeePackageState,
   type CoffeeSupplySnapshotLike,
@@ -996,7 +996,7 @@ function SigningContent() {
                     Equipment Loan &amp; Beverage Supply Agreement — required acknowledgments
                   </p>
                   <div className="space-y-2">
-                    {COFFEE_ACK_LABELS.map(({ key, label }) => (
+                    {coffeeAckLabelsFor(agreement.coffee_supply_snapshot).map(({ key, label }) => (
                       <label key={key} className="flex items-start gap-2 text-sm text-amber-900 cursor-pointer">
                         <input
                           type="checkbox"

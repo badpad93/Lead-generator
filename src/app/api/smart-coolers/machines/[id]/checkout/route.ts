@@ -11,7 +11,8 @@ import {
   type InvoiceLine,
   type ResolvedCoffee,
 } from "@/lib/smartCoolerCheckout";
-import { allCoffeeAcksChecked, type CoffeeAcknowledgments } from "@/lib/agreements/coffeeSupplyPackage";
+import { getActiveTemplate } from "@/lib/placementAgreements";
+import { allCoffeeAcksChecked, isCurrentCoffeeSupplyTemplate, type CoffeeAcknowledgments } from "@/lib/agreements/coffeeSupplyPackage";
 
 /**
  * POST /api/smart-coolers/machines/[id]/checkout
@@ -60,7 +61,7 @@ function validate(machine: Machine | null, body: Record<string, unknown>): NextR
 }
 
 /** Coffee service requires signing the Free-On-Loan agreement (signature + all acks). */
-function validateCoffeeAgreement(body: Record<string, unknown>): NextResponse | null {
+async function validateCoffeeAgreement(body: Record<string, unknown>): Promise<NextResponse | null> {
   if (body.coffee_requested !== true) return null;
   const c = (body.coffee as Record<string, unknown>) || {};
   if (!trimStr(c.fol_signature)) {
@@ -68,6 +69,13 @@ function validateCoffeeAgreement(body: Record<string, unknown>): NextResponse | 
   }
   if (!allCoffeeAcksChecked(c.acks as CoffeeAcknowledgments)) {
     return NextResponse.json({ error: "Accept all required agreement terms to add coffee service" }, { status: 400 });
+  }
+  const template = await getActiveTemplate("coffee_supply");
+  if (!isCurrentCoffeeSupplyTemplate(template)) {
+    return NextResponse.json({ error: "Coffee agreement temporarily unavailable. Retry or skip coffee." }, { status: 503 });
+  }
+  if (c.fol_template_version !== template.version) {
+    return NextResponse.json({ error: "The coffee agreement has changed. Reload and review before signing." }, { status: 409 });
   }
   return null;
 }
@@ -208,7 +216,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     .eq("id", id)
     .maybeSingle();
 
-  const invalid = validate(machine as Machine | null, body) || validateCoffeeAgreement(body);
+  const invalid = validate(machine as Machine | null, body) || await validateCoffeeAgreement(body);
   if (invalid) return invalid;
   const m = machine as Machine;
 

@@ -20,6 +20,7 @@
  */
 
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { isCurrentCoffeeSupplyTemplate } from "./coffeeSupplyPackage";
 import {
   agreementTotals,
   buildLineItemsSnapshot,
@@ -96,9 +97,9 @@ async function captureCoffeeSupplyTemplate(): Promise<Row | null> {
     .eq("is_active", true)
     .maybeSingle();
 
-  if (!tpl) {
+  if (!tpl || !isCurrentCoffeeSupplyTemplate(tpl)) {
     console.warn(
-      "[agreements/sync] coffee line on order but no active coffee_supply template — supply snapshot will be null",
+      "[agreements/sync] approved coffee supply template unavailable — supply snapshot will be null",
     );
     return null;
   }

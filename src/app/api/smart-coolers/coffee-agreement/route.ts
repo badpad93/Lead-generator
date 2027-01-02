@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getActiveTemplate } from "@/lib/placementAgreements";
-import { COFFEE_ACK_LABELS } from "@/lib/agreements/coffeeSupplyPackage";
+import { COFFEE_ACK_LABELS, isCurrentCoffeeSupplyTemplate } from "@/lib/agreements/coffeeSupplyPackage";
 
 /**
  * GET /api/smart-coolers/coffee-agreement
@@ -11,7 +11,7 @@ import { COFFEE_ACK_LABELS } from "@/lib/agreements/coffeeSupplyPackage";
  */
 export async function GET() {
   const template = await getActiveTemplate("coffee_supply");
-  if (!template) {
+  if (!template || !isCurrentCoffeeSupplyTemplate(template)) {
     return NextResponse.json({ error: "No active agreement template" }, { status: 503 });
   }
   return NextResponse.json({
