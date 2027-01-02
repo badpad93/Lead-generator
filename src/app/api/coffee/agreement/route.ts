@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getUserIdFromRequest } from "@/lib/apiAuth";
-import { getActiveTemplate, getOrStartAgreement, getSignedCoffeeAgreement } from "@/lib/placementAgreements";
+import { getActiveTemplate, getOrStartAgreement, getSignedCoffeeAgreement, getEffectiveCoffeeAgreement, isCoffeeAgreementClosedForSigning } from "@/lib/placementAgreements";
 import { isCurrentCoffeeSupplyTemplate } from "@/lib/agreements/coffeeSupplyPackage";
 
 /**
@@ -20,6 +20,9 @@ export async function GET(req: NextRequest) {
 
   let start = await getSignedCoffeeAgreement(userId);
   if (!start) {
+    if (isCoffeeAgreementClosedForSigning(await getEffectiveCoffeeAgreement(userId))) {
+      return NextResponse.json({ error: "Your coffee agreement requires staff review. Contact support." }, { status: 409 });
+    }
     const template = await getActiveTemplate("coffee_supply");
     if (!template || !isCurrentCoffeeSupplyTemplate(template)) {
       return NextResponse.json({ error: "Coffee agreement temporarily unavailable." }, { status: 503 });

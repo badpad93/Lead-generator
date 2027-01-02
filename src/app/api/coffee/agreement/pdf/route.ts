@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getUserIdFromRequest } from "@/lib/apiAuth";
-import { getUserAgreement } from "@/lib/placementAgreements";
+import { getEffectiveCoffeeAgreement } from "@/lib/placementAgreements";
 
 /**
  * GET /api/coffee/agreement/pdf
@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
   const userId = await getUserIdFromRequest(req);
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const agreement = await getUserAgreement(userId, "coffee_supply");
+  const agreement = await getEffectiveCoffeeAgreement(userId);
   if (!agreement) return NextResponse.json({ error: "No coffee agreement on file." }, { status: 404 });
   if (agreement.status !== "fully_executed") {
     return NextResponse.json(

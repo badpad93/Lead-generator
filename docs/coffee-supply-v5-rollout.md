@@ -15,3 +15,6 @@ At discovery production had v3 active ($1,000 per machine/month), no v4, while t
 The new checkout server change adds only a read-only template/version gate before existing order and invoice work; the synthetic route test proves the old/stale/version-missing paths make no purchase or provider calls and normal invoice lines remain unchanged. Request review of the changed payment-route blob together with this candidate.
 
 Unsigned, unissued older combined-order drafts must be reviewed and regenerated with v5 before first sending/signing. If a draft link was manually shared, coordinate a reviewed reissue with the customer; do not silently alter their terms. Issued or executed snapshots are not rewritten by this rollout.
+
+Verify a newer neutral draft cannot mask an existing signed or pending coffee agreement in the customer view, executed PDF, or ordering guard. A real later correction, decline, revocation or supersession remains authoritative; never recover an older approval around that state.
+An explicitly declined or revoked agreement is not automatically reopened by a template version change; require staff review before new signing.

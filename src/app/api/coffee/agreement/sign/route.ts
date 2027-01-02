@@ -2,7 +2,7 @@ import { createResend } from "@/lib/monitoring/resend";
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getUserIdFromRequest } from "@/lib/apiAuth";
-import { signAsProvider, getOrStartAgreement, getActiveTemplate, getSignedCoffeeAgreement } from "@/lib/placementAgreements";
+import { signAsProvider, getOrStartAgreement, getActiveTemplate, getSignedCoffeeAgreement, getEffectiveCoffeeAgreement, isCoffeeAgreementClosedForSigning } from "@/lib/placementAgreements";
 import { isCurrentCoffeeSupplyTemplate } from "@/lib/agreements/coffeeSupplyPackage";
 import { generateCoffeeAgreementPdf } from "@/lib/pdf/coffeeAgreementPdf";
 
@@ -65,6 +65,9 @@ export async function POST(req: NextRequest) {
 
   if (await getSignedCoffeeAgreement(userId)) {
     return NextResponse.json({ error: "A signed coffee agreement already exists." }, { status: 409 });
+  }
+  if (isCoffeeAgreementClosedForSigning(await getEffectiveCoffeeAgreement(userId))) {
+    return NextResponse.json({ error: "Your coffee agreement requires staff review. Contact support." }, { status: 409 });
   }
   const active = await getActiveTemplate("coffee_supply");
   if (!active || !isCurrentCoffeeSupplyTemplate(active)) {
