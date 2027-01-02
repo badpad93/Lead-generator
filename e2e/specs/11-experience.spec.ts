@@ -97,6 +97,34 @@ test.describe("guest", () => {
     await expect(page.getByTestId("onboarding-wizard")).toContainText("Create your free account to explore financing options and begin your application.");
   });
 
+  test("homepage consultation goes directly to public Calendly with only approved pilot tags", async ({ page, blockedRequests: _blocked }) => {
+    const booking = "https://calendly.com/james-apexaivending/james-padden-apex-ai-vending";
+    await page.goto("/");
+    const consult = page.getByTestId("home-consultation");
+    await expect(consult).toHaveText("Book a Free Consultation");
+    await expect(consult).toHaveAttribute("href", booking);
+    await expectVisibleKeyboardFocus(consult);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/?utm_source=meta&utm_medium=paid_social&utm_campaign=apex_101010_pilot&utm_content=vc_green&email=synthetic%40example.test&token=do-not-forward");
+    const tagged = booking + "?utm_source=meta&utm_medium=paid_social&utm_campaign=apex_101010_pilot&utm_content=vc_green";
+    await expect(consult).toHaveAttribute("href", tagged);
+    const bounds = (await consult.boundingBox())!;
+    expect(bounds.x).toBeGreaterThanOrEqual(0);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(390);
+    await expect(page.getByTestId("home-offer").getByRole("link", { name: APPLY_LABEL })).toHaveAttribute("href", "/financing");
+    await expect(page.getByTestId("home-offer").getByRole("link", { name: "Create Your Free Account" })).toHaveAttribute("href", "/signup");
+
+    // Mock the external booking page locally; no real network or appointment.
+    await page.route("https://calendly.com/**", route => route.fulfill({
+      contentType: "text/html",
+      body: "<h1>Synthetic Calendly booking page</h1>",
+    }));
+    await consult.click();
+    await expect(page).toHaveURL(tagged);
+    await expect(page.getByRole("heading", { name: "Synthetic Calendly booking page" })).toBeVisible();
+  });
+
   // S4-01B: the SBA wizard and draft-recovery tests moved to
   // 19-financing-account.spec.ts unchanged, now signed in (the form needs an account).
 

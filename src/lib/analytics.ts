@@ -32,6 +32,7 @@ export const HomepageEvents = {
   location: "homepage_location_click",
   placementProvider: "homepage_placement_provider_click",
   financing: "homepage_financing_click",
+  consultation: "homepage_consultation_click",
   coffee: "homepage_coffee_click",
   website: "homepage_website_click",
   machines: "homepage_machines_click",

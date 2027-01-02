@@ -11,6 +11,7 @@ import HeroVideo from "@/app/components/experience/HeroVideo";
 import QuickPaths from "@/app/components/homepage/QuickPaths";
 import { HERO_POSTER } from "@/lib/media/heroVideo";
 import { TEN_TEN_TEN } from "@/lib/experience/offers";
+import { CONSULTATION_LABEL } from "@/lib/experience/consultation";
 import HomeMarketplace, { HomeMarketplaceSkeleton } from "@/app/components/discovery/HomeMarketplace";
 import { AUDIENCES as GROUPS, GETTING_STARTED as STEPS } from "@/lib/experience/useCases";
 
@@ -90,7 +91,7 @@ function HeroMedia() {
   );
 }
 
-function Hero() {
+function Hero({ consultationUrl }: { consultationUrl: string }) {
   return (
     <section className="bg-navy text-white" data-testid="home-offer">
       <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 py-14 sm:px-6 md:py-20 lg:grid-cols-[1.1fr_1fr] lg:gap-14 lg:px-8">
@@ -107,6 +108,17 @@ function Hero() {
           </div>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start">
             <ApplyCta event="homepage_sba_apply_click" />
+            <TrackedLink
+              href={consultationUrl}
+              event={HomepageEvents.consultation}
+              prefetch={false}
+              referrerPolicy="no-referrer"
+              data-testid="home-consultation"
+              className="inline-flex items-center justify-center gap-2 rounded-xl border-2 border-green-primary px-5 py-3.5 text-center text-base font-bold text-white transition-colors hover:bg-green-primary hover:text-navy focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-primary"
+            >
+              {CONSULTATION_LABEL}
+              <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+            </TrackedLink>
             <TrackedLink
               href="/signup"
               event={HomepageEvents.getStarted}
@@ -241,12 +253,12 @@ function ClosingCta() {
   );
 }
 
-export default function HomePage() {
+export default function HomePage({ consultationUrl }: { consultationUrl: string }) {
   return (
     <>
       <SignedInRedirect />
       <QuickPaths />
-      <Hero />
+      <Hero consultationUrl={consultationUrl} />
       <Services />
       <Suspense fallback={<HomeMarketplaceSkeleton />}>
         <HomeMarketplace />

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import HomePage from "./HomePage";
+import { consultationHref } from "@/lib/experience/consultation";
 import { socialMetadata } from "@/lib/experience/socialMetadata";
 
 export const metadata: Metadata = {
@@ -17,6 +18,10 @@ export const metadata: Metadata = {
 // The marketplace preview section reads live (cached) listings per request.
 export const dynamic = "force-dynamic";
 
-export default function Page() {
-  return <HomePage />;
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  return <HomePage consultationUrl={consultationHref(await searchParams)} />;
 }
